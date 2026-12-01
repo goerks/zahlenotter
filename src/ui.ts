@@ -72,7 +72,7 @@ import "./style.css";
     const arms = mood === "cheer"
       ? `<ellipse cx="46" cy="112" rx="13" ry="24" fill="${brown}" transform="rotate(-25 46 112)"/><ellipse cx="154" cy="112" rx="13" ry="24" fill="${brown}" transform="rotate(25 154 112)"/>`
       : `<ellipse cx="58" cy="150" rx="13" ry="22" fill="${brown}" transform="rotate(12 58 150)"/><ellipse cx="142" cy="150" rx="13" ry="22" fill="${brown}" transform="rotate(-12 142 150)"/>`;
-    const scarf = stage >= 1 ? `<path d="M60 124 Q100 146 140 124 L138 138 Q100 160 62 138Z" fill="var(--schal)"/><path d="M122 140 L134 172 L146 166 L136 138Z" fill="var(--schal)"/><path d="M80 134 L84 146 M96 140 L100 152 M112 140 L116 152" stroke="#fff" stroke-width="3" opacity=".7"/>` : "";
+    const scarf = stage >= 1 ? `<path d="M60 124 Q100 146 140 124 L138 138 Q100 160 62 138Z" fill="var(--schal)"/><path d="M122 140 L134 172 L146 166 L136 138Z" fill="var(--schal)"/><path d="M80 134 L84 146 M96 140 L100 152 M112 140 L116 152" stroke="var(--schal-streifen)" stroke-width="3" opacity=".7"/>` : "";
     const glasses = stage >= 2 ? `<g fill="rgba(255,255,255,.35)" stroke="#23355B" stroke-width="4"><circle cx="78" cy="78" r="15"/><circle cx="122" cy="78" r="15"/></g><path d="M93 78 H107" stroke="#23355B" stroke-width="4"/>` : "";
     const crown = stage >= 3 ? `<path d="M70 46 L76 22 L90 38 L100 16 L110 38 L124 22 L130 46Z" fill="#F4B942" stroke="#C98A12" stroke-width="3" stroke-linejoin="round"/><circle cx="100" cy="30" r="3.5" fill="#E4572E"/>` : "";
     return `<svg class="otter" width="${size}" height="${size}" viewBox="0 0 200 200" aria-hidden="true">
@@ -410,6 +410,8 @@ import "./style.css";
   function flussTestOeffnen() {
     if (!VORSCHAU) return false;
     S.flussTest = true; S.screen = "fluss";
+    // «Noch 5 Aufgaben» startet danach das zuletzt geübte Spiel (laufende oder letzte Einheit), sonst die offene Fahrt
+    S.flussSpiel = S.session ? S.session.type : S.fluss.offen || S.flussSpiel;
     return true;
   }
   function render() {

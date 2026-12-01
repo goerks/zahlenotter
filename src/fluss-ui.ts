@@ -98,6 +98,31 @@ export interface OtterPose {
   kopf: number;
   /** Maul offen, 0 … 1 */
   maul: number;
+  /** Rückstoss nach einem Zusammenstoss, nach hinten (weg vom Hindernis), in Vielfachen seiner Grösse */
+  rueck: number;
+  /** leichte Drehung beim Rückstoss (Grad) */
+  dreh: number;
+  /** Augen kurz zugekniffen */
+  augenZu: boolean;
+}
+/** Zusammenstoss: Rückstoss in 0,15 s, dann gedämpft zurück bis 0,6 s */
+export const STOSS_AN_S = 0.15;
+export const STOSS_S = 0.6;
+export const STOSS_RUECK = 0.08;
+export const STOSS_DREH_GRAD = 18;
+/** Augen zu (bei weniger Bewegung als Standbild etwas kürzer) */
+export const AUGEN_ZU_S = 0.4;
+export const STOSS_STILL_S = 0.3;
+/** Spritzer und Wellenring an der Kontaktstelle; das getroffene Hindernis wackelt kurz */
+export const SPRITZ_S = 0.5;
+export const WACKEL_S = 0.3;
+
+/** Verlauf des Rückstosses, 0 … 1: schnell weg (Sinus), dann gedämpft zurück (ease-out), ab STOSS_S genau 0. */
+export function stossKurve(dt: number): number {
+  if (!(dt >= 0) || dt >= STOSS_S) return 0;
+  if (dt < STOSS_AN_S) return Math.sin((dt / STOSS_AN_S) * (Math.PI / 2));
+  const u = (dt - STOSS_AN_S) / (STOSS_S - STOSS_AN_S);
+  return (1 - u) * (1 - u);
 }
 export const SCHAUKEL_HZ = 0.6;
 export const SCHAUKEL_GRAD = 3;
@@ -123,11 +148,16 @@ export function wechselKurve(dt: number): number {
 }
 /** Plitschs Haltung zur Spielzeit `t`. `wechsel`: letzter Spurwechsel (Zeit und Richtung), `biss`: Zeit des letzten
     gefangenen Fischs. Bei weniger Bewegung kein Schaukeln, keine Neigung; der Biss als kurzes Standbild. */
-export function otterPose(t: number, wechsel: { t0: number; dir: -1 | 1 } | null, biss: number | null, wenigBewegung: boolean): OtterPose {
+export function otterPose(
+  t: number, wechsel: { t0: number; dir: -1 | 1 } | null, biss: number | null, wenigBewegung: boolean,
+  stoss: { t0: number; dir: -1 | 1 } | null = null,
+): OtterPose {
   const db = biss === null ? -1 : t - biss;
+  const ds = stoss ? t - stoss.t0 : -1;
   if (wenigBewegung) {
-    return { neigung: 0, schwanz: 0, pfote: 0, auf: 0, kopf: 0, maul: db >= 0 && db < BISS_STILL_S ? 1 : 0 };
+    return { neigung: 0, schwanz: 0, pfote: 0, auf: 0, kopf: 0, maul: db >= 0 && db < BISS_STILL_S ? 1 : 0, rueck: 0, dreh: 0, augenZu: ds >= 0 && ds < STOSS_STILL_S };
   }
+  const ks = stossKurve(ds);
   const w = 2 * Math.PI * SCHAUKEL_HZ;
   const dw = wechsel ? t - wechsel.t0 : -1, dir = wechsel ? wechsel.dir : 1;
   const k = wechselKurve(dw), kNach = wechselKurve(dw - 0.05);
@@ -139,6 +169,9 @@ export function otterPose(t: number, wechsel: { t0: number; dir: -1 | 1 } | null
     auf: 0.03 * Math.sin(2 * w * t + 0.6),
     kopf: biss01,
     maul: biss01,
+    rueck: STOSS_RUECK * ks + 0,
+    dreh: STOSS_DREH_GRAD * (stoss ? stoss.dir : 1) * ks + 0, // «+ 0» macht aus −0 eine 0
+    augenZu: ds >= 0 && ds < AUGEN_ZU_S,
   };
 }
 
@@ -157,7 +190,7 @@ const zurueckIcon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"
 const pfeil = (d: string) => `<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 interface Farben { [k: string]: string }
-const FARBEN = ["water", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "hindernis-rand", "gold", "fisch-rand", "otter", "otter-d", "otter-belly", "ink", "card", "schal", "korb-ink", "maul", "glitzer", "blase"];
+const FARBEN = ["water", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "hindernis-rand", "gold", "fisch-rand", "otter", "otter-d", "otter-belly", "ink", "card", "schal", "korb-ink", "maul", "glitzer", "blase", "spritzer"];
 
 export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung {
   const fahrt = F.neueFahrt(o.seed, o.futter, o.tempo);
@@ -168,10 +201,12 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   let zustand: Zustand = "bereit";
   let korb = o.futter, gegessen = 0, raf = 0, last = 0, laufend = true;
   let frage: F.ZaehlFrage | null = null, beantwortet = false;
-  let vx = F.START_SPUR as number, spin = 0, satz = "", satzZeit = 0, sprung = -1, stossNr = 0;
+  let vx = F.START_SPUR as number, satz = "", satzZeit = 0, sprung = -1, stossNr = 0;
   // Bewegung von Plitsch: letzter Spurwechsel und letzter gefangener Fisch (Spielzeit)
   let wechsel: { t0: number; dir: -1 | 1 } | null = null;
   let biss: { t0: number; x: number } | null = null;
+  // letzter Zusammenstoss: Zeit, Drehrichtung, getroffene Reihe und Spur (für Spritzer und Wackeln)
+  let stoss: { t0: number; dir: -1 | 1; reihe: number; spur: number } | null = null;
   let quer = window.innerWidth > window.innerHeight;
   const weniger = o.wenigerBewegung;
 
@@ -334,7 +369,11 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   }
   function ereignisse(ev: F.Ereignis[]) {
     for (const e of ev) {
-      if (e.art === "zusammenstoss") { spin = weniger ? 0 : 0.7; sag(ZUSAMMENSTOSS[stossNr++ % 3]); }
+      if (e.art === "zusammenstoss") {
+        // Drehrichtung fest aus der Reihe (kein Zufall): abwechselnd links und rechts
+        stoss = { t0: e.t, dir: e.reihe % 2 ? 1 : -1, reihe: e.reihe, spur: f.spur };
+        sag(ZUSAMMENSTOSS[stossNr++ % 3]);
+      }
       else if (e.art === "fisch") { const r = f.plan.reihen[e.reihe]; biss = { t0: e.t, x: r && r.fisch !== null ? r.fisch : f.spur }; }
       else if (e.art === "abschnitt") {
         const b = o.onAbschnitt(e.nr, e.von); korb = b.korb; gegessen += b.gegessen;
@@ -357,7 +396,6 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
       root.dataset.spur = String(f.spur);
       root.dataset.abschnitt = String(f.abschnitt);
       vx += (f.spur - vx) * Math.min(1, dt * 12);
-      spin = Math.max(0, spin - dt);
       satzZeit = Math.max(0, satzZeit - dt);
       if (sprung >= 0) { sprung += dt / 0.8; if (sprung >= 1) sprung = -1; }
       if (zustand === "faehrt") zeichne();
@@ -490,9 +528,9 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   const GRAD = Math.PI / 180;
   function plitsch(c: CanvasRenderingContext2D, x: number, y: number) {
     const s = W * 0.075;
-    const pose = otterPose(f.t, wechsel, biss ? biss.t0 : null, weniger);
-    c.save(); c.translate(x, y + pose.auf * s);
-    c.rotate((spin > 0 ? ((0.7 - spin) / 0.7) * Math.PI * 2 : 0) + pose.neigung * GRAD);
+    const pose = otterPose(f.t, wechsel, biss ? biss.t0 : null, weniger, stoss);
+    c.save(); c.translate(x, y + (pose.auf + pose.rueck) * s);
+    c.rotate((pose.neigung + pose.dreh) * GRAD);
     // Schwanz pendelt um seinen Ansatz am Körper
     c.save(); c.translate(0, s * 1.05); c.rotate(pose.schwanz * GRAD);
     c.fillStyle = farbe["otter-d"]; c.beginPath(); c.ellipse(0, s * 0.5, s * 0.28, s * 0.6, 0, 0, 7); c.fill();
@@ -506,7 +544,10 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     c.fillStyle = farbe.otter; c.beginPath(); c.arc(0, -s * 0.55, s * 0.62, 0, 7); c.fill();
     for (const d of [-1, 1]) { c.beginPath(); c.arc(d * s * 0.48, -s * 1.02, s * 0.17, 0, 7); c.fill(); }
     c.fillStyle = farbe["otter-belly"]; c.beginPath(); c.ellipse(0, -s * 0.38, s * 0.3, s * 0.22, 0, 0, 7); c.fill();
-    c.fillStyle = farbe.ink; for (const d of [-1, 1]) { c.beginPath(); c.arc(d * s * 0.22, -s * 0.68, s * 0.08, 0, 7); c.fill(); }
+    // Augen: Punkte, beim Zusammenstoss kurz zugekniffen (Striche)
+    if (pose.augenZu) { c.strokeStyle = farbe.ink; c.lineWidth = s * 0.07; c.lineCap = "round"; c.lineJoin = "round"; for (const d of [-1, 1]) { const ax = d * s * 0.22; c.beginPath(); c.moveTo(ax + d * s * 0.1, -s * 0.76); c.lineTo(ax - d * s * 0.08, -s * 0.68); c.lineTo(ax + d * s * 0.1, -s * 0.6); c.stroke(); } }
+    else { c.fillStyle = farbe.ink; for (const d of [-1, 1]) { c.beginPath(); c.arc(d * s * 0.22, -s * 0.68, s * 0.08, 0, 7); c.fill(); } }
+    c.fillStyle = farbe.ink;
     c.beginPath(); c.arc(0, -s * 0.44, s * 0.08, 0, 7); c.fill();
     if (pose.maul > 0.05) { c.fillStyle = farbe.maul; c.beginPath(); c.ellipse(0, -s * 0.27, s * 0.17, s * 0.13 * pose.maul, 0, 0, 7); c.fill(); }
     if (o.geschenke >= 1) { c.strokeStyle = farbe.schal; c.lineWidth = s * 0.16; c.lineCap = "round"; c.beginPath(); c.moveTo(-s * 0.45, -s * 0.05); c.quadraticCurveTo(0, s * 0.12, s * 0.45, -s * 0.05); c.stroke(); }
@@ -520,7 +561,7 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   function schnappen(c: CanvasRenderingContext2D, b: { t0: number; x: number }, s: number) {
     const dt = f.t - b.t0;
     if (!(dt >= 0) || dt > GLITZER_S) return;
-    const so = W * 0.075, pose = otterPose(f.t, wechsel, b.t0, weniger);
+    const so = W * 0.075, pose = otterPose(f.t, wechsel, b.t0, weniger, stoss);
     const mx = spurX(vx), my = yP() + pose.auf * so - so * 0.27 - pose.kopf * so * 0.14;
     if (dt < BISS_S * 0.8) {
       const u = weniger ? 0 : dt / (BISS_S * 0.8);
@@ -538,6 +579,29 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     for (const [ox, oy, r] of [[-0.35, -0.45, 0.16], [0.45, -0.6, 0.12]]) {
       const gx = mx + ox * so, gy = my + oy * so - steig * 0.5, g = r * so * (weniger ? 1 : 0.6 + 0.4 * Math.sin(dt * 20));
       c.beginPath(); c.moveTo(gx, gy - g); c.lineTo(gx + g * 0.3, gy - g * 0.3); c.lineTo(gx + g, gy); c.lineTo(gx + g * 0.3, gy + g * 0.3); c.lineTo(gx, gy + g); c.lineTo(gx - g * 0.3, gy + g * 0.3); c.lineTo(gx - g, gy); c.lineTo(gx - g * 0.3, gy - g * 0.3); c.closePath(); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  /** Versatz des getroffenen Hindernisses: wackelt kurz ein paar Pixel (nicht bei weniger Bewegung). */
+  function wackeln(i: number): number {
+    if (weniger || !stoss || stoss.reihe !== i) return 0;
+    const dt = f.t - stoss.t0;
+    return dt >= 0 && dt < WACKEL_S ? 3 * Math.sin(dt * 55) * (1 - dt / WACKEL_S) : 0;
+  }
+  // Spritzer an der Kontaktstelle: 5 Tropfen fliegen auseinander, ein Wellenring breitet sich aus; beides verblasst.
+  function spritzen(c: CanvasRenderingContext2D, st: { t0: number; spur: number }) {
+    const dt = f.t - st.t0;
+    const dauer = weniger ? STOSS_STILL_S : SPRITZ_S;
+    if (!(dt >= 0) || dt >= dauer) return;
+    const so = W * 0.075, cx = spurX(st.spur), cy = yP() - so * 1.15;
+    const u = weniger ? 0.5 : dt / SPRITZ_S;
+    c.globalAlpha = weniger ? 0.9 : 1 - u;
+    c.strokeStyle = farbe.blase; c.lineWidth = 2.5;
+    c.beginPath(); c.ellipse(cx, cy, so * (0.4 + 1.2 * u), so * (0.25 + 0.7 * u), 0, 0, 7); c.stroke();
+    c.fillStyle = farbe.spritzer;
+    for (let k = 0; k < 5; k++) {
+      const a = -Math.PI / 2 + (k - 2) * 0.55, r = so * (0.3 + 1.1 * u);
+      c.beginPath(); c.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.8, so * (0.11 - 0.04 * u), 0, 7); c.fill();
     }
     c.globalAlpha = 1;
   }
@@ -565,11 +629,12 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     const nach = (sicht * (H - yp + ueberRand)) / yp;
     for (const { reihe, i, vor } of F.sichtbar(f, zeichenVorlauf(sicht, yp, ueberRand), nach)) {
       const y = reiheY(vor, sicht, yp);
-      if (F.aktiv(reihe, f.dichte) || vor < 0 && f.getroffen.includes(i)) reihe.gesperrt.forEach((sp, k) => hindernis(c, reihe.art[k], spurX(sp), y, s));
+      if (F.aktiv(reihe, f.dichte) || vor < 0 && f.getroffen.includes(i)) reihe.gesperrt.forEach((sp, k) => hindernis(c, reihe.art[k], spurX(sp) + wackeln(i), y, s));
       if (reihe.fisch !== null && !f.gefangen.includes(i)) fisch(c, spurX(reihe.fisch), y, s * 0.55);
     }
     plitsch(c, spurX(vx), yP());
     if (biss) schnappen(c, biss, s);
+    if (stoss) spritzen(c, stoss);
     // ein Fisch springt aus dem Korb zu Plitsch (nicht bei weniger Bewegung)
     if (sprung >= 0) {
       const k = sprung, x = W - b + (spurX(vx) - (W - b)) * k, y = 10 + (yP() - 10) * k - Math.sin(k * Math.PI) * H * 0.12;

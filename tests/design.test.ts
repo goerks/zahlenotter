@@ -147,7 +147,7 @@ describe("AK-13.15 Flussfahrt: Farben als Variablen, Tippziele, Natel nur im Nat
       const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
       return { h: (h * 60 + 360) % 360, s: d / (1 - Math.abs(mx + mn - 1)) };
     };
-    for (const n of ["korb", "korb-ink", "korb-line", "water", "water-d", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "fisch-rand", "otter", "otter-d", "otter-belly", "hindernis-rand", "maul", "glitzer", "blase"]) {
+    for (const n of ["korb", "korb-ink", "korb-line", "water", "water-d", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "fisch-rand", "otter", "otter-d", "otter-belly", "hindernis-rand", "maul", "glitzer", "blase", "spritzer"]) {
       const { h, s } = hue(token(n));
       expect(s < 0.25 || (h > 20 && h < 340), "--" + n + " wirkt rot").toBe(true);
     }
@@ -196,9 +196,16 @@ describe("AK-13.15 Flussfahrt: Farben als Variablen, Tippziele, Natel nur im Nat
     expect(p).not.toContain("opacity");
     expect(rule(".fluss-pfeil:before")).toContain("opacity:.55");
   });
+  it("AK-13.9: Spritzer beim Zusammenstoss als Variable; Streifen auf Plitschs Schal als Variable statt #fff", () => {
+    token("spritzer");
+    expect(fui).toContain('"blase", "spritzer"]');
+    expect(token("schal-streifen")).toBe("#FFFFFF");
+    expect(ui).toContain('stroke="var(--schal-streifen)"');
+    expect(ui).not.toMatch(/M80 134[^>]*stroke="#fff"/);
+  });
   it("AK-13.15: Maul, Glitzern und Blasen beim Zuschnappen als Variablen in :root", () => {
     for (const n of ["maul", "glitzer", "blase"]) token(n);
-    expect(fui).toContain('"maul", "glitzer", "blase"]');
+    expect(fui).toContain('"maul", "glitzer", "blase", "spritzer"]');
   });
   it("Pfeile sind ausgeblendet, solange ein Fenster offen ist (UX N4)", () => {
     expect(css).toContain('.fluss:not([data-zustand="faehrt"]) .fluss-pfeil{visibility:hidden}');

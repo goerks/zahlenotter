@@ -167,7 +167,9 @@ describe("AK-13.16 Bedienhilfen", () => {
     expect(fui).not.toContain("Trebuchet");
   });
   it("AK-13.15: bei weniger Bewegung kein Drehen, kein springender Fisch, stilles Wasser", () => {
-    expect(fui).toContain("spin = weniger ? 0 : 0.7");
+    // Zusammenstoss: Rückstoss und Drehung nur ohne «weniger Bewegung» (Kurven in otterPose, siehe AK-13.9-Tests)
+    expect(U.otterPose(5.1, null, null, true, { t0: 5, dir: 1 }).rueck).toBe(0);
+    expect(fui).toContain("if (weniger || !stoss || stoss.reihe !== i) return 0;");
     expect(fui).toContain("if (!weniger) sprung = 0;");
     expect(fui).toContain("const scroll = weniger ? 0 :");
   });
@@ -290,11 +292,69 @@ describe("AK-13.15 Plitsch bewegt sich natürlich (Rückmeldung von Michael, 1. 
   });
   it("AK-13.15 Plitsch bewegt sich natürlich: deterministisch, nur Spielzeit (steht in der Pause, unabhängig von der Bildrate)", () => {
     for (const t of [0, 0.5, 3.21, 77.7]) expect(U.otterPose(t, { t0: 3.1, dir: -1 }, 3.15, false)).toEqual(U.otterPose(t, { t0: 3.1, dir: -1 }, 3.15, false));
-    expect(fui).toContain("const pose = otterPose(f.t, wechsel, biss ? biss.t0 : null, weniger);");
+    expect(fui).toContain("const pose = otterPose(f.t, wechsel, biss ? biss.t0 : null, weniger, stoss);");
     expect(fui).toContain("if (f.spur !== vor) wechsel = { t0: f.t, dir };");
     expect(fui).toContain('else if (e.art === "fisch")');
     // beim Fangen kein Zähler und keine Zahl
     const sn = fui.slice(fui.indexOf("function schnappen("), fui.indexOf("function zeichne()"));
     expect(sn).not.toMatch(/fillText|entdeckt|gefangen\.length/);
+  });
+});
+
+describe("AK-13.9 und AK-13.15 Zusammenstoss: sanfter Rückstoss statt Drehen (Rückmeldung von Michael, 1. Dezember 2026)", () => {
+  const ohne = (t: number) => U.otterPose(t, null, null, false);
+  it("AK-13.9: Rückstoss nach hinten und Drehung begrenzt, nach ≤ 0,7 s wieder bei 0", () => {
+    for (const t0 of [2, 31.7]) for (const dir of [-1, 1] as const) {
+      const p = (d: number) => U.otterPose(t0 + d, null, null, false, { t0, dir });
+      expect(p(-0.01).rueck).toBe(0); expect(p(-0.01).dreh).toBe(0);
+      const spitze = p(U.STOSS_AN_S);
+      expect(spitze.rueck).toBeGreaterThanOrEqual(0.06); expect(spitze.rueck).toBeLessThanOrEqual(0.1);
+      expect(Math.sign(spitze.dreh)).toBe(dir); expect(Math.abs(spitze.dreh)).toBeLessThanOrEqual(20);
+      for (let d = 0; d <= 1.2; d += 0.005) {
+        const q = p(d);
+        expect(q.rueck).toBeGreaterThanOrEqual(0); expect(q.rueck).toBeLessThanOrEqual(0.1 + 1e-12);
+        expect(Math.abs(q.dreh)).toBeLessThanOrEqual(20 + 1e-9);
+        if (d >= 0.7) { expect(q.rueck).toBe(0); expect(q.dreh).toBe(0); }
+        // Schwimmen und Wechsel bleiben unberührt
+        expect(q.neigung).toBeCloseTo(ohne(t0 + d).neigung, 12);
+      }
+      // weg in ≤ 0,15 s, dann gedämpft zurück (monoton fallend)
+      for (let d = U.STOSS_AN_S; d < U.STOSS_S; d += 0.01) expect(p(d + 0.01).rueck).toBeLessThanOrEqual(p(d).rueck + 1e-12);
+    }
+    expect(U.STOSS_AN_S).toBeLessThanOrEqual(0.15); expect(U.STOSS_S).toBeLessThanOrEqual(0.7);
+  });
+  it("AK-13.15: Augen nur im Zeitfenster zugekniffen (0,4 s)", () => {
+    const p = (d: number) => U.otterPose(10 + d, null, null, false, { t0: 10, dir: 1 });
+    expect(p(-0.01).augenZu).toBe(false);
+    expect(p(0).augenZu).toBe(true); expect(p(0.39).augenZu).toBe(true);
+    expect(p(U.AUGEN_ZU_S).augenZu).toBe(false); expect(p(2).augenZu).toBe(false);
+    expect(ohne(10.1).augenZu).toBe(false);
+  });
+  it("AK-13.15: weniger Bewegung: kein Versatz, keine Drehung; Augen zu als kurzes Standbild", () => {
+    for (let k = -10; k <= 100; k++) {
+      const d = k / 100;
+      const q = U.otterPose(4 + d, null, null, true, { t0: 4, dir: -1 });
+      expect(q.rueck).toBe(0); expect(q.dreh).toBe(0); expect(q.neigung).toBe(0);
+      const ds = 4 + d - 4; // gleiche Rechnung wie in otterPose (Gleitkomma)
+      expect(q.augenZu).toBe(ds >= 0 && ds < U.STOSS_STILL_S);
+    }
+    expect(fui).toContain("const dauer = weniger ? STOSS_STILL_S : SPRITZ_S;");
+  });
+  it("AK-13.9: deterministisch, Spielzeit-basiert; Drehrichtung aus der Reihe, kein volles Drehen mehr, kein Wackeln des Bildschirms", () => {
+    expect(U.otterPose(3.3, { t0: 3, dir: 1 }, 3.1, false, { t0: 3.2, dir: -1 })).toEqual(U.otterPose(3.3, { t0: 3, dir: 1 }, 3.1, false, { t0: 3.2, dir: -1 }));
+    expect(fui).toContain("stoss = { t0: e.t, dir: e.reihe % 2 ? 1 : -1, reihe: e.reihe, spur: f.spur };");
+    expect(fui).not.toMatch(/\bspin\b|Math\.PI \* 2 :/);
+    expect(fui).toContain("sag(ZUSAMMENSTOSS[stossNr++ % 3]);");
+    expect(fui).toContain("hindernis(c, reihe.art[k], spurX(sp) + wackeln(i), y, s)");
+    // nur das Hindernis wackelt, nicht die Seite
+    expect(fui).not.toMatch(/translate\([^)]*wackel|style\.transform/);
+  });
+});
+
+describe("Vorschau-Testmodus: «Noch 5 Aufgaben» startet das zuletzt geübte Spiel (Architekt)", () => {
+  it("der Testmodus übernimmt das Spiel der laufenden oder letzten Einheit, sonst die offene Fahrt", () => {
+    const t = ui.slice(ui.indexOf("function flussTestOeffnen"), ui.indexOf("  function render() {"));
+    expect(t).toContain("S.flussSpiel = S.session ? S.session.type : S.fluss.offen || S.flussSpiel;");
+    expect(ui).toContain("onAufgaben: () => { raus(); startSession(S.flussSpiel); render(); }");
   });
 });
