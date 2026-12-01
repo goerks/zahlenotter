@@ -167,15 +167,47 @@ describe("AK-13.15 Flussfahrt: Farben als Variablen, Tippziele, Natel nur im Nat
     expect(rule(".fluss")).toContain("position:fixed;inset:0");
     expect(rule(".fluss")).toContain("overflow:hidden");
     expect(rule(".fluss-feld")).toContain("touch-action:none");
-    expect(rule(".fluss-wasser")).toContain("aspect-ratio:3/4");
+    // Wasser hochkant 3:4: die Grösse rechnet masse() in px aus dem Feld (Safari löst height:100% im Flex-Kind nicht immer auf)
+    const fui = readFileSync(new URL("../src/fluss-ui.ts", import.meta.url), "utf8");
+    expect(fui).toContain("const nH = FH, nW = Math.min(FW, Math.floor((FH * 3) / 4));");
+    expect(rule(".fluss-wasser")).not.toContain("height:100%");
+    expect(rule(".fluss-wasser")).not.toContain("aspect-ratio");
+    expect(fui).toContain('cv.style.width = W + "px"; cv.style.height = H + "px";');
   });
   it("weniger Bewegung: keine hüpfende Korbzahl, kein aufspringendes Fenster", () => {
     expect(block).toContain("@media (prefers-reduced-motion:reduce){.chip.hupf{animation:none}.fluss-modal{animation:none}}");
   });
   it("Natel-Regeln der Flussfahrt stehen nur im Natel-Block", () => {
     const natel = css.slice(ende);
-    expect(natel).toContain(":root{--pfeil:64px;--zahl:68px}");
+    expect(natel).toContain(":root{--pfeil:64px;--zahl:68px;");
     expect(block).not.toContain("max-width:600px");
+  });
+  it("Kontrast: Hindernisse und Pfeile mindestens 3 zu 1 zum Wasser (UX H2, M2; Tester M2)", () => {
+    expect(contrast(token("hindernis-rand"), token("water"))).toBeGreaterThanOrEqual(3);
+    expect(fui).toContain('c.strokeStyle = farbe["hindernis-rand"]');
+    // jeder Hindernis-Körper bekommt den Rand (Stein, Ast, Laub)
+    const h = fui.slice(fui.indexOf("function hindernis("), fui.indexOf("function plitsch("));
+    expect((h.match(/c\.fill\(\); c\.stroke\(\);/g) || []).length).toBe(3);
+    // Pfeil: Rand und Zeichen voll deckend (dunkel), nur die helle Füllung halb durchsichtig
+    expect(contrast(token("ink"), token("water"))).toBeGreaterThanOrEqual(3);
+    const p = rule(".fluss-pfeil");
+    expect(p).toContain("border:3px solid var(--ink)");
+    expect(p).toContain("color:var(--ink)");
+    expect(p).not.toContain("opacity");
+    expect(rule(".fluss-pfeil:before")).toContain("opacity:.55");
+  });
+  it("Pfeile sind ausgeblendet, solange ein Fenster offen ist (UX N4)", () => {
+    expect(css).toContain('.fluss:not([data-zustand="faehrt"]) .fluss-pfeil{visibility:hidden}');
+  });
+  it("Fische beim Zählen etwa 36 × 24 px als Variable (UX M5, Pädagogin 5)", () => {
+    expect(css).toContain("--zaehlfisch-b:36px; --zaehlfisch-h:24px;");
+    expect(rule(".zfisch")).toContain("width:var(--zaehlfisch-b);height:var(--zaehlfisch-h)");
+  });
+  it("Schal im Spiel wie in der App: eine Variable --schal, im Bild von Plitsch und auf der Zeichenfläche (UX N1)", () => {
+    expect(token("schal")).toBe("#E4572E");
+    expect(ui).toContain('fill="var(--schal)"');
+    expect(ui).not.toMatch(/M60 124[^>]*fill="#E4572E"/);
+    expect(fui).toContain("c.strokeStyle = farbe.schal;");
   });
   it("Flussfahrt und Korb-Zeile werden nicht gedruckt", () => {
     expect(ui).toContain('class="korbzeile noprint"');

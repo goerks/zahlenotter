@@ -8,6 +8,7 @@ import * as Store from "./storage";
 import * as Pfad from "./pfad";
 import * as Copy from "./copy";
 import * as Fluss from "./fluss-ui";
+import { istVorschau } from "./vorschau";
 import "./style.css";
 
 (function () {
@@ -29,7 +30,10 @@ import "./style.css";
     sheet: null, sheetType: "M", sheetLevel: 2, showSol: false, codeInput: "", codeError: "", baseUrl: "", checkResult: null, confirmReset: false,
     // Flussfahrt (Ticket 13): Futterkorb, Zähler, Merker; flussWahl = Antwort im Kasten der Abschlussübersicht
     futter: 0, fluss: Store.emptyFluss(), hinweise: Store.emptyHinweise(), flussWahl: null, flussSpiel: "M", korbSatz: false,
+    // Testmodus der Flussfahrt, nur in Vorschauen (Render, lokal): nichts wird gebucht
+    flussTest: false, testTempo: null,
   };
+  const VORSCHAU = istVorschau(location.hostname);
 
   function load() {
     const st = Store.load();
@@ -68,7 +72,7 @@ import "./style.css";
     const arms = mood === "cheer"
       ? `<ellipse cx="46" cy="112" rx="13" ry="24" fill="${brown}" transform="rotate(-25 46 112)"/><ellipse cx="154" cy="112" rx="13" ry="24" fill="${brown}" transform="rotate(25 154 112)"/>`
       : `<ellipse cx="58" cy="150" rx="13" ry="22" fill="${brown}" transform="rotate(12 58 150)"/><ellipse cx="142" cy="150" rx="13" ry="22" fill="${brown}" transform="rotate(-12 142 150)"/>`;
-    const scarf = stage >= 1 ? `<path d="M60 124 Q100 146 140 124 L138 138 Q100 160 62 138Z" fill="#E4572E"/><path d="M122 140 L134 172 L146 166 L136 138Z" fill="#E4572E"/><path d="M80 134 L84 146 M96 140 L100 152 M112 140 L116 152" stroke="#fff" stroke-width="3" opacity=".7"/>` : "";
+    const scarf = stage >= 1 ? `<path d="M60 124 Q100 146 140 124 L138 138 Q100 160 62 138Z" fill="var(--schal)"/><path d="M122 140 L134 172 L146 166 L136 138Z" fill="var(--schal)"/><path d="M80 134 L84 146 M96 140 L100 152 M112 140 L116 152" stroke="#fff" stroke-width="3" opacity=".7"/>` : "";
     const glasses = stage >= 2 ? `<g fill="rgba(255,255,255,.35)" stroke="#23355B" stroke-width="4"><circle cx="78" cy="78" r="15"/><circle cx="122" cy="78" r="15"/></g><path d="M93 78 H107" stroke="#23355B" stroke-width="4"/>` : "";
     const crown = stage >= 3 ? `<path d="M70 46 L76 22 L90 38 L100 16 L110 38 L124 22 L130 46Z" fill="#F4B942" stroke="#C98A12" stroke-width="3" stroke-linejoin="round"/><circle cx="100" cy="30" r="3.5" fill="#E4572E"/>` : "";
     return `<svg class="otter" width="${size}" height="${size}" viewBox="0 0 200 200" aria-hidden="true">
@@ -161,7 +165,7 @@ import "./style.css";
     return `<div class="hero">${otter("happy", st, 130)}<div style="flex:1"><div class="bubble">${gruss}</div>
       <div class="row spread" style="margin-top:10px"><span class="chip">${fishIcon()} ${S.fish === 1 ? "1 Fisch" : S.fish + " Fische"} gesammelt</span><span class="small muted">${gift}</span></div>
       <div class="progress"><i style="width:${progress}%"></i></div>
-      <div class="korbzeile noprint"><span class="chip korb">${Fluss.korbIcon}<span>Im Futterkorb: ${S.futter}</span></span>${fahrt}</div></div></div>
+      <div class="korbzeile noprint"><span class="chip korb">${Fluss.korbIcon}<span>Im Futterkorb: ${S.futter}</span></span>${fahrt}</div>${VORSCHAU ? `<div class="korbzeile noprint"><button class="btn alt small vorschau-test" data-act="flussTest">Flussfahrt testen (Vorschau)</button></div>` : ""}</div></div>
       <div class="worlds">${world("M", "Mustermauer", "Zahlenmauern: oben ist die Summe von unten", miniM)}${world("R", "Reihenpfad", "Zahlenreihen: finde den nächsten Schritt", miniR)}</div>
       <div class="switch"><button class="${S.adaptive ? "on" : ""}" data-act="adaptive" aria-label="Automatisch weiterkommen"></button><span>Automatisch weiterkommen <span class="muted small">(4 von 5 Aufgaben sicher = nächste Station)</span></span></div>
       <div class="footer-links"><button class="btn alt small" data-act="go" data-to="sheets">Papierblatt erstellen</button><button class="btn alt small" data-act="go" data-to="code">Blatt prüfen (Code)</button><button class="btn alt small" data-act="go" data-to="parents">Eltern</button></div>`;
@@ -368,11 +372,17 @@ import "./style.css";
     S.korbSatz = false;
     $app.innerHTML = '<div class="fluss noprint"></div>';
     window.scrollTo(0, 0);
+    if (S.flussTest) { flussCtl = flussTestStarten(); return; }
     flussCtl = Fluss.starteFluss($app.firstChild, {
       seed: ZO.newSeed(5), futter: S.futter, tempo: tempo(), wenigerBewegung: wenigerBewegung(),
       ersteFahrt: !S.hinweise.ersteFahrt, geschenke: stageOf(S.fish), plitsch: (m, g) => otter(m, stageOf(S.fish), g),
       onStart: () => { S.fluss = Store.fahrtBeginnt(S.fluss); S.hinweise.ersteFahrt = true; save(); },
-      onAbschnitt: () => { const v = Store.abschnittGegessen({ futter: S.futter, fluss: S.fluss }); S.futter = v.futter; S.fluss = v.fluss; save(); return S.futter; },
+      onAbschnitt: () => {
+        const v = Store.abschnittGegessen({ futter: S.futter, fluss: S.fluss });
+        const gegessen = v.fluss.gegessen - S.fluss.gegessen; // was die Buchung wirklich abgezogen hat
+        S.futter = v.futter; S.fluss = v.fluss; save();
+        return { korb: S.futter, gegessen };
+      },
       onEnde: (e) => { S.fluss = Store.fahrtEnde(S.fluss, e.entdeckt, e.frueh); save(); },
       onGezaehlt: (ok) => { S.fluss = Store.gezaehlt(S.fluss, ok); save(); },
       onZurueck: () => { S.screen = "home"; render(); },
@@ -380,14 +390,38 @@ import "./style.css";
       onStartseite: () => { S.screen = "home"; render(); },
     });
   }
+  // Testmodus der Vorschau: immer 5 Abschnitte, beliebig oft, bucht nichts (kein Futter, keine Zähler, keine
+  // offene Fahrt, keine Merker), damit der echte Ablauf daneben unverändert testbar bleibt.
+  function flussTestStarten() {
+    let korb = 5;
+    const neu = () => { const c = flussCtl; flussCtl = null; c?.stoppen(); $app.innerHTML = '<div class="fluss noprint"></div>'; flussCtl = flussTestStarten(); };
+    const raus = () => { S.flussTest = false; if (location.hash === "#fluss") history.replaceState(null, "", location.pathname + location.search); };
+    return Fluss.starteFluss($app.firstChild, {
+      seed: ZO.newSeed(5), futter: 5, tempo: S.testTempo || tempo(), wenigerBewegung: wenigerBewegung(),
+      ersteFahrt: true, geschenke: stageOf(S.fish), plitsch: (m, g) => otter(m, stageOf(S.fish), g),
+      onStart: () => {}, onAbschnitt: () => { korb = Math.max(0, korb - 1); return { korb, gegessen: 1 }; },
+      onEnde: () => {}, onGezaehlt: () => {},
+      onZurueck: () => { raus(); S.screen = "home"; render(); },
+      onAufgaben: () => { raus(); startSession(S.flussSpiel); render(); },
+      onStartseite: () => { raus(); S.screen = "home"; render(); },
+      test: { wiederText: "Nochmals fahren (Test)", onWieder: neu, onTempo: (t) => { S.testTempo = t; neu(); } },
+    });
+  }
+  function flussTestOeffnen() {
+    if (!VORSCHAU) return false;
+    S.flussTest = true; S.screen = "fluss";
+    return true;
+  }
   function render() {
     if (S.screen === "fluss") { if (!flussCtl) flussStarten(); return; }
     if (flussCtl) { const c = flussCtl; flussCtl = null; c.stoppen(); }
+    // Satz zum neuen Korb: einmal erklärt; gemerkt wird er erst, wenn er wirklich auf der Startseite steht
     if (S.screen !== "home") S.korbSatz = false;
-    else if (!S.hinweise.korb && S.futter > 0) { S.korbSatz = true; S.hinweise.korb = true; save(); } // einmal erklärt
+    else if (!S.hinweise.korb && S.futter > 0) S.korbSatz = true;
     const y = window.scrollY;
     const map = { home: homeHtml, pfad: pfadHtml, play: playHtml, summary: summaryHtml, sheets: sheetsHtml, code: codeHtml, check: checkHtml, parents: parentsHtml };
     $app.innerHTML = map[S.screen]() + extrasHtml();
+    if (S.screen === "home" && S.korbSatz && !S.hinweise.korb) { S.hinweise.korb = true; save(); }
     window.scrollTo(0, y);
     if (S.copyFail) { const f = $app.querySelector("[data-copyfield]"); if (f) { f.focus(); f.select(); } }
   }
@@ -554,8 +588,9 @@ import "./style.css";
       case "angebotPause": S.angebot = false; S.session = null; S.screen = "home"; break;
       case "adaptive": S.adaptive = !S.adaptive; save(); break;
       case "start": startSession(d.type); break;
-      case "fluss": if (S.fluss.offen && S.futter > 0) { S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
-      case "flussJa": if (S.fluss.offen && S.futter > 0) { S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
+      case "fluss": if (S.fluss.offen && S.futter > 0) { S.flussTest = false; S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
+      case "flussJa": if (S.fluss.offen && S.futter > 0) { S.flussTest = false; S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
+      case "flussTest": flussTestOeffnen(); break;
       case "flussSpaeter": S.flussWahl = "spaeter"; break;
       case "tempo": if (Store.TEMPI.includes(d.v)) { S.fluss = { ...S.fluss, tempo: d.v }; save(); } break;
       case "cell": S.active = { t: +d.t, i: +d.i }; break;
@@ -642,15 +677,19 @@ import "./style.css";
     else if (e.key === "ArrowLeft") act("prev", {});
     else if (e.key === "Enter") act(S.screen === "play" ? "check" : "checkAll", {});
   });
+  // Gibt true zurück, wenn die Adresse einen Bildschirm geöffnet hat (Blatt-Code, in Vorschauen auch #fluss).
   function fromHash() {
     const h = decodeURIComponent(location.hash.replace(/^#/, ""));
+    if (h === "fluss" && flussTestOeffnen()) { render(); return true; }
     const c = ZO.parseCode(h);
-    if (c && openCheck(c.code)) render();
+    if (c && openCheck(c.code)) { render(); return true; }
+    return false;
   }
   window.addEventListener("hashchange", fromHash);
 
   load();
   window.__ZO_APP = { S, render, act, fahrt: () => (flussCtl ? flussCtl.fahrt() : null) };
-  render();
-  fromHash();
+  // Erst die Adresse, dann die Startseite: wer über einen Code einsteigt, sieht die Startseite nicht kurz (und
+  // verpasst den Satz zum neuen Korb nicht).
+  if (!fromHash()) render();
 })();

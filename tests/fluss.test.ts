@@ -140,13 +140,53 @@ describe("AK-13.8 Feste Dauer, Sicherung, unabhängig von der Bildrate", () => {
       expect(res[2]).toBe(res[0]);
     }
   });
-  it("AK-13.8: ein Ruckler (dt = 1 s) rückt höchstens 0,05 s vor, keine Reihe wird übersprungen (T-13.8.3)", () => {
+  it("AK-13.8: ein Ruckler (dt = 1 s) rückt höchstens DT_SPRUNG vor, in Teilschritten von höchstens 0,05 s; keine Reihe wird übersprungen (T-13.8.3)", () => {
+    expect(F.DT_MAX).toBeLessThanOrEqual(0.05);
     const f = F.neueFahrt(SEEDS[0], 5)!;
     F.schritt(f, 1);
-    expect(f.t).toBeLessThanOrEqual(F.DT_MAX + 1e-12);
+    expect(f.t).toBeLessThanOrEqual(F.DT_SPRUNG + 1e-12);
     const g = F.neueFahrt(SEEDS[0], 5)!;
     fahre(g, () => 1);
-    expect(g.naechste).toBe(g.plan.reihen.length);
+    expect(g.naechste).toBe(g.plan.reihen.filter((r) => r.t <= g.t + 1e-9).length);
+    expect(g.naechste).toBeGreaterThan(0);
+    // Teilschritte: ein grosser Schritt ergibt dieselben Ereignisse wie viele kleine von 0,05 s
+    for (const s of SEEDS.slice(0, 100)) {
+      const a = F.neueFahrt(s, 5)!, b = F.neueFahrt(s, 5)!;
+      const ea = fahre(a, () => F.DT_SPRUNG), eb = fahre(b, () => F.DT_MAX);
+      expect(JSON.stringify(ea.filter((e) => e.art !== "abschnitt"))).toBe(JSON.stringify(eb.filter((e) => e.art !== "abschnitt")));
+    }
+  });
+  it("AK-13.8: bei 10, 15, 30 und 60 Bildern pro Sekunde stimmen Dauer und Sicherung in Echtzeit (Tester M1, Architekt 1)", () => {
+    for (const fps of [10, 15, 30, 60]) {
+      const dt = 1 / fps;
+      for (const s of SEEDS.slice(0, 60)) {
+        // nach dem Löser (ohne Zusammenstoss): genau 5 × 18 s Spielzeit, gleich viele Sekunden Echtzeit (Bilder × dt)
+        const f = F.neueFahrt(s, 5)!;
+        let bilder = 0;
+        while (!f.ende && bilder < 100000) { loeser(f); F.schritt(f, dt); bilder++; }
+        expect(f.ende).toBe("ziel");
+        expect(f.t).toBeCloseTo(5 * F.ABSCHNITT_S, 6);
+        expect(f.echt).toBeCloseTo(5 * F.ABSCHNITT_S, 6);
+        expect(bilder * dt).toBeGreaterThanOrEqual(5 * F.ABSCHNITT_S - 1e-6);
+        expect(bilder * dt).toBeLessThan(5 * F.ABSCHNITT_S + dt + 1e-6);
+      }
+      // künstlich langsame Fahrt (immer langsam): die Sicherung greift nach 120 s Echtzeit, gezählt in Bildern
+      const g = F.neueFahrt(SEEDS[2], 5)!;
+      let bilder = 0;
+      while (!g.ende && bilder < 100000) { g.langsam = 10; F.schritt(g, dt); bilder++; }
+      expect(g.ende).toBe("sicherung");
+      expect(g.echt).toBeCloseTo(F.SICHERUNG_S, 6);
+      expect(bilder * dt).toBeGreaterThanOrEqual(F.SICHERUNG_S - 1e-6);
+      expect(bilder * dt).toBeLessThan(F.SICHERUNG_S + dt + 1e-6);
+    }
+  });
+  it("AK-13.8: auch bei sehr langsamen Bildern (2 je Sekunde) greift die Sicherung nach 120 s Echtzeit", () => {
+    const g = F.neueFahrt(SEEDS[3], 5)!;
+    let bilder = 0;
+    while (!g.ende && bilder < 100000) { F.schritt(g, 0.5); bilder++; }
+    expect(g.ende).toBe("sicherung");
+    expect(bilder).toBe(F.SICHERUNG_S / 0.5);
+    expect(g.t).toBeLessThan(5 * F.ABSCHNITT_S);
   });
   it("AK-13.8: viele Zusammenstösse ändern die Spielzeit-Dauer nicht; die Sicherung greift nach 120 s (T-13.8.4, T-13.8.5)", () => {
     let sicherung = 0;
@@ -200,6 +240,11 @@ describe("AK-13.9 Kein Verlieren, kein Druck", () => {
     const ui = readFileSync(new URL("../src/fluss-ui.ts", import.meta.url), "utf8");
     expect(ui).not.toMatch(/getroffen\.length/);
     expect(ui).not.toMatch(/Nochmal/i);
+    // «Nochmals fahren» gibt es nur im Testmodus der Vorschau (Vorgabe von Michael, 1. Dezember 2026), nie für das Kind
+    const app = readFileSync(new URL("../src/ui.ts", import.meta.url), "utf8");
+    const test = app.slice(app.indexOf("function flussTestStarten"), app.indexOf("function flussTestOeffnen"));
+    expect((app.match(/Nochmals? fahren/gi) || []).length).toBe((test.match(/Nochmals? fahren/gi) || []).length);
+    expect((test.match(/Nochmals? fahren/gi) || []).length).toBe(1);
   });
   it("AK-13.9: alle Fische sind gleich, keine seltenen oder goldenen (T-13.9.4)", () => {
     for (const s of SEEDS) for (const r of F.fahrplan(s, 5).reihen) {

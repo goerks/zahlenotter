@@ -35,8 +35,13 @@ export const LANGSAM_ECHT = 2;
 export const SCHONZEIT = 1;
 /** Sicherung: nach 120 s Echtzeit (ohne Pause) trägt der Fluss Plitsch nach Hause. */
 export const SICHERUNG_S = 120;
-/** Ein Schritt rechnet höchstens so viel Echtzeit (ein Ruckler lässt keine Hindernisse springen). */
+/** Ein Teilschritt rechnet höchstens so viel Echtzeit (ein Ruckler lässt keine Hindernisse springen). */
 export const DT_MAX = 0.05;
+/** Ein einzelnes Bild rückt das Spiel höchstens so weit vor (in Teilschritten von DT_MAX). Darunter wird die
+    ganze Zeit verrechnet, auch bei 4 Bildern pro Sekunde; nur riesige Sprünge holt das Spiel nicht nach. */
+export const DT_SPRUNG = 0.25;
+/** Für die Sicherung zählt ein einzelnes Bild höchstens so viel Echtzeit (etwa ein Sprung nach dem Sperren). */
+export const ECHT_MAX = 1;
 
 export interface Reihe {
   /** Spielzeit, zu der die Reihe Plitsch erreicht */
@@ -173,16 +178,30 @@ export function beenden(f: Fahrt): void {
 
 const dichteNach = (d: number): number => Math.max(MIN_DICHTE, Math.round((d - DICHTE_SCHRITT) * 100) / 100);
 
-/** Rückt die Fahrt um `dt` Sekunden Echtzeit vor (höchstens DT_MAX). Geht alle Reihen und Abschnittsenden,
-    die im Schritt erreicht werden, der Reihe nach durch; so hängt das Ergebnis nicht von der Bildrate ab. */
+/** Rückt die Fahrt um `dt` Sekunden Echtzeit vor. Die Zeit wird vollständig verrechnet (bis DT_SPRUNG je Bild),
+    in Teilschritten von höchstens DT_MAX; jeder Teilschritt geht alle Reihen und Abschnittsenden, die er erreicht,
+    der Reihe nach durch. So hängen Ergebnis, Dauer und Sicherung nicht von der Bildrate ab. Die Sicherung zählt
+    die Echtzeit (je Bild höchstens ECHT_MAX), auch wenn ein sehr langsames Gerät das Spiel nicht ganz nachholt. */
 export function schritt(f: Fahrt, dt: number): Ereignis[] {
   const ev: Ereignis[] = [];
   if (f.ende || f.pausiert || !(dt > 0)) return ev;
-  let rest = Math.min(dt, DT_MAX);
-  // Sicherung über die Echtzeit
-  if (f.echt + rest >= SICHERUNG_S) {
-    rest = SICHERUNG_S - f.echt;
+  let echt = Math.min(dt, ECHT_MAX);
+  // Sicherung über die Echtzeit: nicht über 120 s hinaus rechnen
+  if (f.echt + echt >= SICHERUNG_S) echt = Math.max(0, SICHERUNG_S - f.echt);
+  let rest = Math.min(echt, DT_SPRUNG);
+  const ueber = echt - rest; // Echtzeit, die das Spiel bei sehr grossen Sprüngen nicht nachholt
+  while (rest > 1e-12 && !f.ende) {
+    const teil = Math.min(rest, DT_MAX);
+    rest -= teil;
+    teilschritt(f, teil, ev);
   }
+  if (!f.ende) f.echt += ueber;
+  if (!f.ende && f.echt >= SICHERUNG_S - 1e-9) { f.ende = "sicherung"; ev.push({ art: "ziel", sicherung: true }); }
+  return ev;
+}
+
+function teilschritt(f: Fahrt, dt: number, ev: Ereignis[]): void {
+  let rest = dt;
   const dauer = f.plan.dauer;
   while (rest > 1e-12 && !f.ende) {
     const rate = f.langsam > 0 ? LANGSAM_FAKTOR : 1;
@@ -196,7 +215,7 @@ export function schritt(f: Fahrt, dt: number): Ereignis[] {
     const d = Math.min(rest, Math.max(0, echtBis));
     f.t += d * rate; f.echt += d; rest -= d;
     if (f.langsam > 0) f.langsam = Math.max(0, f.langsam - d);
-    if (d < echtBis - 1e-12) break; // Schritt zu Ende, bevor das nächste Ereignis kam
+    if (d < echtBis - 1e-12) break; // Teilschritt zu Ende, bevor das nächste Ereignis kam
     if (tZiel - f.t > 1e-9) continue; // nur die Verlangsamung ist abgelaufen
     f.t = tZiel;
     if (reihe && tReihe <= tAbschnitt) {
@@ -216,8 +235,6 @@ export function schritt(f: Fahrt, dt: number): Ereignis[] {
     ev.push({ art: "abschnitt", nr: f.abschnitt, von: f.abschnitte });
     if (f.abschnitt >= f.abschnitte || f.t >= dauer - 1e-9) { f.ende = "ziel"; ev.push({ art: "ziel", sicherung: false }); }
   }
-  if (!f.ende && f.echt >= SICHERUNG_S - 1e-9) { f.ende = "sicherung"; ev.push({ art: "ziel", sicherung: true }); }
-  return ev;
 }
 
 /** Reihen, die gerade zu sehen sind (für die Zeichnung): von `t − nach` bis `t + sicht`. */

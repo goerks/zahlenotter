@@ -20,36 +20,52 @@ export interface FlussOptionen {
   plitsch: (stimmung: Stimmung, groesse: number) => string;
   /** «Los»: die Fahrt beginnt (Fahrten +1, offene Fahrt geschlossen) */
   onStart: () => void;
-  /** ein Abschnitt ist beendet; gibt den neuen Korb zurück (schon gespeichert) */
-  onAbschnitt: (nr: number, von: number) => number;
+  /** ein Abschnitt ist beendet; gibt den neuen Korb und die gebuchte Zahl gegessener Fische zurück (schon gespeichert) */
+  onAbschnitt: (nr: number, von: number) => { korb: number; gegessen: number };
   onEnde: (e: { entdeckt: number; frueh: boolean }) => void;
   onGezaehlt: (richtig: boolean) => void;
   /** vor «Los»: zurück, die Fahrt bleibt offen */
   onZurueck: () => void;
   onAufgaben: () => void;
   onStartseite: () => void;
+  /** Testmodus der Vorschau (Ticket 13): nichts wird gebucht, am Ende eine weitere Fahrt, Tempo-Wahl vor «Los» */
+  test?: { wiederText: string; onWieder: () => void; onTempo: (t: Tempo) => void };
 }
 export type Zustand = "bereit" | "faehrt" | "pause" | "ende";
 export interface FlussSteuerung { stoppen: () => void; zustand: () => Zustand; fahrt: () => F.Fahrt | null }
 
 const ZUSAMMENSTOSS = ["Hoppla!", "Uff, weiter geht’s!", "Autsch, nicht schlimm!"];
-const NACH_ABSCHNITT_5 = ["Mjam, ein Fisch aus dem Korb!", "Schon die Hälfte!", "Bald bin ich zu Hause!", "Gleich geschafft!"];
 const fische = (n: number) => (n === 1 ? "1 Fisch" : n + " Fische");
+/** So lange steht ein Satz im Fluss (Sekunden): 3 s voll sichtbar, damit auch langsame Leserinnen ihn schaffen,
+    danach blendet er in gut 0,3 s aus. */
+export const SATZ_S = 3.35;
+/** Kleinste Schrift der Sätze im Fluss (px). */
+export const SATZ_PX = 18;
 
-/** Satz nach Abschnitt `k` von `a` (nicht nach dem letzten). Bei 5 Abschnitten wie im UX-Entwurf. */
+/** Satz nach Abschnitt `k` von `a` (nicht nach dem letzten). «Die Hälfte» nur, wenn sie wirklich erreicht ist. */
 export function satzNachAbschnitt(k: number, a: number): string {
-  if (a === 5) return NACH_ABSCHNITT_5[k - 1];
-  if (k === 1) return NACH_ABSCHNITT_5[0];
-  if (k === a - 1) return NACH_ABSCHNITT_5[3];
-  if (2 * k === a) return NACH_ABSCHNITT_5[1];
-  return NACH_ABSCHNITT_5[2];
+  if (k === 1) return "Mjam, ein Fisch aus dem Korb!";
+  if (k === a - 1) return "Gleich geschafft!";
+  if (2 * k === a) return "Schon die Hälfte!";
+  if (k === 2) return "Schon 2 geschafft!";
+  return "Bald bin ich zu Hause!";
 }
-/** Ansage vor «Los» bei wenig Futter (1 bis 4 Fische), sonst leer. */
-export function wenigFutterSatz(futter: number): string {
+/** Ansage bei wenig Futter (1 bis 4 Fische), sonst leer. Vor «Los» ohne die Frage, denn der Knopf heisst «Los». */
+export function wenigFutterSatz(futter: number, frage = true): string {
   if (futter >= 5 || futter <= 0) return "";
-  return futter === 1
-    ? "Ich habe nur 1 Fisch im Korb. Das reicht für 1 Abschnitt. Fahren wir?"
-    : `Ich habe nur ${futter} Fische im Korb. Das reicht für ${futter} Abschnitte. Fahren wir?`;
+  const satz = futter === 1
+    ? "Ich habe nur 1 Fisch im Korb. Das reicht für 1 Abschnitt."
+    : `Ich habe nur ${futter} Fische im Korb. Das reicht für ${futter} Abschnitte.`;
+  return frage ? satz + " Fahren wir?" : satz;
+}
+/** Sätze im Startfenster, durchgehend in Plitschs Ich-Form. */
+export function startSaetze(futter: number, ersteFahrt: boolean): string[] {
+  return [
+    wenigFutterSatz(futter, false),
+    "Tippe links oder rechts. Dann schwimme ich zur Seite.",
+    "Ich suche Fische im Fluss. Zu Hause zählen wir sie.",
+    ersteFahrt ? "Die Fische im Fluss gehören dem Fluss. Aus deinem Korb esse ich nur einen pro Abschnitt." : "",
+  ].filter(Boolean);
 }
 export function korbSatz(gegessen: number): string {
   return gegessen === 0 ? "Aus dem Korb habe ich nichts gegessen." : `Aus dem Korb habe ich ${fische(gegessen)} gegessen. Danke!`;
@@ -59,25 +75,36 @@ export function fruehSatz(gegessen: number): string {
     ? "Danke fürs Mitfahren! Aus dem Korb habe ich nichts gegessen."
     : `Danke fürs Mitfahren! Ich habe nur ${fische(gegessen)} aus dem Korb gegessen. Die anderen bleiben drin.`;
 }
+/** Antwort auf die Zählfrage. Falsch: bis 5 Fische zählt Plitsch einzeln vor, darüber in Fünfern. */
 export function zaehlAntwort(n: number, richtig: boolean): string {
   if (richtig) return `Genau, ${fische(n)}! In Fünferreihen kann man gut zählen.`;
-  return `Zählen wir zusammen: ${F.fuenferReihen(n).join(" und ")}. ${n === 1 ? "Es ist 1 Fisch." : `Es sind ${n} Fische.`}`;
+  if (n === 1) return "Schau: 1 Fisch.";
+  const zaehlen = n <= 5 ? Array.from({ length: n }, (_, i) => i + 1).join(", ") : F.fuenferReihen(n).join(" und ");
+  return `Zählen wir zusammen: ${zaehlen}. Es sind ${n} Fische.`;
 }
+/** Höhe einer Reihe im Bild: bei `vor` = Sichtzeit liegt ihre Mitte am oberen Bildrand (dann ist sie schon halb
+    zu sehen), bei `vor` = 0 auf Plitschs Höhe `yP`. So ist jede Reihe mindestens die Sichtzeit lang zu sehen. */
+export const reiheY = (vor: number, sicht: number, yP: number): number => yP - (vor / sicht) * yP;
+/** Ab diesem Vorlauf wird eine Reihe gezeichnet: sie gleitet ganz von oberhalb des Rands (Höhe `rand`) herein. */
+export const zeichenVorlauf = (sicht: number, yP: number, rand: number): number => (sicht * (yP + rand)) / yP;
+/** Wie lange ein Hindernis mit halber Höhe `h` vor dem Erreichen von Plitsch zu sehen ist (Sekunden). */
+export const sichtbarVorher = (sicht: number, yP: number, h: number): number => (sicht * (yP + h)) / yP;
 
 export const korbIcon = '<svg class="korb-ico" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10 Q12 2 17 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M3 10h18l-2.2 9.2a2 2 0 0 1-2 1.6H7.2a2 2 0 0 1-2-1.6Z" fill="currentColor"/><path d="M8 13.5v4M12 13.5v4M16 13.5v4" stroke="var(--korb)" stroke-width="1.8" stroke-linecap="round"/></svg>';
-const fischIcon = '<svg width="26" height="18" viewBox="0 0 32 20" aria-hidden="true"><path d="M2 10 Q12 1 22 10 L30 4 V16 L22 10 Q12 19 2 10Z" fill="var(--gold)" stroke="var(--fisch-rand)" stroke-width="1.2"/><circle cx="8" cy="8.6" r="1.6" fill="var(--ink)"/></svg>';
+const fischIcon = '<svg class="zfisch" viewBox="0 0 32 20" aria-hidden="true"><path d="M2 10 Q12 1 22 10 L30 4 V16 L22 10 Q12 19 2 10Z" fill="var(--gold)" stroke="var(--fisch-rand)" stroke-width="1.2"/><circle cx="8" cy="8.6" r="1.6" fill="var(--ink)"/></svg>';
 const hakenIcon = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
 const zurueckIcon = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 const pfeil = (d: string) => `<svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 interface Farben { [k: string]: string }
-const FARBEN = ["water", "water-d", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "gold", "fisch-rand", "otter", "otter-d", "otter-belly", "ink", "card", "orange", "korb-ink"];
+const FARBEN = ["water", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "hindernis-rand", "gold", "fisch-rand", "otter", "otter-d", "otter-belly", "ink", "card", "schal", "korb-ink"];
 
 export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung {
   const fahrt = F.neueFahrt(o.seed, o.futter, o.tempo);
   if (!fahrt) { o.onZurueck(); return { stoppen: () => {}, zustand: () => "ende", fahrt: () => null }; }
   const f: F.Fahrt = fahrt;
   const sicht = F.SICHT[o.tempo];
+  const test = o.test;
   let zustand: Zustand = "bereit";
   let korb = o.futter, gegessen = 0, raf = 0, last = 0, laufend = true;
   let frage: F.ZaehlFrage | null = null, beantwortet = false;
@@ -111,8 +138,9 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   const farbe: Farben = {};
   const css = getComputedStyle(document.documentElement);
   for (const k of FARBEN) farbe[k] = css.getPropertyValue("--" + k).trim() || "gray";
+  const schrift = getComputedStyle(document.body).fontFamily || "sans-serif";
 
-  let W = 300, H = 400;
+  let W = 0, H = 0;
   const setZustand = (z: Zustand) => { zustand = z; root.dataset.zustand = z; };
   setZustand("bereit");
   root.dataset.spur = String(f.spur);
@@ -121,7 +149,7 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   function sag(text: string, aufBild = true) {
     ansageWechsel = !ansageWechsel;
     ansage.textContent = text + (ansageWechsel ? "" : " ");
-    if (aufBild) { satz = text; satzZeit = 1.8; }
+    if (aufBild) { satz = text; satzZeit = SATZ_S; }
   }
   function punkte() {
     const n = Math.min(f.abschnitt + 1, f.abschnitte);
@@ -145,8 +173,11 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   const blase = (t: string) => `<div class="bubble fluss-blase">${t}</div>`;
 
   function zeigeBereit() {
-    const saetze = [wenigFutterSatz(o.futter), "Tippe links oder rechts. Dann schwimmt Plitsch zur Seite.", o.ersteFahrt ? "Die Fische im Fluss gehören dem Fluss. Aus deinem Korb esse ich nur einen pro Abschnitt." : ""].filter(Boolean);
-    fenster(`${o.plitsch("happy", 96)}${saetze.map((s) => blase(s)).join("")}<div class="fluss-knoepfe"><button class="btn orange" data-fl="los">Los</button></div>`, '[data-fl="los"]');
+    const saetze = startSaetze(o.futter, o.ersteFahrt);
+    const tempoWahl = test
+      ? `<div class="fluss-test" role="group" aria-label="Tempo (nur Test)"><span class="badge-test">Test der Vorschau: nichts wird gespeichert</span><div class="fluss-knoepfe">${(["gemuetlich", "normal", "flott"] as Tempo[]).map((t) => `<button class="pill${t === o.tempo ? " on" : ""}" data-fl="tempo" data-v="${t}" aria-pressed="${t === o.tempo}">${{ gemuetlich: "gemütlich", normal: "normal", flott: "flott" }[t]}</button>`).join("")}</div></div>`
+      : "";
+    fenster(`${o.plitsch("happy", 96)}${saetze.map((s) => blase(s)).join("")}${tempoWahl}<div class="fluss-knoepfe"><button class="btn orange" data-fl="los">Los</button></div>`, '[data-fl="los"]');
     sag(saetze.join(" "), false);
   }
   function zeigePause() {
@@ -162,13 +193,13 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     }
     return `<div class="fische" role="img" aria-label="${fische(n)} in Fünferreihen">${bl.join("")}</div>`;
   }
-  const endKnoepfe = '<div class="fluss-knoepfe"><button class="btn" data-fl="aufgaben">Noch 5 Aufgaben</button><button class="btn alt" data-fl="start">Zurück zum Start</button></div>';
+  const endKnoepfe = `<div class="fluss-knoepfe"><button class="btn" data-fl="aufgaben">Noch 5 Aufgaben</button><button class="btn alt" data-fl="start">Zurück zum Start</button>${test ? `<button class="btn alt" data-fl="wieder">${test.wiederText}</button>` : ""}</div>`;
   function zeigeEnde(sicherung: boolean) {
     const n = f.entdeckt;
     const vorweg = sicherung ? blase("Der Fluss trägt mich jetzt nach Hause.") : "";
     frage = F.zaehlFrage(o.seed, n);
     if (!frage) {
-      fenster(`${o.plitsch("cheer", 84)}${vorweg}${blase("Heute habe ich keine Fische entdeckt. Macht nichts!")}<p class="fluss-korbsatz">${korbSatz(gegessen)}</p>${endKnoepfe}`, '[data-fl="aufgaben"]');
+      fenster(`${o.plitsch("cheer", 84)}${vorweg}${blase("Heute habe ich keine Fische entdeckt. Macht nichts!")}${blase(korbSatz(gegessen))}${endKnoepfe}`, '[data-fl="aufgaben"]');
       sag((sicherung ? "Der Fluss trägt mich jetzt nach Hause. " : "") + "Heute habe ich keine Fische entdeckt. Macht nichts! " + korbSatz(gegessen), false);
       return;
     }
@@ -190,7 +221,7 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     });
     const t = zaehlAntwort(frage.richtig, richtig);
     ov.querySelector("[data-fl-frage]")!.innerHTML = blase(t);
-    ov.querySelector("[data-fl-nach]")!.innerHTML = `<p class="fluss-korbsatz">${korbSatz(gegessen)}</p>${endKnoepfe}`;
+    ov.querySelector("[data-fl-nach]")!.innerHTML = `${blase(korbSatz(gegessen))}${endKnoepfe}`;
     ov.querySelector<HTMLElement>('[data-fl="aufgaben"]')?.focus();
     sag(t + " " + korbSatz(gegessen), false);
   }
@@ -242,7 +273,7 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     for (const e of ev) {
       if (e.art === "zusammenstoss") { spin = weniger ? 0 : 0.7; sag(ZUSAMMENSTOSS[stossNr++ % 3]); }
       else if (e.art === "abschnitt") {
-        korb = o.onAbschnitt(e.nr, e.von); gegessen++;
+        const b = o.onAbschnitt(e.nr, e.von); korb = b.korb; gegessen += b.gegessen;
         korbZeigen(); punkte();
         if (!weniger) sprung = 0;
         if (e.nr < e.von) { sag(satzNachAbschnitt(e.nr, e.von)); setTimeout(() => { if (laufend && zustand === "faehrt") sag(`Abschnitt ${e.nr + 1} von ${e.von}`, false); }, 1500); }
@@ -251,10 +282,14 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   }
   function schleife(ts: number) {
     if (!laufend) return;
-    const dt = last ? Math.min(0.1, (ts - last) / 1000) : 0;
+    // die ganze Zeit seit dem letzten Bild geht an die Fahrt (sie teilt sie selbst in Teilschritte);
+    // die Bewegungen der Zeichnung rechnen mit höchstens DT_SPRUNG
+    const roh = last ? Math.max(0, (ts - last) / 1000) : 0;
+    const dt = Math.min(F.DT_SPRUNG, roh);
     last = ts;
+    if (!W || !H) masse(); // Feld war beim Start noch nicht gemessen (Rückfall, Safari)
     if (zustand === "faehrt") {
-      ereignisse(F.schritt(f, dt));
+      ereignisse(F.schritt(f, roh));
       root.dataset.spur = String(f.spur);
       root.dataset.abschnitt = String(f.abschnitt);
       vx += (f.spur - vx) * Math.min(1, dt * 12);
@@ -273,7 +308,9 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     root.dataset.spur = String(f.spur);
   }
   const onPointer = (e: PointerEvent) => {
-    if (zustand !== "faehrt" || !e.isPrimary) return;
+    // jede Berührung ist ein Spurwechsel, auch ein zweiter Finger; bei der Maus nur die linke Taste
+    if (zustand !== "faehrt") return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
     if ((e.target as Element).closest(".fluss-ov")) return;
     e.preventDefault();
     const r = feld.getBoundingClientRect();
@@ -291,6 +328,8 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     else if (a === "zahl") antworten(Number(b.dataset.v));
     else if (a === "aufgaben") o.onAufgaben();
     else if (a === "start") o.onStartseite();
+    else if (a === "wieder" && test) test.onWieder();
+    else if (a === "tempo" && test && zustand === "bereit") { const t = b.dataset.v as Tempo; if (t in F.SICHT) test.onTempo(t); }
   };
   const istLeer = (e: KeyboardEvent) => e.key === " " || e.key === "Spacebar";
   const onKey = (e: KeyboardEvent) => {
@@ -325,26 +364,36 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   window.addEventListener("resize", onGroesse);
   window.addEventListener("orientationchange", onGroesse);
   const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => masse()) : null;
-  ro?.observe(wasser);
+  ro?.observe(feld);
 
   // ---------- Masse und Zeichnen ----------
-  function masse() {
+  // Die Grösse rechnet das Spiel selbst aus dem Feld (nicht über Prozent-Höhe und aspect-ratio im CSS):
+  // Safari löst «height:100%» in einem Flex-Kind nicht immer auf, dann wäre das Wasser 0 × 0 und nichts zu sehen.
+  function masse(): boolean {
+    const FH = feld.clientHeight, FW = feld.clientWidth;
+    if (!FW || !FH) return false;
+    const nH = FH, nW = Math.min(FW, Math.floor((FH * 3) / 4));
+    if (wasser.style.width !== nW + "px") wasser.style.width = nW + "px";
+    if (wasser.style.height !== nH + "px") wasser.style.height = nH + "px";
     const r = wasser.getBoundingClientRect(), fr = feld.getBoundingClientRect();
-    if (!r.width || !r.height) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    W = r.width; H = r.height;
+    W = nW; H = nH;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    cv.style.width = W + "px"; cv.style.height = H + "px";
     ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
-    // Pfeile auf Höhe von Plitsch; im Querformat auf dem Ufer neben dem Wasser, sonst im Wasser am Rand
+    // Im Querformat stehen die Pfeile auf dem Ufer neben dem Wasser, auf Höhe von Plitsch. Im Hochformat
+    // (im Wasser am Rand) stehen sie unter Plitsch, damit sie die äusseren Spuren beim Ausweichen nicht verdecken.
     const p = pl.offsetWidth || 64, rand = 12;
     const ufer = r.left - fr.left;
-    const top = r.top - fr.top + H * 0.74 - p / 2;
     const innen = ufer < p + 2 * rand;
+    const unter = Math.max(H * 0.74 + W * 0.075 * 2.2, H * 0.88 - p / 2);
+    const top = r.top - fr.top + (innen ? Math.min(H - p - rand, unter) : H * 0.74 - p / 2);
     pl.style.left = (innen ? ufer + rand : ufer - p - Math.min(24, (ufer - p) / 2)) + "px";
     pr.style.left = (innen ? ufer + W - p - rand : ufer + W + Math.min(24, (ufer - p) / 2)) + "px";
     pl.style.top = pr.style.top = Math.max(rand, top) + "px";
     root.classList.toggle("ufer-pfeile", !innen);
     zeichne();
+    return true;
   }
   const bankW = () => W * 0.09;
   const spurX = (l: number) => { const b = bankW(); return b + ((W - 2 * b) * (l * 2 + 1)) / 6; };
@@ -358,15 +407,17 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     c.beginPath(); c.moveTo(x + s * 0.5, y); c.lineTo(x + s * 1.05, y - s * 0.45); c.lineTo(x + s * 1.05, y + s * 0.45); c.closePath(); c.fill(); c.stroke();
     c.fillStyle = farbe.ink; c.beginPath(); c.arc(x - s * 0.55, y - s * 0.1, s * 0.12, 0, 7); c.fill();
   }
+  // Hindernisse mit dunklem Rand: mindestens 3 : 1 Helligkeitskontrast zum Wasser, nicht nur der Farbton
   function hindernis(c: CanvasRenderingContext2D, art: F.Art, x: number, y: number, s: number) {
+    c.strokeStyle = farbe["hindernis-rand"]; c.lineWidth = Math.max(2.5, s * 0.09); c.lineJoin = "round";
     if (art === "stein") {
-      c.fillStyle = farbe.stone; c.beginPath(); c.ellipse(x, y, s, s * 0.78, 0, 0, 7); c.fill();
+      c.fillStyle = farbe.stone; c.beginPath(); c.ellipse(x, y, s, s * 0.78, 0, 0, 7); c.fill(); c.stroke();
       c.fillStyle = farbe["stone-l"]; c.beginPath(); c.ellipse(x - s * 0.25, y - s * 0.25, s * 0.45, s * 0.3, 0, 0, 7); c.fill();
     } else if (art === "ast") {
-      c.fillStyle = farbe.log; rr(c, x - s * 1.25, y - s * 0.38, s * 2.5, s * 0.76, s * 0.38); c.fill();
+      c.fillStyle = farbe.log; rr(c, x - s * 1.25, y - s * 0.38, s * 2.5, s * 0.76, s * 0.38); c.fill(); c.stroke();
       c.fillStyle = farbe["log-l"]; c.beginPath(); c.ellipse(x + s * 1.05, y, s * 0.2, s * 0.33, 0, 0, 7); c.fill();
     } else {
-      c.fillStyle = farbe.leaf; c.beginPath(); c.ellipse(x, y, s * 0.95, s * 0.7, 0.4, 0, 7); c.fill();
+      c.fillStyle = farbe.leaf; c.beginPath(); c.ellipse(x, y, s * 0.95, s * 0.7, 0.4, 0, 7); c.fill(); c.stroke();
       c.fillStyle = farbe["leaf-l"]; c.beginPath(); c.ellipse(x + s * 0.2, y - s * 0.1, s * 0.5, s * 0.35, -0.5, 0, 7); c.fill();
     }
   }
@@ -382,7 +433,7 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     c.fillStyle = farbe["otter-belly"]; c.beginPath(); c.ellipse(0, -s * 0.38, s * 0.3, s * 0.22, 0, 0, 7); c.fill();
     c.fillStyle = farbe.ink; for (const d of [-1, 1]) { c.beginPath(); c.arc(d * s * 0.22, -s * 0.68, s * 0.08, 0, 7); c.fill(); }
     c.beginPath(); c.arc(0, -s * 0.44, s * 0.08, 0, 7); c.fill();
-    if (o.geschenke >= 1) { c.strokeStyle = farbe.orange; c.lineWidth = s * 0.16; c.lineCap = "round"; c.beginPath(); c.moveTo(-s * 0.45, -s * 0.05); c.quadraticCurveTo(0, s * 0.12, s * 0.45, -s * 0.05); c.stroke(); }
+    if (o.geschenke >= 1) { c.strokeStyle = farbe.schal; c.lineWidth = s * 0.16; c.lineCap = "round"; c.beginPath(); c.moveTo(-s * 0.45, -s * 0.05); c.quadraticCurveTo(0, s * 0.12, s * 0.45, -s * 0.05); c.stroke(); }
     if (o.geschenke >= 2) { c.strokeStyle = farbe.ink; c.lineWidth = s * 0.06; for (const d of [-1, 1]) { c.beginPath(); c.arc(d * s * 0.22, -s * 0.68, s * 0.16, 0, 7); c.stroke(); } }
     if (o.geschenke >= 3) { c.fillStyle = farbe.gold; c.beginPath(); c.moveTo(-s * 0.32, -s * 1.08); c.lineTo(-s * 0.22, -s * 1.38); c.lineTo(0, -s * 1.18); c.lineTo(s * 0.22, -s * 1.38); c.lineTo(s * 0.32, -s * 1.08); c.closePath(); c.fill(); }
     c.restore();
@@ -390,7 +441,7 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   }
   function zeichne() {
     const c = ctx;
-    if (!c) return;
+    if (!c || !W || !H) return;
     const b = bankW(), s = W * 0.085;
     const scroll = weniger ? 0 : ((f.t * H * 0.2) % 60);
     c.fillStyle = farbe.water; c.fillRect(0, 0, W, H);
@@ -408,10 +459,10 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
       c.fillStyle = farbe["otter-d"]; c.beginPath(); c.ellipse(W / 2, y, W * 0.1, W * 0.07, 0, Math.PI, 0); c.fill();
     }
     // Reihen: von oben her mit gleichem Tempo bis zu Plitsch und darüber hinaus
-    const strecke = yP() + s * 1.4;
-    const nach = (sicht * (H - yP() + s * 1.4)) / strecke;
-    for (const { reihe, i, vor } of F.sichtbar(f, sicht, nach)) {
-      const y = yP() - (vor / sicht) * strecke;
+    const yp = yP(), ueberRand = s * 1.4;
+    const nach = (sicht * (H - yp + ueberRand)) / yp;
+    for (const { reihe, i, vor } of F.sichtbar(f, zeichenVorlauf(sicht, yp, ueberRand), nach)) {
+      const y = reiheY(vor, sicht, yp);
       if (F.aktiv(reihe, f.dichte) || vor < 0 && f.getroffen.includes(i)) reihe.gesperrt.forEach((sp, k) => hindernis(c, reihe.art[k], spurX(sp), y, s));
       if (reihe.fisch !== null && !f.gefangen.includes(i)) fisch(c, spurX(reihe.fisch), y, s * 0.55);
     }
@@ -422,8 +473,8 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
       fisch(c, x, y, s * 0.5);
     }
     if (satzZeit > 0 && satz) {
-      c.font = `700 ${Math.max(15, Math.round(W * 0.034))}px "Trebuchet MS", system-ui, sans-serif`; c.textAlign = "center"; c.textBaseline = "middle";
-      const mw = Math.min(W - 24, c.measureText(satz).width + 28), mh = Math.max(32, W * 0.07), my = yP() - W * 0.075 * 2.7;
+      c.font = `700 ${Math.max(SATZ_PX, Math.round(W * 0.04))}px ${schrift}`; c.textAlign = "center"; c.textBaseline = "middle";
+      const mw = Math.min(W - 24, c.measureText(satz).width + 28), mh = Math.max(SATZ_PX * 2, W * 0.075), my = yP() - W * 0.075 * 2.7;
       const mx = Math.max(12 + mw / 2, Math.min(W - 12 - mw / 2, spurX(vx)));
       c.globalAlpha = Math.min(1, satzZeit * 3); rr(c, mx - mw / 2, my - mh / 2, mw, mh, mh / 2); c.fillStyle = farbe.card; c.fill();
       c.fillStyle = farbe.ink; c.fillText(satz, mx, my + 1); c.globalAlpha = 1;
@@ -431,6 +482,9 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   }
 
   masse();
+  // Rückfall: misst das Feld beim ersten Aufruf noch 0, im nächsten Bild und nach dem Laden der Schriften erneut messen
+  requestAnimationFrame(() => { if (laufend) masse(); });
+  document.fonts?.ready?.then(() => { if (laufend) masse(); }).catch(() => {});
   punkte();
   zeigeBereit();
   raf = requestAnimationFrame(schleife);

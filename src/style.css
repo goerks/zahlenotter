@@ -8,8 +8,9 @@
   --korb:#FFE6C7; --korb-ink:#7A3D06; --korb-line:#F3C48F;
   --water:#3E9FB0; --water-d:#2E7F8E; --bank:#9FCF8A; --bank-d:#7DBB6A;
   --stone:#8A93A6; --stone-l:#A9B1C1; --log:#8B5A33; --log-l:#C79A6A; --leaf:#6E8B3D; --leaf-l:#C98A2E;
+  --hindernis-rand:#1E2B45; --schal:#E4572E;
   --fisch-rand:#A8740F; --otter:#9B6A43; --otter-d:#7A5233; --otter-belly:#E8D3B5;
-  --dim:rgba(35,53,91,.45); --pfeil:72px; --zahl:76px;
+  --dim:rgba(35,53,91,.45); --pfeil:72px; --zahl:76px; --zaehlfisch-b:36px; --zaehlfisch-h:24px;
   font-family:"Trebuchet MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -195,10 +196,12 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .chip.hupf{animation:hupf .5s ease-out}
 @keyframes hupf{40%{transform:scale(1.18)}}
 .fluss-feld{position:relative;flex:1 1 auto;min-height:0;display:flex;justify-content:center;background:var(--bank);border-radius:24px;overflow:hidden;touch-action:none;outline-offset:-4px}
-.fluss-wasser{height:100%;aspect-ratio:3/4;max-width:100%;background:var(--water);border-radius:24px;overflow:hidden}
-.fluss-wasser canvas{display:block;width:100%;height:100%}
-.fluss-pfeil{position:absolute;width:var(--pfeil);height:var(--pfeil);border-radius:50%;background:var(--card);border:3px solid var(--ink);color:var(--ink);opacity:.55;display:flex;align-items:center;justify-content:center;pointer-events:none}
-.ufer-pfeile .fluss-pfeil{opacity:.75}
+.fluss-wasser{position:relative;flex:0 0 auto;max-width:100%;background:var(--water);border-radius:24px;overflow:hidden}
+.fluss-wasser canvas{display:block}
+.fluss-pfeil{position:absolute;width:var(--pfeil);height:var(--pfeil);border-radius:50%;border:3px solid var(--ink);color:var(--ink);display:flex;align-items:center;justify-content:center;pointer-events:none;isolation:isolate}
+.fluss-pfeil:before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--card);opacity:.55;z-index:-1}
+.ufer-pfeile .fluss-pfeil:before{opacity:.75}
+.fluss:not([data-zustand="faehrt"]) .fluss-pfeil{visibility:hidden}
 .fluss-ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--dim);overflow:auto}
 .fluss-ov[hidden]{display:none}
 .fluss-modal{display:flex;flex-direction:column;align-items:center;gap:12px;margin:auto}
@@ -206,10 +209,13 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .fluss-blase{flex:0 0 auto;width:100%;text-align:center;background:var(--teal-l);box-shadow:none}
 .fluss-blase:before{display:none}
 .fluss-knoepfe{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-.fluss-korbsatz{margin:0 0 6px;font-weight:700;text-align:center}
+.fluss-test{display:flex;flex-direction:column;align-items:center;gap:8px}
+.badge-test{padding:4px 12px;border-radius:999px;border:2px dashed var(--ink);background:var(--card);font-size:15px;font-weight:700}
+.btn.vorschau-test{border-style:dashed}
 .fische{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;background:var(--bg);border-radius:16px;padding:10px 14px}
 .fblock{display:flex;flex-direction:column;gap:6px}
 .frow{display:flex;gap:4px}
+.zfisch{width:var(--zaehlfisch-b);height:var(--zaehlfisch-h)}
 .zahlen{display:flex;gap:14px;justify-content:center}
 .zahl{position:relative;min-width:var(--zahl);min-height:var(--zahl);padding:0 12px;border-radius:18px;border:3px solid var(--line);background:var(--card);font-size:34px;font-weight:800;color:var(--ink);box-shadow:0 3px 0 var(--line);display:flex;align-items:center;justify-content:center;gap:4px}
 .zahl:active{transform:translateY(2px)}
@@ -246,7 +252,9 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .fluss-ov{padding:8px}
   .fluss-modal{padding:14px}
   .fluss-modal .otter{width:64px;height:64px}
-  :root{--pfeil:64px;--zahl:68px}
+  :root{--pfeil:64px;--zahl:68px;--zaehlfisch-b:30px;--zaehlfisch-h:20px}
+  .hero .row.spread{flex-wrap:wrap;gap:4px 10px}
+  .hero .row.spread .chip{white-space:nowrap}
   .zahlen{gap:10px}
   .flusswahl{margin-left:0;flex:1 1 auto}
   .flusswahl .btn{flex:1 1 auto}
