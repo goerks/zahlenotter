@@ -229,3 +229,72 @@ describe("Vorschau: Testmodus der Flussfahrt (Vorgabe von Michael, 1. Dezember 2
     expect(fui).toContain("Test der Vorschau: nichts wird gespeichert");
   });
 });
+
+describe("AK-13.15 Plitsch bewegt sich natürlich (Rückmeldung von Michael, 1. Dezember 2026)", () => {
+  const zeiten = Array.from({ length: 2001 }, (_, i) => i * 0.013);
+  it("AK-13.15 Plitsch bewegt sich natürlich: Schwimmen schaukelt sanft und ruhig, alles in Grenzen", () => {
+    for (const t of zeiten) {
+      const p = U.otterPose(t, null, null, false);
+      expect(Math.abs(p.neigung)).toBeLessThanOrEqual(U.SCHAUKEL_GRAD + 1e-9);
+      expect(Math.abs(p.schwanz)).toBeLessThanOrEqual(U.SCHWANZ_GRAD + 1e-9);
+      expect(Math.abs(p.pfote)).toBeLessThanOrEqual(1);
+      expect(Math.abs(p.auf)).toBeLessThanOrEqual(0.05);
+      expect(p.kopf).toBe(0); expect(p.maul).toBe(0);
+    }
+    // es bewegt sich wirklich, ruhig: Schaukeln zwischen 0,5 und 0,8 Hz
+    expect(U.SCHAUKEL_HZ).toBeGreaterThanOrEqual(0.5); expect(U.SCHAUKEL_HZ).toBeLessThanOrEqual(0.8);
+    const n = zeiten.map((t) => U.otterPose(t, null, null, false).neigung);
+    expect(Math.max(...n) - Math.min(...n)).toBeGreaterThan(4);
+    // Schwanz phasenversetzt zur Neigung
+    expect(Math.sign(U.otterPose(0, null, null, false).schwanz)).not.toBe(0);
+    expect(U.otterPose(0, null, null, false).neigung).toBeCloseTo(0, 9);
+  });
+  it("AK-13.15 Plitsch bewegt sich natürlich: Spurwechsel neigt in die Fahrtrichtung, Schwanz gegengleich, nach ≤ 0,5 s wieder aufrecht", () => {
+    for (const t0 of [1, 7.3, 42.05]) for (const dir of [-1, 1] as const) {
+      const ohne = (t: number) => U.otterPose(t, null, null, false);
+      const mit = (t: number) => U.otterPose(t, { t0, dir }, null, false);
+      const extra = (t: number) => mit(t).neigung - ohne(t).neigung;
+      const spitze = extra(t0 + 0.08);
+      expect(Math.sign(spitze)).toBe(dir);
+      expect(Math.abs(spitze)).toBeGreaterThanOrEqual(10);
+      expect(Math.abs(spitze)).toBeLessThanOrEqual(15);
+      expect(Math.sign(mit(t0 + 0.13).schwanz - ohne(t0 + 0.13).schwanz)).toBe(-dir);
+      for (let d = 0; d <= 1; d += 0.01) {
+        expect(Math.abs(mit(t0 + d).neigung)).toBeLessThanOrEqual(15 + 1e-9);
+        // kleines Nachschwingen höchstens 2°
+        if (d > 0.08) expect(-dir * extra(t0 + d)).toBeLessThanOrEqual(2);
+        if (d >= 0.5) { expect(extra(t0 + d)).toBeCloseTo(0, 9); expect(mit(t0 + d).schwanz).toBeCloseTo(ohne(t0 + d).schwanz, 9); }
+      }
+      // vor dem Wechsel: nichts
+      expect(extra(t0 - 0.1)).toBeCloseTo(0, 9);
+    }
+    expect(U.WECHSEL_S).toBeLessThanOrEqual(0.4);
+  });
+  it("AK-13.15 Plitsch bewegt sich natürlich: Zuschnappen öffnet und schliesst das Maul innerhalb von 0,35 s, Kopf ruckt nach vorn", () => {
+    const b = 12.4;
+    const m = (d: number) => U.otterPose(b + d, null, b, false);
+    expect(m(-0.01).maul).toBe(0);
+    expect(m(U.BISS_S / 2).maul).toBeCloseTo(1, 6);
+    expect(m(U.BISS_S / 2).kopf).toBeGreaterThan(0.9);
+    for (let d = 0; d <= 1; d += 0.005) { expect(m(d).maul).toBeGreaterThanOrEqual(0); expect(m(d).maul).toBeLessThanOrEqual(1); if (d >= 0.35) { expect(m(d).maul).toBe(0); expect(m(d).kopf).toBe(0); } }
+    expect(U.BISS_S).toBeLessThanOrEqual(0.35);
+  });
+  it("AK-13.15 Plitsch bewegt sich natürlich: bei weniger Bewegung kein Schaukeln, keine Neigung; der Biss als kurzes Standbild", () => {
+    for (const t of zeiten) {
+      const p = U.otterPose(t, { t0: 3, dir: 1 }, null, true);
+      expect([p.neigung, p.schwanz, p.pfote, p.auf, p.kopf, p.maul]).toEqual([0, 0, 0, 0, 0, 0]);
+    }
+    expect(U.otterPose(5.1, null, 5, true).maul).toBe(1);
+    expect(U.otterPose(5 + U.BISS_STILL_S + 0.01, null, 5, true).maul).toBe(0);
+    expect(U.BISS_STILL_S).toBeLessThanOrEqual(0.25);
+  });
+  it("AK-13.15 Plitsch bewegt sich natürlich: deterministisch, nur Spielzeit (steht in der Pause, unabhängig von der Bildrate)", () => {
+    for (const t of [0, 0.5, 3.21, 77.7]) expect(U.otterPose(t, { t0: 3.1, dir: -1 }, 3.15, false)).toEqual(U.otterPose(t, { t0: 3.1, dir: -1 }, 3.15, false));
+    expect(fui).toContain("const pose = otterPose(f.t, wechsel, biss ? biss.t0 : null, weniger);");
+    expect(fui).toContain("if (f.spur !== vor) wechsel = { t0: f.t, dir };");
+    expect(fui).toContain('else if (e.art === "fisch")');
+    // beim Fangen kein Zähler und keine Zahl
+    const sn = fui.slice(fui.indexOf("function schnappen("), fui.indexOf("function zeichne()"));
+    expect(sn).not.toMatch(/fillText|entdeckt|gefangen\.length/);
+  });
+});
