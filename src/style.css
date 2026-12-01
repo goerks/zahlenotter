@@ -4,6 +4,12 @@
   --orange:#F39C4A; --orange-l:#FFE6C7; --green:#4CAF7A; --green-l:#D9F2E3;
   --gold:#F4B942; --line:#D9DEE8; --given:#E6EEF9; --river:#CDEAEA;
   --cw:clamp(52px,11vw,104px);
+  /* Flussfahrt (Ticket 13): Futterkorb, Wasser, Ufer, Hindernisse, Plitsch von oben */
+  --korb:#FFE6C7; --korb-ink:#7A3D06; --korb-line:#F3C48F;
+  --water:#3E9FB0; --water-d:#2E7F8E; --bank:#9FCF8A; --bank-d:#7DBB6A;
+  --stone:#8A93A6; --stone-l:#A9B1C1; --log:#8B5A33; --log-l:#C79A6A; --leaf:#6E8B3D; --leaf-l:#C98A2E;
+  --fisch-rand:#A8740F; --otter:#9B6A43; --otter-d:#7A5233; --otter-belly:#E8D3B5;
+  --dim:rgba(35,53,91,.45); --pfeil:72px; --zahl:76px;
   font-family:"Trebuchet MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -173,6 +179,45 @@ select.txt{font:inherit;min-height:48px;border-radius:12px;border:2px solid var(
 table.fe{width:100%;border-collapse:collapse;font-size:15px;min-width:420px}
 table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
 
+/* Flussfahrt (Ticket 13): Futterkorb, Kasten im Abschluss, Spielbildschirm. Farben nur als Variablen. */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.chip.korb{background:var(--korb);border-color:var(--korb-line);color:var(--korb-ink)}
+.korbzeile{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:2px dashed var(--line)}
+.flusskasten{background:var(--teal-l);border-radius:20px;padding:14px;margin-top:14px;text-align:left;display:flex;flex-direction:column;gap:12px}
+.flusskasten .otter{flex:0 0 auto}
+.flussfuss{gap:10px}
+.flusswahl{gap:10px;margin-left:auto}
+.fluss{position:fixed;inset:0;display:flex;flex-direction:column;padding:14px 16px;background:var(--bg);overflow:hidden;z-index:5}
+.fluss .topbar{flex:0 0 auto}
+.fluss-leiste .btn{min-width:96px}
+.dots.ring{align-items:center}
+.dots.ring .dot.now{width:22px;height:22px;box-shadow:0 0 0 4px var(--orange-l)}
+.chip.hupf{animation:hupf .5s ease-out}
+@keyframes hupf{40%{transform:scale(1.18)}}
+.fluss-feld{position:relative;flex:1 1 auto;min-height:0;display:flex;justify-content:center;background:var(--bank);border-radius:24px;overflow:hidden;touch-action:none;outline-offset:-4px}
+.fluss-wasser{height:100%;aspect-ratio:3/4;max-width:100%;background:var(--water);border-radius:24px;overflow:hidden}
+.fluss-wasser canvas{display:block;width:100%;height:100%}
+.fluss-pfeil{position:absolute;width:var(--pfeil);height:var(--pfeil);border-radius:50%;background:var(--card);border:3px solid var(--ink);color:var(--ink);opacity:.55;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.ufer-pfeile .fluss-pfeil{opacity:.75}
+.fluss-ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:var(--dim);overflow:auto}
+.fluss-ov[hidden]{display:none}
+.fluss-modal{display:flex;flex-direction:column;align-items:center;gap:12px;margin:auto}
+.fluss-modal:focus{outline:none}
+.fluss-blase{flex:0 0 auto;width:100%;text-align:center;background:var(--teal-l);box-shadow:none}
+.fluss-blase:before{display:none}
+.fluss-knoepfe{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.fluss-korbsatz{margin:0 0 6px;font-weight:700;text-align:center}
+.fische{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;background:var(--bg);border-radius:16px;padding:10px 14px}
+.fblock{display:flex;flex-direction:column;gap:6px}
+.frow{display:flex;gap:4px}
+.zahlen{display:flex;gap:14px;justify-content:center}
+.zahl{position:relative;min-width:var(--zahl);min-height:var(--zahl);padding:0 12px;border-radius:18px;border:3px solid var(--line);background:var(--card);font-size:34px;font-weight:800;color:var(--ink);box-shadow:0 3px 0 var(--line);display:flex;align-items:center;justify-content:center;gap:4px}
+.zahl:active{transform:translateY(2px)}
+.zahl.ok{background:var(--green-l);border-color:var(--green)}
+.zahl.ok svg{color:var(--teal-d)}
+.zahl.falsch{border:4px dashed var(--orange);background:var(--orange-l)}
+@media (prefers-reduced-motion:reduce){.chip.hupf{animation:none}.fluss-modal{animation:none}}
+
 /* Natel (schmaler als 600 px). Reihenfolge der Prioritäten: Tablet, Desktop, Natel.
    Alles hier gilt nur für schmale Bildschirme, Tablet und Desktop bleiben unverändert. */
 @media (max-width:600px){
@@ -195,6 +240,16 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .codecard .big{font-size:28px}
   .codecard .copybtn{flex:1 1 auto}
   .sheet{padding:14px 12px}
+  .fluss{padding:8px 10px}
+  .fluss .topbar{margin-bottom:8px}
+  .fluss-leiste .btn{min-width:0}
+  .fluss-ov{padding:8px}
+  .fluss-modal{padding:14px}
+  .fluss-modal .otter{width:64px;height:64px}
+  :root{--pfeil:64px;--zahl:68px}
+  .zahlen{gap:10px}
+  .flusswahl{margin-left:0;flex:1 1 auto}
+  .flusswahl .btn{flex:1 1 auto}
 }
 
 /* Druckblatt */

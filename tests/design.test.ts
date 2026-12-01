@@ -125,3 +125,61 @@ describe("Natel: eigene Regeln nur unterhalb von 600 px (Prioritäten Tablet, De
     expect(start).toBeGreaterThan(css.indexOf(".topbar{"));
   });
 });
+
+describe("AK-13.15 Flussfahrt: Farben als Variablen, Tippziele, Natel nur im Natel-Block", () => {
+  const fui = readFileSync(new URL("../src/fluss-ui.ts", import.meta.url), "utf8");
+  const start = css.indexOf("/* Flussfahrt (Ticket 13): Futterkorb, Kasten im Abschluss");
+  const ende = css.indexOf("/* Natel (schmaler als 600 px)");
+  const block = css.slice(start, ende);
+  it("die neuen Farben stehen als Variablen in :root (Korb, Wasser, Ufer und die Formen im Fluss)", () => {
+    for (const n of ["korb", "korb-ink", "korb-line", "water", "water-d", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "fisch-rand", "otter", "otter-d", "otter-belly"]) token(n);
+  });
+  it("der Stilblock der Flussfahrt und die Zeichenfläche benutzen keine festen Farbwerte", () => {
+    expect(start).toBeGreaterThan(-1);
+    expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+    expect(fui).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+  });
+  it("keine neue Farbe aus der Rot-Familie (falsch ist orange, nie rot)", () => {
+    const hue = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      if (!d) return { h: 0, s: 0 };
+      const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return { h: (h * 60 + 360) % 360, s: d / (1 - Math.abs(mx + mn - 1)) };
+    };
+    for (const n of ["korb", "korb-ink", "korb-line", "water", "water-d", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "fisch-rand", "otter", "otter-d", "otter-belly"]) {
+      const { h, s } = hue(token(n));
+      expect(s < 0.25 || (h > 20 && h < 340), "--" + n + " wirkt rot").toBe(true);
+    }
+  });
+  it("Kontrast: Korb-Schrift auf dem Korb-Chip mindestens 4,5 zu 1", () => {
+    expect(contrast(token("korb-ink"), token("korb"))).toBeGreaterThanOrEqual(4.5);
+    expect(rule(".chip.korb")).toContain("color:var(--korb-ink)");
+  });
+  it("Antwortknöpfe und Pfeile mindestens 64 px, Antworten mit Form (Haken, gestrichelter Rand), nicht nur Farbe", () => {
+    expect(css).toMatch(/--pfeil:(6[4-9]|[7-9]\d)px/);
+    expect(css).toMatch(/--zahl:(6[4-9]|[7-9]\d)px/);
+    expect(block).toContain(".zahl{position:relative;min-width:var(--zahl);min-height:var(--zahl)");
+    expect(block).toContain(".fluss-pfeil{position:absolute;width:var(--pfeil);height:var(--pfeil)");
+    expect(block).toContain(".zahl.falsch{border:4px dashed var(--orange)");
+  });
+  it("im Spiel scrollt nichts: fester Bildschirm, Wasser hochkant 3:4, Tippfläche ohne Zoom und Scrollen", () => {
+    expect(rule(".fluss")).toContain("position:fixed;inset:0");
+    expect(rule(".fluss")).toContain("overflow:hidden");
+    expect(rule(".fluss-feld")).toContain("touch-action:none");
+    expect(rule(".fluss-wasser")).toContain("aspect-ratio:3/4");
+  });
+  it("weniger Bewegung: keine hüpfende Korbzahl, kein aufspringendes Fenster", () => {
+    expect(block).toContain("@media (prefers-reduced-motion:reduce){.chip.hupf{animation:none}.fluss-modal{animation:none}}");
+  });
+  it("Natel-Regeln der Flussfahrt stehen nur im Natel-Block", () => {
+    const natel = css.slice(ende);
+    expect(natel).toContain(":root{--pfeil:64px;--zahl:68px}");
+    expect(block).not.toContain("max-width:600px");
+  });
+  it("Flussfahrt und Korb-Zeile werden nicht gedruckt", () => {
+    expect(ui).toContain('class="korbzeile noprint"');
+    expect(ui).toContain('class="flusskasten noprint"');
+    expect(fui).toContain('root.className = "fluss noprint"');
+  });
+});

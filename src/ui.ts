@@ -7,6 +7,7 @@ import * as P from "./progress";
 import * as Store from "./storage";
 import * as Pfad from "./pfad";
 import * as Copy from "./copy";
+import * as Fluss from "./fluss-ui";
 import "./style.css";
 
 (function () {
@@ -26,16 +27,27 @@ import "./style.css";
     stats: Store.emptyStats(), pfadType: "M", pfadMsg: "", offerDue: false, angebot: false, eltSel: { M: "", R: "" }, eltMsg: "", copied: null, toast: "", copyFail: "",
     session: null, tasks: [], active: null, hintCell: null, msg: "", mood: "happy", overlay: null,
     sheet: null, sheetType: "M", sheetLevel: 2, showSol: false, codeInput: "", codeError: "", baseUrl: "", checkResult: null, confirmReset: false,
+    // Flussfahrt (Ticket 13): Futterkorb, Zähler, Merker; flussWahl = Antwort im Kasten der Abschlussübersicht
+    futter: 0, fluss: Store.emptyFluss(), hinweise: Store.emptyHinweise(), flussWahl: null, flussSpiel: "M", korbSatz: false,
   };
 
   function load() {
     const st = Store.load();
     S.adaptive = st.adaptive; S.fish = st.fish; S.stats = st.stats; S.baseUrl = st.baseUrl;
     S.game = { M: st.M, R: st.R };
+    S.futter = st.futter; S.fluss = st.fluss; S.hinweise = st.hinweise;
   }
+  // Gespeichert wird nur über zustandAus (Speicher Version 3, mit Futterkorb und Flussfahrt).
   function save() {
-    Store.save({ version: 2, adaptive: S.adaptive, fish: S.fish, stats: S.stats, baseUrl: S.baseUrl, M: S.game.M, R: S.game.R });
+    Store.save(Store.zustandAus(S));
   }
+  // Jeder verdiente Fisch zählt bei den gesammelten Fischen und im Futterkorb.
+  function verdienen(n) {
+    const v = Store.fischeVerdienen({ fish: S.fish, futter: S.futter }, n);
+    S.fish = v.fish; S.futter = v.futter;
+  }
+  const wenigerBewegung = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const tempo = () => Store.tempoWirksam(S.fluss.tempo, wenigerBewegung());
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const fmt = (d) => (d < 0 ? "−" : "+") + Math.abs(d);
@@ -144,9 +156,12 @@ import "./style.css";
       <div class="world-btns"><button class="btn alt" data-act="pfad" data-type="${type}">Pfad ansehen</button><button class="btn" data-act="start" data-type="${type}">Los geht’s</button></div></div>`;
     const miniM = '<svg width="120" height="64" viewBox="0 0 120 64"><g fill="#fff" stroke="#1F8A8A" stroke-width="3"><rect x="45" y="4" width="30" height="16" rx="4"/><rect x="30" y="24" width="30" height="16" rx="4"/><rect x="60" y="24" width="30" height="16" rx="4"/><rect x="15" y="44" width="30" height="16" rx="4"/><rect x="45" y="44" width="30" height="16" rx="4"/><rect x="75" y="44" width="30" height="16" rx="4"/></g></svg>';
     const miniR = '<svg width="150" height="64" viewBox="0 0 150 64"><g fill="#fff" stroke="#1F8A8A" stroke-width="3"><rect x="4" y="30" width="26" height="26" rx="5"/><rect x="42" y="30" width="26" height="26" rx="5"/><rect x="80" y="30" width="26" height="26" rx="5"/><rect x="118" y="30" width="26" height="26" rx="5"/></g><g fill="none" stroke="#F39C4A" stroke-width="3" stroke-linecap="round"><path d="M17 24 Q30 6 55 24"/><path d="M55 24 Q68 6 93 24"/><path d="M93 24 Q106 6 131 24"/></g></svg>';
-    return `<div class="hero">${otter("happy", st, 130)}<div style="flex:1"><div class="bubble">Hallo! Ich bin Plitsch. Was wollen wir heute knobeln?</div>
-      <div class="row spread" style="margin-top:10px"><span class="chip">${fishIcon()} ${S.fish} Fische</span><span class="small muted">${gift}</span></div>
-      <div class="progress"><i style="width:${progress}%"></i></div></div></div>
+    const gruss = S.korbSatz ? "Neu: mein Futterkorb! Die Fische darin esse ich auf der Flussfahrt. Deine gesammelten Fische bleiben immer." : "Hallo! Ich bin Plitsch. Was wollen wir heute knobeln?";
+    const fahrt = S.fluss.offen && S.futter > 0 ? `<button class="btn alt small" data-act="fluss">Flussfahrt</button>` : "";
+    return `<div class="hero">${otter("happy", st, 130)}<div style="flex:1"><div class="bubble">${gruss}</div>
+      <div class="row spread" style="margin-top:10px"><span class="chip">${fishIcon()} ${S.fish === 1 ? "1 Fisch" : S.fish + " Fische"} gesammelt</span><span class="small muted">${gift}</span></div>
+      <div class="progress"><i style="width:${progress}%"></i></div>
+      <div class="korbzeile noprint"><span class="chip korb">${Fluss.korbIcon}<span>Im Futterkorb: ${S.futter}</span></span>${fahrt}</div></div></div>
       <div class="worlds">${world("M", "Mustermauer", "Zahlenmauern: oben ist die Summe von unten", miniM)}${world("R", "Reihenpfad", "Zahlenreihen: finde den nächsten Schritt", miniR)}</div>
       <div class="switch"><button class="${S.adaptive ? "on" : ""}" data-act="adaptive" aria-label="Automatisch weiterkommen"></button><span>Automatisch weiterkommen <span class="muted small">(4 von 5 Aufgaben sicher = nächste Station)</span></span></div>
       <div class="footer-links"><button class="btn alt small" data-act="go" data-to="sheets">Papierblatt erstellen</button><button class="btn alt small" data-act="go" data-to="code">Blatt prüfen (Code)</button><button class="btn alt small" data-act="go" data-to="parents">Eltern</button></div>`;
@@ -202,13 +217,27 @@ import "./style.css";
       <div class="tools"><button class="btn orange" data-act="pfadWeiter">Weiter üben</button></div></div>`;
   }
 
+  // Kasten in der Abschlussübersicht: Plitsch fragt nach der Flussfahrt (Ticket 13).
+  function flussKastenHtml() {
+    const korb = `<span class="chip korb">${Fluss.korbIcon}<span>Im Futterkorb: ${S.futter}</span></span>`;
+    let satz, knoepfe = "";
+    if (S.flussWahl === "spaeter") satz = "Die Flussfahrt wartet auf der Startseite.";
+    else if (S.futter <= 0) satz = "Mein Korb ist leer. Nach den nächsten Aufgaben habe ich wieder Futter.";
+    else {
+      satz = S.futter >= 5 ? "Ich habe Lust auf eine Flussfahrt. Ich esse dabei 5 Fische aus deinem Korb. Fahren wir?" : Fluss.wenigFutterSatz(S.futter);
+      knoepfe = `<div class="row flusswahl"><button class="btn alt" data-act="flussSpaeter">Später</button><button class="btn orange" data-act="flussJa">Ja, fahren</button></div>`;
+    }
+    return `<div class="flusskasten noprint"><div class="row">${otter("happy", stageOf(S.fish), 64)}<div class="bubble">${satz}</div></div>
+      <div class="row spread wrap flussfuss">${korb}${knoepfe}</div></div>`;
+  }
   function summaryHtml() {
     const se = S.session, tot = se.stars.reduce((a, b) => a + b, 0);
+    const fragt = !S.flussWahl && S.futter > 0;
     return `<div class="noprint"><div class="panel" style="text-align:center"><div class="bounce">${otter("cheer", stageOf(S.fish), 170)}</div>
       <h1>Das war stark!</h1><p>Du hast ${se.total} Aufgaben geschafft und <b>${tot}</b> Fische gesammelt.</p>
       <div class="stars sm">${se.stars.map((s) => `<span class="mini" title="${s} von 3 Sternen">${[1, 2, 3].map((n) => starIcon(n <= s)).join("")}</span>`).join("")}</div>
-      <p class="muted">Zeit für eine kleine Pause? Plitsch schwimmt gern später weiter.</p>
-      <div class="row wrap" style="justify-content:center;margin-top:12px"><button class="btn" data-act="start" data-type="${se.type}">Noch 5 Aufgaben</button><button class="btn alt" data-act="go" data-to="home">Zur Startseite</button></div></div></div>`;
+      ${flussKastenHtml()}
+      ${fragt ? "" : `<div class="row wrap" style="justify-content:center;margin-top:12px"><button class="btn" data-act="start" data-type="${se.type}">Noch 5 Aufgaben</button><button class="btn alt" data-act="go" data-to="home">Zur Startseite</button></div>`}</div></div>`;
   }
 
   function baseUrl() { return S.baseUrl || location.href.split("#")[0]; }
@@ -306,6 +335,15 @@ import "./style.css";
     if (!rows.length) return '<p class="small muted">Noch keine Aufgaben im neuen Pfad gelöst.</p>';
     return `<div style="overflow-x:auto"><table class="fe"><tr><th>Station</th><th>Aufgaben</th><th>Zehnerfehler</th><th>Knapp daneben</th><th>Zahlendreher</th><th>Andere</th></tr>${rows.join("")}</table></div>`;
   }
+  function flussElternHtml() {
+    const f = S.fluss, t = tempo();
+    const pills = [["gemuetlich", "gemütlich"], ["normal", "normal"], ["flott", "flott"]].map(([v, l]) => `<button class="pill${t === v ? " on" : ""}" style="flex:0 0 auto;padding:0 18px" data-act="tempo" data-v="${v}" aria-pressed="${t === v}">${l}</button>`).join("");
+    return `<div class="panel"><h3>Flussfahrt</h3>
+      <div class="grid2" style="margin-top:10px"><div class="stat"><b>${f.fahrten}</b>Fahrten${f.frueh ? ` (davon ${f.frueh} früher beendet)` : ""}</div><div class="stat"><b>${S.futter}</b>Im Futterkorb</div>
+      <div class="stat"><b>${f.gegessen}</b>Gegessen insgesamt</div><div class="stat"><b>${f.gezaehlt ? `${f.gezaehltRichtig} von ${f.gezaehlt} richtig` : "0"}</b>Fische gezählt</div></div>
+      <p class="small muted">Die Flussfahrt gibt es nach jeder fertigen Einheit von 5 Aufgaben. Sie dauert höchstens 2 Minuten. Plitsch isst dabei Fische aus dem Futterkorb, die gesammelten Fische und Geschenke bleiben.</p>
+      <b>Tempo</b><div class="seg" style="margin-top:6px">${pills}</div></div>`;
+  }
   function parentsHtml() {
     const e = S.stats.errors, totE = Object.values(e).reduce((a, b) => a + b, 0);
     const top = Object.entries(e).sort((a, b) => b[1] - a[1])[0];
@@ -318,12 +356,35 @@ import "./style.css";
       <div class="panel"><h3>Pfad</h3><p class="muted small">Hier siehst du, wo dein Kind steht. Das Kind kann Stationen wiederholen; weiter geht es über die Regel (4 von 5 Aufgaben sicher) oder über dich.</p>
       ${["M", "R"].map(pfadZeile).join("")}${S.eltMsg ? `<p class="small" style="color:var(--teal-d);font-weight:700">${esc(S.eltMsg)}</p>` : ""}
       <h3 style="margin-top:16px">Fehlerarten je Station</h3>${fehlerTabelle()}</div>
+      ${flussElternHtml()}
       <div class="panel"><h3>Daten</h3><p class="small muted">Daten bleiben nur auf diesem Gerät (kein Konto, keine Übertragung).</p>
       ${S.confirmReset ? `<button class="btn orange small" data-act="reset2">Wirklich alles zurücksetzen</button> <button class="btn alt small" data-act="reset0">Abbrechen</button>` : `<button class="btn alt small" data-act="reset1">Fortschritt zurücksetzen</button>`}</div></div>`;
   }
 
   // ---------- Rendern ----------
+  // Die Flussfahrt zeichnet ihren Bildschirm selbst (fluss-ui.ts); render() lässt ihn in Ruhe, solange sie läuft.
+  let flussCtl = null;
+  function flussStarten() {
+    S.korbSatz = false;
+    $app.innerHTML = '<div class="fluss noprint"></div>';
+    window.scrollTo(0, 0);
+    flussCtl = Fluss.starteFluss($app.firstChild, {
+      seed: ZO.newSeed(5), futter: S.futter, tempo: tempo(), wenigerBewegung: wenigerBewegung(),
+      ersteFahrt: !S.hinweise.ersteFahrt, geschenke: stageOf(S.fish), plitsch: (m, g) => otter(m, stageOf(S.fish), g),
+      onStart: () => { S.fluss = Store.fahrtBeginnt(S.fluss); S.hinweise.ersteFahrt = true; save(); },
+      onAbschnitt: () => { const v = Store.abschnittGegessen({ futter: S.futter, fluss: S.fluss }); S.futter = v.futter; S.fluss = v.fluss; save(); return S.futter; },
+      onEnde: (e) => { S.fluss = Store.fahrtEnde(S.fluss, e.entdeckt, e.frueh); save(); },
+      onGezaehlt: (ok) => { S.fluss = Store.gezaehlt(S.fluss, ok); save(); },
+      onZurueck: () => { S.screen = "home"; render(); },
+      onAufgaben: () => { startSession(S.flussSpiel); render(); },
+      onStartseite: () => { S.screen = "home"; render(); },
+    });
+  }
   function render() {
+    if (S.screen === "fluss") { if (!flussCtl) flussStarten(); return; }
+    if (flussCtl) { const c = flussCtl; flussCtl = null; c.stoppen(); }
+    if (S.screen !== "home") S.korbSatz = false;
+    else if (!S.hinweise.korb && S.futter > 0) { S.korbSatz = true; S.hinweise.korb = true; save(); } // einmal erklärt
     const y = window.scrollY;
     const map = { home: homeHtml, pfad: pfadHtml, play: playHtml, summary: summaryHtml, sheets: sheetsHtml, code: codeHtml, check: checkHtml, parents: parentsHtml };
     $app.innerHTML = map[S.screen]() + extrasHtml();
@@ -400,7 +461,7 @@ import "./style.css";
     if (r.status === "wrong") { S.msg = errMsg(r.errs); S.mood = "oops"; S.active = null; const b = blanksList().find(([, i]) => t.st[i] === "bad"); if (b) S.active = { t: b[0], i: b[1] }; save(); return; }
     // geloest
     const stars = ZO.starsOf(t), type = t.type;
-    S.fish += stars; S.stats.solved[type]++; S.session.stars.push(stars);
+    verdienen(stars); S.stats.solved[type]++; S.session.stars.push(stars);
     const g = S.game[type];
     const errs = {}; t.errLog.forEach((k) => (errs[k] = (errs[k] || 0) + 1));
     g.results.push({ day: P.heute(), stars, errs, revealed: t.revealed.length > 0, station: t.station });
@@ -448,7 +509,7 @@ import "./style.css";
       if (!sh.awarded) {
         sh.awarded = true;
         const gain = sh.tasks.reduce((a, t) => a + ZO.starsOf(t), 0);
-        S.fish += gain; sh.tasks.forEach(() => S.stats.solved[sh.type]++);
+        verdienen(gain); sh.tasks.forEach(() => S.stats.solved[sh.type]++);
         S.msg = `Alles richtig! Plitsch bekommt ${gain} Fische.`;
       } else S.msg = "Alles richtig!";
       S.mood = "cheer";
@@ -493,6 +554,10 @@ import "./style.css";
       case "angebotPause": S.angebot = false; S.session = null; S.screen = "home"; break;
       case "adaptive": S.adaptive = !S.adaptive; save(); break;
       case "start": startSession(d.type); break;
+      case "fluss": if (S.fluss.offen && S.futter > 0) { S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
+      case "flussJa": if (S.fluss.offen && S.futter > 0) { S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
+      case "flussSpaeter": S.flussWahl = "spaeter"; break;
+      case "tempo": if (Store.TEMPI.includes(d.v)) { S.fluss = { ...S.fluss, tempo: d.v }; save(); } break;
       case "cell": S.active = { t: +d.t, i: +d.i }; break;
       case "key": digit(d.d); break;
       case "back": backspace(); break;
@@ -502,7 +567,11 @@ import "./style.css";
       case "check": doCheck(); break;
       case "continue":
         S.overlay = null;
-        if (S.session.stars.length >= S.session.total) S.screen = "summary";
+        if (S.session.stars.length >= S.session.total) {
+          // Eine fertige Einheit öffnet eine Fahrt (höchstens eine), sobald die Abschlussübersicht erscheint.
+          S.screen = "summary"; S.flussWahl = null;
+          S.fluss = Store.fahrtOeffnen(S.fluss, S.session.type); save();
+        }
         else if (S.offerDue) { S.offerDue = false; S.session.offered = true; S.angebot = true; }
         else newTask();
         break;
@@ -521,9 +590,13 @@ import "./style.css";
       case "reset1": S.confirmReset = true; break;
       case "reset0": S.confirmReset = false; break;
       case "reset2":
-        S.fish = 0; S.game = { M: Store.emptyGame("M"), R: Store.emptyGame("R") };
-        S.stats = Store.emptyStats(); S.eltSel = { M: "", R: "" };
+      {
+        // Fortschritt, Korb, Fahrten und Merker zurück; das Tempo der Eltern bleibt.
+        const st = Store.zuruecksetzen(Store.zustandAus(S));
+        S.fish = st.fish; S.futter = st.futter; S.fluss = st.fluss; S.hinweise = st.hinweise;
+        S.game = { M: st.M, R: st.R }; S.stats = st.stats; S.eltSel = { M: "", R: "" };
         S.confirmReset = false; save(); break;
+      }
     }
     render();
   }
@@ -577,7 +650,7 @@ import "./style.css";
   window.addEventListener("hashchange", fromHash);
 
   load();
-  window.__ZO_APP = { S, render, act };
+  window.__ZO_APP = { S, render, act, fahrt: () => (flussCtl ? flussCtl.fahrt() : null) };
   render();
   fromHash();
 })();
