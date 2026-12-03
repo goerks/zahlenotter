@@ -4,9 +4,12 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import * as U from "../src/fluss-ui";
 import * as F from "../src/fluss";
+import * as Start from "../src/start";
 
 const ui = readFileSync(new URL("../src/ui.ts", import.meta.url), "utf8");
 const fui = readFileSync(new URL("../src/fluss-ui.ts", import.meta.url), "utf8");
+// Seit Ticket 20 baut start.ts das Markup der Startseite; ui.ts übergibt nur den Zustand.
+const start = readFileSync(new URL("../src/start.ts", import.meta.url), "utf8");
 
 describe("AK-13.5 Kasten in der Abschlussübersicht", () => {
   it("AK-13.5: Einladung, Knöpfe «Ja, fahren» und «Später», Satz nach «Später» (Texte exakt)", () => {
@@ -36,9 +39,18 @@ describe("AK-13.5 Kasten in der Abschlussübersicht", () => {
 
 describe("AK-13.6 Startseite", () => {
   it("AK-13.6: «N Fische gesammelt», Korb-Chip «Im Futterkorb: N», Knopf «Flussfahrt» nur mit offener Fahrt und Futter", () => {
-    expect(ui).toContain('" Fische"} gesammelt');
-    expect(ui).toContain("Im Futterkorb: ${S.futter}");
-    expect(ui).toContain('S.fluss.offen && S.futter > 0 ? `<button class="btn alt small" data-act="fluss">Flussfahrt</button>`');
+    // Ticket 20: Knopf «Flussfahrt» neu orange mit Korb-Bild, Regel unverändert (offene Fahrt und Futter im Korb)
+    expect(start).toContain("${fische(d.fish)} gesammelt");
+    expect(start).toContain("Im Futterkorb: ${d.futter}");
+    expect(start).toContain('d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="fluss">${d.korbBild}<span>Flussfahrt</span></button>`');
+    expect(ui).toContain("futter: S.futter, fahrtOffen: !!S.fluss.offen");
+    const d = (fish: number, futter: number, fahrtOffen: boolean) => Start.startHtml({ fish, futter, fahrtOffen, gruss: "Hallo", station: () => null, plitsch: "", fischBild: "", korbBild: "<svg></svg>" });
+    expect(d(1, 3, true)).toContain("1 Fisch gesammelt");
+    expect(d(23, 12, false)).toContain("23 Fische gesammelt");
+    expect(d(23, 12, false)).toContain("Im Futterkorb: 12");
+    expect(d(23, 12, true)).toContain('data-act="fluss"');
+    expect(d(23, 0, true)).not.toContain('data-act="fluss"');
+    expect(d(23, 12, false)).not.toContain('data-act="fluss"');
   });
   it("AK-13.6: der Satz zum neuen Korb erscheint einmal und wird erst gemerkt, wenn er auf der Startseite steht", () => {
     expect(ui).toContain("Neu: mein Futterkorb! Die Fische darin esse ich auf der Flussfahrt. Deine gesammelten Fische bleiben immer.");
@@ -211,6 +223,8 @@ describe("Testmodus der Flussfahrt nur über …/#fluss (Abnahme von Michael mit
     expect(fui).not.toMatch(/location\.hostname/);
     const home = ui.slice(ui.indexOf("function homeHtml"), ui.indexOf("function playHtml"));
     expect(home).not.toMatch(/Test/);
+    // seit Ticket 20 steht das Markup der Startseite in start.ts
+    expect(start).not.toMatch(/Test|flussTest|data-act="fluss(Test|test)/);
   });
   it("#fluss startet den Testmodus auf jedem Host, auch auf goerks.github.io (keine Bedingung an den Hostnamen)", () => {
     expect(ui).toContain('if (h === "fluss" && flussTestOeffnen())');
