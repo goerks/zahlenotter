@@ -1,9 +1,11 @@
-/* Zahlenotter – lokaler Speicher (Version 2) mit Migration aus dem alten Format.
-   Alles bleibt nur auf dem Gerät. Der alte Schlüssel (v1) wird nie verändert oder gelöscht. */
+/* Zahlenotter – lokaler Speicher (Version 3) mit Migration aus den älteren Formaten (v2, v1).
+   Alles bleibt nur auf dem Gerät. Die alten Schlüssel (v2, v1) werden nie verändert oder gelöscht,
+   damit eine ältere Fassung der App ihren Stand weiter findet. */
 import type { ErrorKind, Level, TaskType } from "./logic";
 import { STATIONS, standardStation, stationIndex } from "./logic";
 import type { Result } from "./progress";
 
+export const KEY_V3 = "zahlenotter.v3";
 export const KEY_V2 = "zahlenotter.v2";
 export const KEY_V1 = "zahlenotter.proto.v1";
 export const MAX_RESULTS = 200;
@@ -20,7 +22,8 @@ export interface Stats {
   errors: Record<ErrorKind, number>;
   hints: number;
 }
-export interface State {
+/** Stand der Version 2 (so liegt er unter `zahlenotter.v2`). */
+export interface StateV2 {
   version: 2;
   /** Automatisch weiterkommen (4 von 5 sicher). Aus: nur die Eltern legen die Station fest. */
   adaptive: boolean;
@@ -30,6 +33,38 @@ export interface State {
   M: GameProgress;
   R: GameProgress;
 }
+/** Tempo der Flussfahrt (Elternseite). Leer = von den Eltern noch nicht gewählt. */
+export type Tempo = "gemuetlich" | "normal" | "flott";
+export const TEMPI: Tempo[] = ["gemuetlich", "normal", "flott"];
+/** Spiel der Einheit, die eine Fahrt geöffnet hat; leer = keine Fahrt offen. */
+export type OffeneFahrt = "" | TaskType;
+export interface Fluss {
+  /** begonnene Fahrten (mit «Los») */
+  fahrten: number;
+  /** davon mit «Fertig für heute» früher beendet */
+  frueh: number;
+  /** Fische, die Plitsch aus dem Korb gegessen hat */
+  gegessen: number;
+  /** Fische, die Plitsch im Fluss entdeckt hat (nur Statistik, nie Futter) */
+  entdeckt: number;
+  /** Zählfragen am Ende, und wie viele davon richtig */
+  gezaehlt: number;
+  gezaehltRichtig: number;
+  /** höchstens eine offene Fahrt, sammelt sich nicht an */
+  offen: OffeneFahrt;
+  /** Einstellung der Eltern; bleibt beim Zurücksetzen */
+  tempo: Tempo | "";
+}
+/** Merker für Sätze, die Plitsch nur einmal sagt. */
+export interface Hinweise { korb: boolean; ersteFahrt: boolean }
+/** Stand der Version 3: alles aus Version 2, dazu Futterkorb, Flussfahrt und Merker. */
+export interface State extends Omit<StateV2, "version"> {
+  version: 3;
+  /** Futterkorb: Zahl ≥ 0, sinkt beim Fahren. `fish` (gesammelt) sinkt nie. */
+  futter: number;
+  fluss: Fluss;
+  hinweise: Hinweise;
+}
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
 const KINDS: ErrorKind[] = ["zehner", "knapp", "dreher", "andere"];
@@ -38,7 +73,10 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 
 export const emptyStats = (): Stats => ({ solved: { M: 0, R: 0 }, errors: { zehner: 0, knapp: 0, dreher: 0, andere: 0 }, hints: 0 });
 export const emptyGame = (type: TaskType): GameProgress => ({ station: STATIONS[type][0].id, geschafft: [], results: [] });
-export const emptyState = (): State => ({ version: 2, adaptive: true, fish: 0, stats: emptyStats(), baseUrl: "", M: emptyGame("M"), R: emptyGame("R") });
+export const emptyFluss = (tempo: Tempo | "" = ""): Fluss => ({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo });
+export const emptyHinweise = (): Hinweise => ({ korb: false, ersteFahrt: false });
+const emptyStateV2 = (): StateV2 => ({ version: 2, adaptive: true, fish: 0, stats: emptyStats(), baseUrl: "", M: emptyGame("M"), R: emptyGame("R") });
+export const emptyState = (): State => migrateV2(emptyStateV2());
 
 function cleanStats(raw: unknown): Stats {
   const s = emptyStats();
@@ -68,7 +106,7 @@ function cleanGame(raw: unknown, type: TaskType): GameProgress {
 }
 
 /** Prüft und bereinigt gespeicherte Daten der Version 2. Gibt null zurück, wenn es keine sind. */
-export function validateV2(raw: unknown): State | null {
+export function validateV2(raw: unknown): StateV2 | null {
   if (!isObj(raw) || raw.version !== 2) return null;
   return {
     version: 2,
@@ -83,8 +121,8 @@ export function validateV2(raw: unknown): State | null {
 
 /** Wandelt den alten Speicher (Version 1) in Version 2 um. Nichts geht verloren: Fische, Statistik,
     Einstellungen und der Verlauf bleiben, die Stufe wird zur Standard-Station. */
-export function migrateV1(raw: unknown): State {
-  const st = emptyState();
+export function migrateV1(raw: unknown): StateV2 {
+  const st = emptyStateV2();
   if (!isObj(raw)) return st;
   st.adaptive = raw.adaptive !== false;
   st.fish = num(raw.fish);
@@ -111,29 +149,135 @@ const storageOrNull = (): StorageLike | null => {
   try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; }
 };
 
-/** Lädt den Stand: Version 2, sonst Version 1 mit Migration, sonst leer. Wirft nie. */
+/** Wandelt Version 2 in Version 3 um. Alle Werte bleiben gleich; der Futterkorb startet mit den
+    gesammelten Fischen (Entscheid von Michael, 27. November 2026), keine Fahrt ist offen. */
+export function migrateV2(v2: StateV2): State {
+  const { version: _v, ...rest } = v2;
+  return { ...rest, version: 3, futter: v2.fish, fluss: emptyFluss(), hinweise: emptyHinweise() };
+}
+
+function cleanFluss(raw: unknown): Fluss {
+  const f = emptyFluss();
+  if (!isObj(raw)) return f;
+  f.fahrten = num(raw.fahrten); f.frueh = Math.min(num(raw.frueh), f.fahrten);
+  f.gegessen = num(raw.gegessen); f.entdeckt = num(raw.entdeckt);
+  f.gezaehlt = num(raw.gezaehlt); f.gezaehltRichtig = Math.min(num(raw.gezaehltRichtig), f.gezaehlt);
+  f.offen = raw.offen === "M" || raw.offen === "R" ? raw.offen : "";
+  f.tempo = TEMPI.includes(raw.tempo as Tempo) ? (raw.tempo as Tempo) : "";
+  return f;
+}
+function cleanHinweise(raw: unknown): Hinweise {
+  const h = emptyHinweise();
+  if (!isObj(raw)) return h;
+  h.korb = raw.korb === true; h.ersteFahrt = raw.ersteFahrt === true;
+  return h;
+}
+
+/** Prüft und bereinigt gespeicherte Daten der Version 3. Gibt null zurück, wenn es keine sind. */
+export function validateV3(raw: unknown): State | null {
+  if (!isObj(raw) || raw.version !== 3) return null;
+  const base = validateV2({ ...raw, version: 2 });
+  if (!base) return null;
+  const st = migrateV2(base);
+  st.futter = num(raw.futter);
+  st.fluss = cleanFluss(raw.fluss);
+  st.hinweise = cleanHinweise(raw.hinweise);
+  return st;
+}
+
+/** Lädt den Stand: Version 3, sonst Version 2 (migriert), sonst Version 1 (über Version 2 migriert),
+    sonst leer. Wirft nie. */
 export function load(storage: StorageLike | null = storageOrNull()): State {
   if (!storage) return emptyState();
+  try {
+    const v3 = storage.getItem(KEY_V3);
+    if (v3) {
+      const ok = validateV3(JSON.parse(v3));
+      if (ok) return ok;
+    }
+  } catch { /* defekte Daten: weiter mit Version 2 */ }
   try {
     const v2 = storage.getItem(KEY_V2);
     if (v2) {
       const ok = validateV2(JSON.parse(v2));
-      if (ok) return ok;
+      if (ok) return migrateV2(ok);
     }
   } catch { /* defekte Daten: weiter mit dem alten Stand */ }
   try {
     const v1 = storage.getItem(KEY_V1);
-    if (v1) return migrateV1(JSON.parse(v1));
+    if (v1) return migrateV2(migrateV1(JSON.parse(v1)));
   } catch { /* defekt oder nicht lesbar */ }
   return emptyState();
 }
 
-/** Speichert Version 2. Der alte Schlüssel bleibt unverändert. Wirft nie. */
+/** Speichert Version 3 unter `zahlenotter.v3`. Die alten Schlüssel bleiben unverändert. Wirft nie. */
 export function save(state: State, storage: StorageLike | null = storageOrNull()): boolean {
   if (!storage) return false;
   try {
     const trimmed: State = { ...state, M: { ...state.M, results: state.M.results.slice(-MAX_RESULTS) }, R: { ...state.R, results: state.R.results.slice(-MAX_RESULTS) } };
-    storage.setItem(KEY_V2, JSON.stringify(trimmed));
+    storage.setItem(KEY_V3, JSON.stringify(trimmed));
     return true;
   } catch { return false; }
+}
+
+// ---------- Futterkorb und Flussfahrt (reine Funktionen, damit ui.ts nichts vergisst) ----------
+
+const ganz = (n: unknown): number => (typeof n === "number" && Number.isInteger(n) && n > 0 ? n : 0);
+
+/** Jeder verdiente Fisch zählt doppelt: bei den gesammelten Fischen (Geschenke) und im Futterkorb. */
+export function fischeVerdienen<T extends { fish: number; futter: number }>(stand: T, n: unknown): T {
+  const k = ganz(n);
+  if (!k) return { ...stand };
+  return { ...stand, fish: stand.fish + k, futter: stand.futter + k };
+}
+
+/** Eine fertige Einheit öffnet eine Fahrt (höchstens eine; die jüngste Einheit bestimmt das Spiel). */
+export function fahrtOeffnen(fluss: Fluss, spiel: TaskType): Fluss {
+  return { ...fluss, offen: spiel };
+}
+
+/** «Los»: die Fahrt beginnt, die offene Fahrt ist damit gefahren. */
+export function fahrtBeginnt(fluss: Fluss): Fluss {
+  return { ...fluss, fahrten: fluss.fahrten + 1, offen: "" };
+}
+
+/** Ein Abschnitt ist beendet: Plitsch isst 1 Fisch aus dem Korb. Der Korb wird nie negativ. */
+export function abschnittGegessen<T extends { futter: number; fluss: Fluss }>(stand: T): T {
+  if (stand.futter <= 0) return { ...stand, futter: 0 };
+  return { ...stand, futter: stand.futter - 1, fluss: { ...stand.fluss, gegessen: stand.fluss.gegessen + 1 } };
+}
+
+/** Ende einer Fahrt: entdeckte Fische zählen (nur Statistik), «Fertig für heute» merken. */
+export function fahrtEnde(fluss: Fluss, entdeckt: number, frueh: boolean): Fluss {
+  return { ...fluss, entdeckt: fluss.entdeckt + ganz(entdeckt), frueh: fluss.frueh + (frueh ? 1 : 0) };
+}
+
+/** Antwort auf die Zählfrage am Ende. */
+export function gezaehlt(fluss: Fluss, richtig: boolean): Fluss {
+  return { ...fluss, gezaehlt: fluss.gezaehlt + 1, gezaehltRichtig: fluss.gezaehltRichtig + (richtig ? 1 : 0) };
+}
+
+/** Wirksames Tempo: die Wahl der Eltern; ohne Wahl «gemütlich» bei weniger Bewegung, sonst «normal». */
+export function tempoWirksam(tempo: Tempo | "", wenigerBewegung: boolean): Tempo {
+  return tempo || (wenigerBewegung ? "gemuetlich" : "normal");
+}
+
+/** Der Zustand der Oberfläche, aus dem der Speicherstand gebaut wird. */
+export interface UiZustand {
+  adaptive: boolean; fish: number; futter: number; stats: Stats; baseUrl: string;
+  game: { M: GameProgress; R: GameProgress }; fluss: Fluss; hinweise: Hinweise;
+}
+/** Baut den Speicherstand (Version 3) aus dem Zustand der Oberfläche. Einziger Weg zum Speichern. */
+export function zustandAus(S: UiZustand): State {
+  return {
+    version: 3, adaptive: S.adaptive, fish: S.fish, futter: S.futter, stats: S.stats, baseUrl: S.baseUrl,
+    M: S.game.M, R: S.game.R, fluss: { ...S.fluss }, hinweise: { ...S.hinweise },
+  };
+}
+
+/** Elternseite «Fortschritt zurücksetzen»: Fortschritt, Korb, Fahrten und Merker auf Anfang.
+    Das Tempo ist eine Einstellung der Eltern und bleibt, ebenso «Automatisch weiterkommen» und die Adresse. */
+export function zuruecksetzen(st: State): State {
+  const e = emptyState();
+  return { ...e, adaptive: st.adaptive, baseUrl: st.baseUrl, fluss: emptyFluss(st.fluss.tempo) };
 }

@@ -125,3 +125,104 @@ describe("Natel: eigene Regeln nur unterhalb von 600 px (Prioritäten Tablet, De
     expect(start).toBeGreaterThan(css.indexOf(".topbar{"));
   });
 });
+
+describe("AK-13.15 Flussfahrt: Farben als Variablen, Tippziele, Natel nur im Natel-Block", () => {
+  const fui = readFileSync(new URL("../src/fluss-ui.ts", import.meta.url), "utf8");
+  const start = css.indexOf("/* Flussfahrt (Ticket 13): Futterkorb, Kasten im Abschluss");
+  const ende = css.indexOf("/* Natel (schmaler als 600 px)");
+  const block = css.slice(start, ende);
+  it("die neuen Farben stehen als Variablen in :root (Korb, Wasser, Ufer und die Formen im Fluss)", () => {
+    for (const n of ["korb", "korb-ink", "korb-line", "water", "water-d", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "fisch-rand", "otter", "otter-d", "otter-belly"]) token(n);
+  });
+  it("der Stilblock der Flussfahrt und die Zeichenfläche benutzen keine festen Farbwerte", () => {
+    expect(start).toBeGreaterThan(-1);
+    expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+    expect(fui).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+  });
+  it("keine neue Farbe aus der Rot-Familie (falsch ist orange, nie rot)", () => {
+    const hue = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+      const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+      if (!d) return { h: 0, s: 0 };
+      const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+      return { h: (h * 60 + 360) % 360, s: d / (1 - Math.abs(mx + mn - 1)) };
+    };
+    for (const n of ["korb", "korb-ink", "korb-line", "water", "water-d", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "fisch-rand", "otter", "otter-d", "otter-belly", "hindernis-rand", "maul", "glitzer", "blase", "spritzer"]) {
+      const { h, s } = hue(token(n));
+      expect(s < 0.25 || (h > 20 && h < 340), "--" + n + " wirkt rot").toBe(true);
+    }
+  });
+  it("Kontrast: Korb-Schrift auf dem Korb-Chip mindestens 4,5 zu 1", () => {
+    expect(contrast(token("korb-ink"), token("korb"))).toBeGreaterThanOrEqual(4.5);
+    expect(rule(".chip.korb")).toContain("color:var(--korb-ink)");
+  });
+  it("Antwortknöpfe und Pfeile mindestens 64 px, Antworten mit Form (Haken, gestrichelter Rand), nicht nur Farbe", () => {
+    expect(css).toMatch(/--pfeil:(6[4-9]|[7-9]\d)px/);
+    expect(css).toMatch(/--zahl:(6[4-9]|[7-9]\d)px/);
+    expect(block).toContain(".zahl{position:relative;min-width:var(--zahl);min-height:var(--zahl)");
+    expect(block).toContain(".fluss-pfeil{position:absolute;width:var(--pfeil);height:var(--pfeil)");
+    expect(block).toContain(".zahl.falsch{border:4px dashed var(--orange)");
+  });
+  it("im Spiel scrollt nichts: fester Bildschirm, Wasser hochkant 3:4, Tippfläche ohne Zoom und Scrollen", () => {
+    expect(rule(".fluss")).toContain("position:fixed;inset:0");
+    expect(rule(".fluss")).toContain("overflow:hidden");
+    expect(rule(".fluss-feld")).toContain("touch-action:none");
+    // Wasser hochkant 3:4: die Grösse rechnet masse() in px aus dem Feld (Safari löst height:100% im Flex-Kind nicht immer auf)
+    const fui = readFileSync(new URL("../src/fluss-ui.ts", import.meta.url), "utf8");
+    expect(fui).toContain("const nH = FH, nW = Math.min(FW, Math.floor((FH * 3) / 4));");
+    expect(rule(".fluss-wasser")).not.toContain("height:100%");
+    expect(rule(".fluss-wasser")).not.toContain("aspect-ratio");
+    expect(fui).toContain('cv.style.width = W + "px"; cv.style.height = H + "px";');
+  });
+  it("weniger Bewegung: keine hüpfende Korbzahl, kein aufspringendes Fenster", () => {
+    expect(block).toContain("@media (prefers-reduced-motion:reduce){.chip.hupf{animation:none}.fluss-modal{animation:none}}");
+  });
+  it("Natel-Regeln der Flussfahrt stehen nur im Natel-Block", () => {
+    const natel = css.slice(ende);
+    expect(natel).toContain(":root{--pfeil:64px;--zahl:68px;");
+    expect(block).not.toContain("max-width:600px");
+  });
+  it("Kontrast: Hindernisse und Pfeile mindestens 3 zu 1 zum Wasser (UX H2, M2; Tester M2)", () => {
+    expect(contrast(token("hindernis-rand"), token("water"))).toBeGreaterThanOrEqual(3);
+    expect(fui).toContain('c.strokeStyle = farbe["hindernis-rand"]');
+    // jeder Hindernis-Körper bekommt den Rand (Stein, Ast, Laub)
+    const h = fui.slice(fui.indexOf("function hindernis("), fui.indexOf("function plitsch("));
+    expect((h.match(/c\.fill\(\); c\.stroke\(\);/g) || []).length).toBe(3);
+    // Pfeil: Rand und Zeichen voll deckend (dunkel), nur die helle Füllung halb durchsichtig
+    expect(contrast(token("ink"), token("water"))).toBeGreaterThanOrEqual(3);
+    const p = rule(".fluss-pfeil");
+    expect(p).toContain("border:3px solid var(--ink)");
+    expect(p).toContain("color:var(--ink)");
+    expect(p).not.toContain("opacity");
+    expect(rule(".fluss-pfeil:before")).toContain("opacity:.55");
+  });
+  it("AK-13.9: Spritzer beim Zusammenstoss als Variable; Streifen auf Plitschs Schal als Variable statt #fff", () => {
+    token("spritzer");
+    expect(fui).toContain('"blase", "spritzer"]');
+    expect(token("schal-streifen")).toBe("#FFFFFF");
+    expect(ui).toContain('stroke="var(--schal-streifen)"');
+    expect(ui).not.toMatch(/M80 134[^>]*stroke="#fff"/);
+  });
+  it("AK-13.15: Maul, Glitzern und Blasen beim Zuschnappen als Variablen in :root", () => {
+    for (const n of ["maul", "glitzer", "blase"]) token(n);
+    expect(fui).toContain('"maul", "glitzer", "blase", "spritzer"]');
+  });
+  it("Pfeile sind ausgeblendet, solange ein Fenster offen ist (UX N4)", () => {
+    expect(css).toContain('.fluss:not([data-zustand="faehrt"]) .fluss-pfeil{visibility:hidden}');
+  });
+  it("Fische beim Zählen etwa 36 × 24 px als Variable (UX M5, Pädagogin 5)", () => {
+    expect(css).toContain("--zaehlfisch-b:36px; --zaehlfisch-h:24px;");
+    expect(rule(".zfisch")).toContain("width:var(--zaehlfisch-b);height:var(--zaehlfisch-h)");
+  });
+  it("Schal im Spiel wie in der App: eine Variable --schal, im Bild von Plitsch und auf der Zeichenfläche (UX N1)", () => {
+    expect(token("schal")).toBe("#E4572E");
+    expect(ui).toContain('fill="var(--schal)"');
+    expect(ui).not.toMatch(/M60 124[^>]*fill="#E4572E"/);
+    expect(fui).toContain("c.strokeStyle = farbe.schal;");
+  });
+  it("Flussfahrt und Korb-Zeile werden nicht gedruckt", () => {
+    expect(ui).toContain('class="korbzeile noprint"');
+    expect(ui).toContain('class="flusskasten noprint"');
+    expect(fui).toContain('root.className = "fluss noprint"');
+  });
+});
