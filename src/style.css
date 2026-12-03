@@ -212,7 +212,6 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .fluss-knoepfe{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
 .fluss-test{display:flex;flex-direction:column;align-items:center;gap:8px}
 .badge-test{padding:4px 12px;border-radius:999px;border:2px dashed var(--ink);background:var(--card);font-size:15px;font-weight:700}
-.btn.vorschau-test{border-style:dashed}
 .fische{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;background:var(--bg);border-radius:16px;padding:10px 14px}
 .fblock{display:flex;flex-direction:column;gap:6px}
 .frow{display:flex;gap:4px}

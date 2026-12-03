@@ -8,7 +8,6 @@ import * as Store from "./storage";
 import * as Pfad from "./pfad";
 import * as Copy from "./copy";
 import * as Fluss from "./fluss-ui";
-import { istVorschau } from "./vorschau";
 import "./style.css";
 
 (function () {
@@ -30,10 +29,9 @@ import "./style.css";
     sheet: null, sheetType: "M", sheetLevel: 2, showSol: false, codeInput: "", codeError: "", baseUrl: "", checkResult: null, confirmReset: false,
     // Flussfahrt (Ticket 13): Futterkorb, Zähler, Merker; flussWahl = Antwort im Kasten der Abschlussübersicht
     futter: 0, fluss: Store.emptyFluss(), hinweise: Store.emptyHinweise(), flussWahl: null, flussSpiel: "M", korbSatz: false,
-    // Testmodus der Flussfahrt, nur in Vorschauen (Render, lokal): nichts wird gebucht
+    // Testmodus der Flussfahrt, nur über die Adresse …/#fluss (für Michael, kein Knopf für das Kind): nichts wird gebucht
     flussTest: false, testTempo: null,
   };
-  const VORSCHAU = istVorschau(location.hostname);
 
   function load() {
     const st = Store.load();
@@ -165,7 +163,7 @@ import "./style.css";
     return `<div class="hero">${otter("happy", st, 130)}<div style="flex:1"><div class="bubble">${gruss}</div>
       <div class="row spread" style="margin-top:10px"><span class="chip">${fishIcon()} ${S.fish === 1 ? "1 Fisch" : S.fish + " Fische"} gesammelt</span><span class="small muted">${gift}</span></div>
       <div class="progress"><i style="width:${progress}%"></i></div>
-      <div class="korbzeile noprint"><span class="chip korb">${Fluss.korbIcon}<span>Im Futterkorb: ${S.futter}</span></span>${fahrt}</div>${VORSCHAU ? `<div class="korbzeile noprint"><button class="btn alt small vorschau-test" data-act="flussTest">Flussfahrt testen (Vorschau)</button></div>` : ""}</div></div>
+      <div class="korbzeile noprint"><span class="chip korb">${Fluss.korbIcon}<span>Im Futterkorb: ${S.futter}</span></span>${fahrt}</div></div></div>
       <div class="worlds">${world("M", "Mustermauer", "Zahlenmauern: oben ist die Summe von unten", miniM)}${world("R", "Reihenpfad", "Zahlenreihen: finde den nächsten Schritt", miniR)}</div>
       <div class="switch"><button class="${S.adaptive ? "on" : ""}" data-act="adaptive" aria-label="Automatisch weiterkommen"></button><span>Automatisch weiterkommen <span class="muted small">(4 von 5 Aufgaben sicher = nächste Station)</span></span></div>
       <div class="footer-links"><button class="btn alt small" data-act="go" data-to="sheets">Papierblatt erstellen</button><button class="btn alt small" data-act="go" data-to="code">Blatt prüfen (Code)</button><button class="btn alt small" data-act="go" data-to="parents">Eltern</button></div>`;
@@ -390,7 +388,7 @@ import "./style.css";
       onStartseite: () => { S.screen = "home"; render(); },
     });
   }
-  // Testmodus der Vorschau: immer 5 Abschnitte, beliebig oft, bucht nichts (kein Futter, keine Zähler, keine
+  // Testmodus (nur über …/#fluss, auf jedem Host): immer 5 Abschnitte, beliebig oft, bucht nichts (kein Futter, keine Zähler, keine
   // offene Fahrt, keine Merker), damit der echte Ablauf daneben unverändert testbar bleibt.
   function flussTestStarten() {
     let korb = 5;
@@ -408,7 +406,6 @@ import "./style.css";
     });
   }
   function flussTestOeffnen() {
-    if (!VORSCHAU) return false;
     S.flussTest = true; S.screen = "fluss";
     // «Noch 5 Aufgaben» startet danach das zuletzt geübte Spiel (laufende oder letzte Einheit), sonst die offene Fahrt
     S.flussSpiel = S.session ? S.session.type : S.fluss.offen || S.flussSpiel;
@@ -592,7 +589,6 @@ import "./style.css";
       case "start": startSession(d.type); break;
       case "fluss": if (S.fluss.offen && S.futter > 0) { S.flussTest = false; S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
       case "flussJa": if (S.fluss.offen && S.futter > 0) { S.flussTest = false; S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
-      case "flussTest": flussTestOeffnen(); break;
       case "flussSpaeter": S.flussWahl = "spaeter"; break;
       case "tempo": if (Store.TEMPI.includes(d.v)) { S.fluss = { ...S.fluss, tempo: d.v }; save(); } break;
       case "cell": S.active = { t: +d.t, i: +d.i }; break;
@@ -679,7 +675,7 @@ import "./style.css";
     else if (e.key === "ArrowLeft") act("prev", {});
     else if (e.key === "Enter") act(S.screen === "play" ? "check" : "checkAll", {});
   });
-  // Gibt true zurück, wenn die Adresse einen Bildschirm geöffnet hat (Blatt-Code, in Vorschauen auch #fluss).
+  // Gibt true zurück, wenn die Adresse einen Bildschirm geöffnet hat (Blatt-Code oder #fluss für den Testmodus).
   function fromHash() {
     const h = decodeURIComponent(location.hash.replace(/^#/, ""));
     if (h === "fluss" && flussTestOeffnen()) { render(); return true; }

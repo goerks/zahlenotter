@@ -4,7 +4,6 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import * as U from "../src/fluss-ui";
 import * as F from "../src/fluss";
-import * as V from "../src/vorschau";
 
 const ui = readFileSync(new URL("../src/ui.ts", import.meta.url), "utf8");
 const fui = readFileSync(new URL("../src/fluss-ui.ts", import.meta.url), "utf8");
@@ -205,21 +204,19 @@ describe("AK-13.7 Vorlauf im Bild (Tester G4)", () => {
   });
 });
 
-describe("Vorschau: Testmodus der Flussfahrt (Vorgabe von Michael, 1. Dezember 2026)", () => {
-  it("istVorschau: Render-Vorschau und lokal ja, GitHub Pages nie", () => {
-    expect(V.istVorschau("zahlenotter-pr-15.onrender.com")).toBe(true);
-    expect(V.istVorschau("localhost")).toBe(true);
-    expect(V.istVorschau("127.0.0.1")).toBe(true);
-    expect(V.istVorschau("goerks.github.io")).toBe(false);
-    expect(V.istVorschau("")).toBe(false);
-    expect(V.istVorschau("onrender.com.example.org")).toBe(false);
-    expect(V.istVorschau("evilonrender.com")).toBe(false);
+describe("Testmodus der Flussfahrt nur über …/#fluss (Abnahme von Michael mit Auflage, Dezember 2026)", () => {
+  it("auf der Startseite gibt es keinen Testknopf, auf keinem Host; für das Kind kommt die Fahrt nur über das Belohnungssystem", () => {
+    expect(ui).not.toMatch(/flussTest"|Flussfahrt testen|vorschau-test/);
+    expect(ui).not.toMatch(/istVorschau|VORSCHAU|location\.hostname/);
+    expect(fui).not.toMatch(/location\.hostname/);
+    const home = ui.slice(ui.indexOf("function homeHtml"), ui.indexOf("function playHtml"));
+    expect(home).not.toMatch(/Test/);
   });
-  it("Knopf «Flussfahrt testen (Vorschau)» und #fluss nur in der Vorschau", () => {
-    expect(ui).toContain("const VORSCHAU = istVorschau(location.hostname);");
-    expect(ui).toContain('${VORSCHAU ? `<div class="korbzeile noprint"><button class="btn alt small vorschau-test" data-act="flussTest">Flussfahrt testen (Vorschau)</button></div>` : ""}');
-    expect(ui).toContain("if (!VORSCHAU) return false;");
+  it("#fluss startet den Testmodus auf jedem Host, auch auf goerks.github.io (keine Bedingung an den Hostnamen)", () => {
     expect(ui).toContain('if (h === "fluss" && flussTestOeffnen())');
+    const o = ui.slice(ui.indexOf("function flussTestOeffnen"), ui.indexOf("  function render() {"));
+    expect(o).toContain("S.flussTest = true; S.screen = \"fluss\";");
+    expect(o).not.toMatch(/return false|hostname|if \(/);
   });
   it("der Testmodus bucht nichts: kein Speichern, kein Futter, keine Zähler, keine Merker; immer 5 Abschnitte", () => {
     const t = ui.slice(ui.indexOf("function flussTestStarten"), ui.indexOf("function flussTestOeffnen"));
@@ -228,7 +225,7 @@ describe("Vorschau: Testmodus der Flussfahrt (Vorgabe von Michael, 1. Dezember 2
     expect(t).toContain("onStart: () => {}");
     expect(t).toContain("onEnde: () => {}, onGezaehlt: () => {}");
     expect(t).toContain('wiederText: "Nochmals fahren (Test)"');
-    expect(fui).toContain("Test der Vorschau: nichts wird gespeichert");
+    expect(fui).toContain("Testfahrt: nichts wird gespeichert");
   });
 });
 
@@ -351,7 +348,7 @@ describe("AK-13.9 und AK-13.15 Zusammenstoss: sanfter Rückstoss statt Drehen (R
   });
 });
 
-describe("Vorschau-Testmodus: «Noch 5 Aufgaben» startet das zuletzt geübte Spiel (Architekt)", () => {
+describe("Testmodus: «Noch 5 Aufgaben» startet das zuletzt geübte Spiel (Architekt)", () => {
   it("der Testmodus übernimmt das Spiel der laufenden oder letzten Einheit, sonst die offene Fahrt", () => {
     const t = ui.slice(ui.indexOf("function flussTestOeffnen"), ui.indexOf("  function render() {"));
     expect(t).toContain("S.flussSpiel = S.session ? S.session.type : S.fluss.offen || S.flussSpiel;");

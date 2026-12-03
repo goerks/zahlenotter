@@ -240,7 +240,7 @@ describe("AK-13.9 Kein Verlieren, kein Druck", () => {
     const ui = readFileSync(new URL("../src/fluss-ui.ts", import.meta.url), "utf8");
     expect(ui).not.toMatch(/getroffen\.length/);
     expect(ui).not.toMatch(/Nochmal/i);
-    // «Nochmals fahren» gibt es nur im Testmodus der Vorschau (Vorgabe von Michael, 1. Dezember 2026), nie für das Kind
+    // «Nochmals fahren» gibt es nur im Testmodus über …/#fluss (Vorgabe von Michael, 1. Dezember 2026), nie für das Kind
     const app = readFileSync(new URL("../src/ui.ts", import.meta.url), "utf8");
     const test = app.slice(app.indexOf("function flussTestStarten"), app.indexOf("function flussTestOeffnen"));
     expect((app.match(/Nochmals? fahren/gi) || []).length).toBe((test.match(/Nochmals? fahren/gi) || []).length);

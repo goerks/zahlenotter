@@ -28,7 +28,7 @@ export interface FlussOptionen {
   onZurueck: () => void;
   onAufgaben: () => void;
   onStartseite: () => void;
-  /** Testmodus der Vorschau (Ticket 13): nichts wird gebucht, am Ende eine weitere Fahrt, Tempo-Wahl vor «Los» */
+  /** Testmodus über …/#fluss (Ticket 13): nichts wird gebucht, am Ende eine weitere Fahrt, Tempo-Wahl vor «Los» */
   test?: { wiederText: string; onWieder: () => void; onTempo: (t: Tempo) => void };
 }
 export type Zustand = "bereit" | "faehrt" | "pause" | "ende";
@@ -273,7 +273,7 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   function zeigeBereit() {
     const saetze = startSaetze(o.futter, o.ersteFahrt);
     const tempoWahl = test
-      ? `<div class="fluss-test" role="group" aria-label="Tempo (nur Test)"><span class="badge-test">Test der Vorschau: nichts wird gespeichert</span><div class="fluss-knoepfe">${(["gemuetlich", "normal", "flott"] as Tempo[]).map((t) => `<button class="pill${t === o.tempo ? " on" : ""}" data-fl="tempo" data-v="${t}" aria-pressed="${t === o.tempo}">${{ gemuetlich: "gemütlich", normal: "normal", flott: "flott" }[t]}</button>`).join("")}</div></div>`
+      ? `<div class="fluss-test" role="group" aria-label="Tempo (nur Test)"><span class="badge-test">Testfahrt: nichts wird gespeichert</span><div class="fluss-knoepfe">${(["gemuetlich", "normal", "flott"] as Tempo[]).map((t) => `<button class="pill${t === o.tempo ? " on" : ""}" data-fl="tempo" data-v="${t}" aria-pressed="${t === o.tempo}">${{ gemuetlich: "gemütlich", normal: "normal", flott: "flott" }[t]}</button>`).join("")}</div></div>`
       : "";
     fenster(`${o.plitsch("happy", 96)}${saetze.map((s) => blase(s)).join("")}${tempoWahl}<div class="fluss-knoepfe"><button class="btn orange" data-fl="los">Los</button></div>`, '[data-fl="los"]');
     sag(saetze.join(" "), false);
