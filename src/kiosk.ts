@@ -138,27 +138,70 @@ function betragGueltig(d: KioskDims, st: number[]): boolean {
   if (d.pflicht != null && !st.includes(d.pflicht)) return false;
   return true;
 }
+/** Liegt ein Stück mehr als die Hälfte aller Stücke da (zum Beispiel 20 Rp. + 20 Rp.)? */
+export const einStueckUeberwiegt = (st: readonly number[]): boolean => {
+  const anz = new Map<number, number>();
+  for (const v of st) anz.set(v, (anz.get(v) || 0) + 1);
+  return Math.max(...anz.values()) * 2 > st.length;
+};
+/** Gewicht einer Menge beim Ziehen (Ticket 18, Rückmeldung von Michael «20 Rp. + 20 Rp.»): gemischte Mengen (kein Stück mehr als
+    die Hälfte) 6, Mengen mit einem überwiegenden Stück 2, lauter gleiche Stücke 1. Die Grenzen der Station (AK-18.2) bleiben, und
+    jede gültige Menge kann weiter vorkommen, nur seltener. */
+export const mengenGewicht = (st: readonly number[]): number => (new Set(st).size === 1 ? 1 : einStueckUeberwiegt(st) ? 2 : 6);
+/** Alle gültigen Mengen (Multimengen, absteigend sortiert) einer Münz-Station, einmal berechnet */
+const mengenCache = new Map<KioskDims, { mengen: number[][]; gewichte: number[]; total: number }>();
+export function gueltigeMengen(d: KioskDims): number[][] {
+  return mengen(d).mengen;
+}
+function mengen(d: KioskDims): { mengen: number[][]; gewichte: number[]; total: number } {
+  let c = mengenCache.get(d);
+  if (c) return c;
+  const werte = d.muenzen.slice().sort((a, b) => b - a);
+  const liste: number[][] = [];
+  const cur: number[] = [];
+  const geh = (start: number) => {
+    if (cur.length >= d.stuecke[0] && betragGueltig(d, cur)) liste.push(cur.slice());
+    if (cur.length === d.stuecke[1]) return;
+    for (let i = start; i < werte.length; i++) {
+      if (cur.filter((v) => v === werte[i]).length >= MAX_GLEICHE) continue;
+      cur.push(werte[i]); geh(i); cur.pop();
+    }
+  };
+  geh(0);
+  const gewichte = liste.map(mengenGewicht);
+  c = { mengen: liste, gewichte, total: gewichte.reduce((a, b) => a + b, 0) };
+  mengenCache.set(d, c);
+  return c;
+}
+function zieheMenge(rng: Rng, d: KioskDims): number[] {
+  const c = mengen(d);
+  if (!c.mengen.length) throw new Error("Kiosk-Generator: keine Aufgabe gefunden (Betrag)");
+  let x = rng() * c.total;
+  for (let i = 0; i < c.mengen.length; i++) { x -= c.gewichte[i]; if (x < 0) return c.mengen[i].slice(); }
+  return c.mengen[c.mengen.length - 1].slice();
+}
 function genBetrag(rng: Rng, d: KioskDims): number[] {
-  for (let versuch = 0; versuch < 400; versuch++) {
-    let st: number[];
-    if (d.noten.length) {
+  let st: number[] | null = null;
+  if (d.noten.length) {
+    // Mit Noten (3b) ist die Auswahl gross genug: wie bisher Stücke einzeln ziehen und prüfen
+    for (let versuch = 0; versuch < 400 && !st; versuch++) {
       const nN = ri(rng, d.notenAnzahl[0], d.notenAnzahl[1]);
       const nM = ri(rng, Math.max(0, d.stuecke[0] - nN), Math.min(d.maxMuenzen, d.stuecke[1] - nN));
-      st = [...Array.from({ length: nN }, () => pick(rng, d.noten)), ...Array.from({ length: nM }, () => pick(rng, d.muenzen))];
-    } else {
-      const n = ri(rng, d.stuecke[0], d.stuecke[1]);
-      st = Array.from({ length: n }, () => pick(rng, d.muenzen));
+      const z = [...Array.from({ length: nN }, () => pick(rng, d.noten)), ...Array.from({ length: nM }, () => pick(rng, d.muenzen))];
+      if (betragGueltig(d, z)) st = z;
     }
-    if (!betragGueltig(d, st)) continue;
-    if (d.geordnet) return geordnet(st);
-    // Anzeige-Reihenfolge aus dem Seed; liegen mindestens zwei verschiedene Werte da, nie zufällig schon geordnet
-    const sortiert = geordnet(st);
-    let anz = mischen(rng, st);
-    if (new Set(st).size > 1 && gleicheListe(anz, sortiert)) anz = mischen(rng, st);
-    if (new Set(st).size > 1 && gleicheListe(anz, sortiert)) anz = [...anz.slice(1), anz[0]];
-    return anz;
+    if (!st) throw new Error("Kiosk-Generator: keine Aufgabe gefunden (Betrag)");
+  } else {
+    // Nur Münzen (1a bis 3a): eine der gültigen Mengen, gemischte bevorzugt (mehr Vielfalt, Ticket 18)
+    st = zieheMenge(rng, d);
   }
-  throw new Error("Kiosk-Generator: keine Aufgabe gefunden (Betrag)");
+  if (d.geordnet) return geordnet(st);
+  // Anzeige-Reihenfolge aus dem Seed; liegen mindestens zwei verschiedene Werte da, nie zufällig schon geordnet
+  const sortiert = geordnet(st);
+  let anz = mischen(rng, st);
+  if (new Set(st).size > 1 && gleicheListe(anz, sortiert)) anz = mischen(rng, st);
+  if (new Set(st).size > 1 && gleicheListe(anz, sortiert)) anz = [...anz.slice(1), anz[0]];
+  return anz;
 }
 function genRueckgeld(rng: Rng, d: KioskDims): { preis: number; bezahlt: number; ware: string } {
   for (let versuch = 0; versuch < 400; versuch++) {
@@ -193,6 +236,12 @@ export function genKiosk(rng: Rng, station: string): { sol: number[]; given: boo
   // Station 2a: Fr. ist mit 0 vorgegeben, damit das Kind die Form «0 Fr. 70 Rp.» sieht
   const given = sol.map((_, i) => station === "2a" && i === 0);
   return { sol, given, kiosk };
+}
+
+/** Schlüssel der sichtbaren Aufgabe (AK-18.19): Betrag = dieselben Stücke (Reihenfolge egal), Rückgeld = derselbe Kauf
+    (Preis und Bezahlung; eine andere Ware mit denselben Zahlen gilt als dieselbe Aufgabe) */
+export function schluesselKiosk(k: KioskAufgabe): string {
+  return k.art === "betrag" ? "b" + geordnet(k.stuecke).join("+") : "r" + k.preis + "/" + k.bezahlt;
 }
 
 export function tagsOfKiosk(k: KioskAufgabe): string[] {
@@ -321,6 +370,7 @@ export const KIOSK_LOGIK: SpielLogik = {
   blattAnzahl: 6,
   erzeuge: (rng, station) => genKiosk(rng, station),
   etiketten: (t) => tagsOfKiosk(K(t)),
+  schluessel: (t) => schluesselKiosk(K(t)),
   blattStation,
   maxStellen,
   vorpruefung,

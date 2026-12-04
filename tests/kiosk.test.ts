@@ -11,6 +11,7 @@ import * as Pfad from "../src/pfad";
 import { ANSICHT, ALTE_WEICHEN } from "../src/spielansicht";
 import { SPIELE, NEUESTER_STAND, PFAD_SPIELE, spielName } from "../src/spiele";
 import { neuSatz, startHtml } from "../src/start";
+import { feldSenkrecht } from "../src/navigation";
 
 const ui = readFileSync(new URL("../src/ui.ts", import.meta.url), "utf8");
 const kioskSrc = readFileSync(new URL("../src/kiosk.ts", import.meta.url), "utf8");
@@ -644,8 +645,10 @@ describe("AK-18.12 Codes", () => {
     expect(ZO.makeTask("M", 2, "K7P2Q").sol).toEqual([48, 24, 24, 12, 12, 12]);
   });
 });
-// Stand des Kiosks nach dem Bau (Ticket 18); ändert er sich, ergeben bestehende K-Codes andere Aufgaben
-const K_FINGERABDRUCK = "778d5ba3";
+// Stand des Kiosks nach der Nachbesserung «keine doppelten Aufgaben» (Ticket 18, noch nicht veröffentlicht); ändert er sich, ergeben
+// bestehende K-Codes andere Aufgaben. Vorher (Bau): 778d5ba3.
+const K_FINGERABDRUCK = "836b5797";
+const K_BLATT_FINGERABDRUCK = "e807d057";
 
 describe("AK-18.13 Speicher", () => {
   const mem = (init: Record<string, string> = {}): Store.StorageLike & { data: Record<string, string> } => {
@@ -933,5 +936,156 @@ describe("AK-18.18 Bestehendes bleibt und Schnittstelle je Spiel", () => {
   it("AK-18.18: Mauer, Reihe und Puzzle gehen weiter über die bisherigen Weichen", () => {
     expect(ui).toContain("const BRETT = { M: mauerHtml, R: reiheHtml, H: puzzleHtml };");
     for (const ty of ["M", "R", "H"] as const) { expect(ZO.LOGIK[ty]).toBeUndefined(); expect(ZO.maxStellen(ZO.makeTask(ty, 2, "K7P2Q"), 0)).toBe(3); expect(ZO.befund(ZO.makeTask(ty, 2, "K7P2Q"))).toBeNull(); expect(ZO.werkzeug(ZO.makeTask(ty, 2, "K7P2Q"))).toBeNull(); }
+  });
+});
+
+// Rückmeldung von Michael (4. Dezember 2026): «beim kiosk kommen mehrfach die gleichen übungen im pfad (z.B. 20 RP + 20 RP) …
+// prüfe dies für alle aufgaben in den verschiedenen spielen.»
+describe("AK-18.19 Keine doppelten Aufgaben", () => {
+  const fnv = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, "0"); };
+  /** Math.random aus einem festen Zufall, damit die Ziehung der App wiederholbar geprüft wird */
+  const festerZufall = (s: string) => { const r = ZO.rngFrom(s); vi.spyOn(Math, "random").mockImplementation(() => r()); };
+  it("AK-18.19: Schlüssel Kiosk: gleiche Stücke in anderer Reihenfolge sind dieselbe Aufgabe, ein anderes Stück nicht", () => {
+    const t = mit("2c", (x) => new Set(kio(x).stuecke).size > 2);
+    const u = ZO.makeTask("K", 2, t.seed, "2c");
+    u.kiosk!.stuecke = u.kiosk!.stuecke.slice().reverse();
+    expect(ZO.aufgabenSchluessel(u)).toBe(ZO.aufgabenSchluessel(t));
+    expect(ZO.aufgabenSchluessel(t)).toBe("K:b" + KI.geordnet(kio(t).stuecke).join("+"));
+    u.kiosk!.stuecke = [u.kiosk!.stuecke[0] === 10 ? 20 : 10, ...u.kiosk!.stuecke.slice(1)];
+    expect(ZO.aufgabenSchluessel(u)).not.toBe(ZO.aufgabenSchluessel(t));
+  });
+  it("AK-18.19: Schlüssel Rückgeld: derselbe Kauf (Preis und Bezahlung) ist dieselbe Aufgabe, auch mit anderer Ware", () => {
+    const t = task("3c", "AAAAA"), u = task("3c", "AAAAA");
+    u.kiosk!.ware = kio(t).ware === "Apfel" ? "Glace" : "Apfel";
+    expect(ZO.aufgabenSchluessel(u)).toBe(ZO.aufgabenSchluessel(t));
+    expect(ZO.aufgabenSchluessel(t)).toBe(`K:r${kio(t).preis}/${kio(t).bezahlt}`);
+    u.kiosk!.preis! += 5;
+    expect(ZO.aufgabenSchluessel(u)).not.toBe(ZO.aufgabenSchluessel(t));
+  });
+  it("AK-18.19: Schlüssel Mauer, Reihe, Puzzle: dieselben Zahlen an denselben Stellen und dieselben gegebenen; Puzzle ohne Reihenfolge", () => {
+    for (const ty of ["M", "R", "H"] as const) {
+      const t = ZO.makeTask(ty, 2, "K7P2Q"), u = ZO.makeTask(ty, 2, "K7P2Q");
+      expect(ZO.aufgabenSchluessel(u)).toBe(ZO.aufgabenSchluessel(t));
+      const i = t.given.indexOf(false);
+      u.given[i] = true;
+      expect(ZO.aufgabenSchluessel(u), ty).not.toBe(ZO.aufgabenSchluessel(t));
+    }
+    const h = ZO.makeTask("H", 2, "K7P2Q"), g = ZO.makeTask("H", 2, "K7P2Q");
+    const ord = g.sol.map((_, i) => i).reverse();
+    g.sol = ord.map((i) => h.sol[i]); g.given = ord.map((i) => h.given[i]);
+    expect(ZO.aufgabenSchluessel(g)).toBe(ZO.aufgabenSchluessel(h));
+    expect(ZO.aufgabenSchluessel(h)).toMatch(/^H:100:/);
+  });
+  it("AK-18.19: Einheit wie die App (ziehAufgabe): 5 verschiedene Aufgaben in jeder Station aller Spiele, auch in den kleinsten", () => {
+    festerZufall("einheit");
+    for (const ty of ZO.TYPEN) for (const s of ZO.STATIONS[ty]) {
+      const einheiten = ["1a", "1b", "1c", "2a"].includes(s.id) ? 150 : 15;
+      for (let e = 0; e < einheiten; e++) {
+        const bisher: string[] = [];
+        for (let i = 0; i < 5; i++) {
+          const { code, task: t } = ZO.ziehAufgabe(ty, s.id, bisher);
+          // jede Aufgabe hat ihren eigenen gültigen Code, der genau diese Aufgabe ergibt
+          expect(ZO.parseCode(code)).toMatchObject({ type: ty, station: s.id });
+          expect(ZO.makeTask(ty, s.level, code.split("-")[1], s.id).sol).toEqual(t.sol);
+          bisher.push(ZO.aufgabenSchluessel(t));
+        }
+        expect(new Set(bisher).size, `${ty} ${s.id}`).toBe(5);
+      }
+    }
+  });
+  it("AK-18.19: auch nach «Leichtere Aufgabe» kein Doppel; nie eine Endlosschleife (höchstens DOPPEL_VERSUCHE Codes)", () => {
+    festerZufall("leichter");
+    for (let e = 0; e < 200; e++) {
+      const bisher: string[] = [];
+      for (const st of ["1b", "1b", "1a", "1a", "1a"]) { const { task: t } = ZO.ziehAufgabe("K", st, bisher); bisher.push(ZO.aufgabenSchluessel(t)); }
+      expect(new Set(bisher).size).toBe(5);
+    }
+    // Ist alles schon da, kommt nach DOPPEL_VERSUCHE Versuchen trotzdem eine Aufgabe (die Station hat nur 26 Mengen)
+    const alleMengen = KI.gueltigeMengen(KI.KIOSK_DIMS["1a"]).map((m) => "K:b" + m.join("+"));
+    expect(alleMengen).toHaveLength(26);
+    let n = 0;
+    vi.spyOn(Math, "random").mockImplementation(() => { n++; return 0.37; });
+    const { task: t } = ZO.ziehAufgabe("K", "1a", alleMengen);
+    expect(t.sol).toHaveLength(1);
+    expect(n).toBe(ZO.DOPPEL_VERSUCHE * 5);
+  });
+  it("AK-18.19: die App merkt sich die Schlüssel der Einheit; jede neue Aufgabe (auch «Leichtere Aufgabe») kommt über ziehAufgabe", () => {
+    expect(ui).toContain("easy: false, offered: false, schluessel: [] };");
+    expect(ui).toContain("const { code, task: t } = ZO.ziehAufgabe(type, station, se.schluessel);");
+    expect(ui).toContain("se.schluessel.push(ZO.aufgabenSchluessel(t));");
+    expect(ui).toContain('case "angebotEasy": S.angebot = false; S.session.easy = true; newTask(); break;');
+    expect(ui.match(/ZO\.makeTask\(/g) || []).toHaveLength(0);
+  });
+  it("AK-18.19: Kiosk-Blätter ohne doppelte Aufgabe (Unter-Seeds «Code/nr/2» …), immer gleich aus demselben Code", () => {
+    let ersetzt = 0;
+    for (const s of ST) for (let k = 0; k < 300; k++) {
+      const code = ZO.makeCode("K", s.level, s.id).replace(/-.*/, "-" + seedOf(k));
+      const sh = ZO.makeSheet(code)!;
+      const ks = sh.tasks.map(ZO.aufgabenSchluessel);
+      expect(new Set(ks).size, code).toBe(sh.tasks.length);
+      expect(ZO.makeSheet(code)!.tasks.map(ZO.aufgabenSchluessel)).toEqual(ks);
+      // ohne Doppel bleibt der bisherige Zufallsstart «Code/nr»
+      sh.tasks.forEach((t, i) => { if (t.seed !== sh.code + "/" + (i + 1)) { ersetzt++; expect(t.seed).toMatch(new RegExp("^" + sh.code + "/" + (i + 1) + "/\\d+$")); } });
+    }
+    expect(ersetzt).toBeGreaterThan(0);
+    let b = "";
+    for (const c of ["K1-K7P2Q", "K2-K7P2Q", "K3-K7P2Q", "K2A-ABCDE", "K1A-23456"]) { const sh = ZO.makeSheet(c)!; b += sh.code + ":" + sh.tasks.map((t) => t.sol.join(",") + JSON.stringify(t.kiosk!.stuecke) + t.kiosk!.preis).join("/") + ";"; }
+    expect(fnv(b)).toBe(K_BLATT_FINGERABDRUCK);
+  });
+  it("AK-18.19: Blätter von Mauer, Reihe und Puzzle unverändert (alte Codes): Aufgabe nr kommt weiter aus «Code/nr»", () => {
+    for (const ty of ["M", "R", "H"] as const) for (const s of ZO.STATIONS[ty]) for (let k = 0; k < 20; k++) {
+      const code = ZO.makeCode(ty, s.level, s.id).replace(/-.*/, "-" + seedOf(k));
+      const sh = ZO.makeSheet(code)!;
+      sh.tasks.forEach((t, i) => { expect(t.seed).toBe(sh.code + "/" + (i + 1)); expect(t.sol).toEqual(ZO.makeTask(ty, sh.level, sh.code + "/" + (i + 1), t.station).sol); });
+    }
+  });
+  it("AK-18.19: mehr Vielfalt im Kiosk: jede gültige Menge kommt vor, gemischte Mengen überwiegen, «20 Rp. + 20 Rp.» ist selten", () => {
+    for (const id of ["1a", "1b", "1c", "2a", "2b", "2c", "3a"]) {
+      const d = KI.KIOSK_DIMS[id];
+      const mengen = KI.gueltigeMengen(d);
+      // jede Menge hält die Grenzen der Station (AK-18.2), keine kommt doppelt vor
+      expect(new Set(mengen.map((m) => m.join("+"))).size).toBe(mengen.length);
+      for (const m of mengen) { expect(m.length).toBeGreaterThanOrEqual(d.stuecke[0]); expect(m.length).toBeLessThanOrEqual(d.stuecke[1]); expect(m).toEqual(KI.geordnet(m)); }
+      const ts = aufgaben(id);
+      const gemischt = ts.filter((t) => !KI.einStueckUeberwiegt(kio(t).stuecke)).length / ts.length;
+      expect(gemischt, id).toBeGreaterThan(0.5);
+      const gesehen = new Set(ts.map((t) => KI.geordnet(kio(t).stuecke).join("+")));
+      if (mengen.length < 100) expect(gesehen.size, id).toBe(mengen.length); else if (mengen.length < 300) expect(gesehen.size, id).toBeGreaterThan(0.9 * mengen.length);
+    }
+    const z2020 = aufgaben("2a").filter((t) => kio(t).stuecke.join("+") === "20+20").length / N;
+    expect(z2020).toBeLessThan(0.03);
+    expect(KI.mengenGewicht([20, 20])).toBe(1);
+    expect(KI.mengenGewicht([20, 20, 10])).toBe(2);
+    expect(KI.mengenGewicht([50, 20, 10])).toBe(6);
+  });
+});
+
+describe("AK-18.20 Pfeiltasten im Kiosk (Vorgabe von Michael bei der Abnahme von Ticket 24: «denke daran dies bei jedem neuen spiel auch zu beachten»)", () => {
+  it("AK-18.20: die Felder Fr. und Rp. sind offene Felder für ↑ ↓ (button.cell mit data-act=\"cell\"), vorgegebene und grüne nicht", () => {
+    const t = mit("2c", () => true);
+    const offeneFelder = (x: ZO.Task) => (KU.brettHtml(x, 3, {}, { aktiv: 0, hinweis: null }).match(/<button class="cell[^"]*" data-act="cell" data-t="3" data-i="\d"/g) || []).length;
+    expect(offeneFelder(t)).toBe(2);
+    expect(offeneFelder(mit("2a", () => true))).toBe(1); // Fr. mit 0 vorgegeben
+    expect(offeneFelder(mit("1a", () => true))).toBe(1);
+    t.st[0] = "ok"; t.val[0] = String(t.sol[0]);
+    expect(offeneFelder(t)).toBe(1); // grün ist kein Ziel mehr
+    expect(kioskUiSrc).toContain('`<button class="${cls}" data-act="cell" data-t="${ti}" data-i="${i}" aria-label="${FELD_NAME[i]}">${esc(t.val[i])}</button>`');
+    expect(kioskUiSrc).toContain('if (t.given[i]) return `<div class="cell given"');
+    expect(t.sol).toHaveLength(2);
+  });
+  it("AK-18.20: ↑ ↓ gelten für jedes Spiel ohne Weiche (kein Spieltyp ausser dem Puzzle in pfeilSenkrecht)", () => {
+    const i = ui.indexOf("function pfeilSenkrecht(richtung)");
+    const f = ui.slice(i, ui.indexOf("function feldZeigen()"));
+    expect(f).toContain(`$app.querySelectorAll('[data-act="cell"]')`);
+    expect(f.match(/t\.type === "[A-Z]"/g)).toEqual(['t.type === "H"', 't.type === "H"']);
+  });
+  it("AK-18.20: Fr. und Rp. nebeneinander: ↑ ↓ ohne Wirkung; Papierblatt mit 6 Aufgaben: zur Aufgabe darüber bzw. darunter (Lage wie im Browser)", () => {
+    const fr = { key: "0:0", x: 300, y: 500, h: 64 }, rp = { key: "0:1", x: 420, y: 500, h: 64 };
+    for (const r of ["auf", "ab"] as const) { expect(feldSenkrecht([fr, rp], fr, r)).toBeNull(); expect(feldSenkrecht([fr, rp], rp, r)).toBeNull(); }
+    // Blatt: Aufgaben untereinander, je Fr. und Rp. in einer Zeile
+    const blatt = [0, 1, 2].flatMap((a) => [{ key: a + ":0", x: 300, y: 200 + a * 180, h: 64 }, { key: a + ":1", x: 420, y: 200 + a * 180, h: 64 }]);
+    expect(feldSenkrecht(blatt, blatt[2], "auf")!.key).toBe("0:0");
+    expect(feldSenkrecht(blatt, blatt[3], "ab")!.key).toBe("2:1");
+    expect(feldSenkrecht(blatt, blatt[0], "auf")).toBeNull();
   });
 });

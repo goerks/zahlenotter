@@ -545,9 +545,9 @@ import "./style.css";
     // Übt das Kind nicht eine bestimmte Station, folgt die Einheit der aktuellen Station (auch nach einem Aufstieg).
     let station = se.practice ? se.station : S.game[type].station;
     if (se.easy) { station = P.leichtereStation(type, station); se.easy = false; }
-    const info = ZO.stationInfo(type, station);
-    const code = ZO.makeCode(type, info.level, station);
-    const t = ZO.makeTask(type, info.level, code.split("-")[1], station);
+    // Keine Aufgabe doppelt in der Einheit (Ticket 18, AK-18.19), auch nach «Leichtere Aufgabe»
+    const { code, task: t } = ZO.ziehAufgabe(type, station, se.schluessel);
+    se.schluessel.push(ZO.aufgabenSchluessel(t));
     t.code = code;
     S.tasks = [t]; S.active = null; step(1); S.hintCell = null; S.overlay = null;
     // Puzzle (Ticket 17, Nachbesserung): am Start ist das Kästchen aktiv, das die Hilfe 1 wählen würde (neben der gegebenen Zahl)
@@ -561,7 +561,7 @@ import "./style.css";
   }
   function startSession(type, station) {
     const front = S.game[type].station;
-    S.session = { type, total: 5, stars: [], station: station || front, practice: !!station && station !== front, easy: false, offered: false };
+    S.session = { type, total: 5, stars: [], station: station || front, practice: !!station && station !== front, easy: false, offered: false, schluessel: [] };
     S.offerDue = false; S.angebot = false;
     S.screen = "play";
     newTask();
