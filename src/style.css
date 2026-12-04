@@ -12,6 +12,15 @@
   --maul:#3B2B20; --glitzer:#FFE9A8; --blase:#E8F7FA; --spritzer:#D6F1F6; --schal-streifen:#FFFFFF;
   --fisch-rand:#A8740F; --otter:#9B6A43; --otter-d:#7A5233; --otter-belly:#E8D3B5;
   --dim:rgba(35,53,91,.45); --pfeil:72px; --zahl:76px; --zaehlfisch-b:36px; --zaehlfisch-h:24px;
+  /* Startseite (Ticket 20): Abstände, Rundungen, Tippziel, Schrift, Raster, Bildkachel, Balken, Schalter, Breite */
+  --abstand-s:8px; --abstand-m:12px; --abstand-l:16px;
+  --rund-karte:24px; --rund-ico:16px; --rund-gross:28px;
+  --touch:48px;
+  --schrift-klein:15px; --schrift-spiel:23px; --schrift-blase:19px;
+  --karte-min:300px; --ico-b:92px; --ico-h:68px; --plitsch-start:104px;
+  --stationsbalken:var(--teal); --erwachsene-rand:var(--line);
+  --spur-b:60px; --spur-h:34px; --knopf-schalter:28px;
+  --app-breit-start:1100px;
   font-family:"Trebuchet MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -39,27 +48,16 @@ h1,h2,h3{margin:0;line-height:1.15}
 .dot.done{background:var(--green)}
 .dot.now{background:var(--orange)}
 
-/* Start */
-.hero{display:flex;gap:16px;align-items:center;background:var(--teal-l);border-radius:28px;padding:14px 18px;margin-bottom:16px}
+/* Sprechblase und Balken (auch ausserhalb der Startseite) */
 .bubble{position:relative;background:#fff;border-radius:20px;padding:12px 16px;font-size:19px;flex:1;box-shadow:0 2px 0 var(--line)}
 .bubble:before{content:"";position:absolute;left:-10px;top:26px;border:10px solid transparent;border-right-color:#fff;border-left:0}
 .progress{height:12px;background:#fff;border-radius:99px;overflow:hidden;margin-top:8px;border:2px solid var(--line)}
 .progress i{display:block;height:100%;background:var(--gold)}
-.worlds{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-@media(max-width:640px){.worlds{grid-template-columns:1fr}.hero{flex-direction:column;text-align:center}.bubble:before{display:none}}
-.world{background:var(--card);border-radius:24px;padding:18px;box-shadow:0 4px 0 var(--line);display:flex;flex-direction:column;gap:10px}
-.world h2{font-size:26px}
-.world .ico{height:84px;display:flex;align-items:center;justify-content:center;background:var(--teal-l);border-radius:16px}
+@media(max-width:640px){.bubble:before{display:none}}
 .pills{display:flex;gap:8px}
 .pill{flex:1;min-height:48px;border-radius:14px;border:2px solid var(--line);background:#fff;font-weight:700}
 .pill.on{background:var(--orange);border-color:var(--orange);color:var(--ink)}
 .small{font-size:15px}
-.footer-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-.switch{display:flex;align-items:center;gap:10px;margin-top:14px}
-.switch button{width:54px;height:30px;border-radius:99px;background:var(--line);position:relative}
-.switch button:after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
-.switch button.on{background:var(--teal)}
-.switch button.on:after{left:27px}
 
 /* Spielfeld */
 .banner{background:#fff;border-left:8px solid var(--teal);border-radius:14px;padding:10px 16px;font-size:20px;font-weight:700;margin-bottom:14px}
@@ -133,7 +131,6 @@ input,textarea,select,#app input,#app textarea,#app select{-webkit-user-select:t
 img,svg{-webkit-user-drag:none}
 :focus-visible{outline:4px solid var(--teal);outline-offset:3px}
 button.cell{min-height:48px}
-.switch button:before{content:"";position:absolute;inset:-9px -6px}
 .pill:active{transform:translateY(2px)}
 button.cell.blank:active{background:var(--orange-l)}
 @media (hover:hover){
@@ -159,7 +156,7 @@ button.cell.blank:active{background:var(--orange-l)}
 .copyhelper{position:fixed;left:-9999px;top:0;opacity:0}
 
 /* Pfad (Spielbrett mit Fluss und Stationen) */
-.world-btns,.stack{display:flex;flex-direction:column;gap:10px}
+.stack{display:flex;flex-direction:column;gap:10px}
 .board{position:relative;background:linear-gradient(#e9f6f6,#dff1f0);border-radius:24px;box-shadow:0 4px 0 var(--line);overflow:hidden;max-width:948px;margin:0 auto}
 .board .river{position:absolute;inset:0;width:100%;height:100%}
 .tdot{position:absolute;transform:translate(-50%,-50%);width:60px;height:60px;border-radius:50%;border:3px solid var(--line);background:#fff;color:var(--ink);font-weight:800;font-size:22px;display:flex;align-items:center;justify-content:center;padding:0}
@@ -194,7 +191,6 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 /* Flussfahrt (Ticket 13): Futterkorb, Kasten im Abschluss, Spielbildschirm. Farben nur als Variablen. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .chip.korb{background:var(--korb);border-color:var(--korb-line);color:var(--korb-ink)}
-.korbzeile{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:2px dashed var(--line)}
 .flusskasten{background:var(--teal-l);border-radius:20px;padding:14px;margin-top:14px;text-align:left;display:flex;flex-direction:column;gap:12px}
 .flusskasten .otter{flex:0 0 auto}
 .flussfuss{gap:10px}
@@ -234,6 +230,51 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .zahl.falsch{border:4px dashed var(--orange);background:var(--orange-l)}
 @media (prefers-reduced-motion:reduce){.chip.hupf{animation:none}.fluss-modal{animation:none}}
 
+/* Startseite (Ticket 20): Kopf, Raster der Spielkarten, «Für Erwachsene»; Schalter auf der Elternseite.
+   Nur Variablen aus :root, keine festen Farben. Natel-Werte stehen im Natel-Block. */
+.kopf{display:grid;grid-template-columns:auto 1fr;grid-template-areas:"otter blase" "otter werte";column-gap:var(--abstand-l);row-gap:var(--abstand-m);align-items:center;background:var(--teal-l);border-radius:var(--rund-gross);padding:var(--abstand-m) var(--abstand-l);margin-bottom:var(--abstand-l)}
+.kopf .otter{grid-area:otter;width:var(--plitsch-start);height:var(--plitsch-start)}
+.kopf .bubble{grid-area:blase;font-size:var(--schrift-blase)}
+.werte{grid-area:werte;display:flex;flex-wrap:wrap;align-items:center;gap:var(--abstand-s) var(--abstand-m)}
+.geschenk{flex:1 1 180px;display:flex;flex-direction:column;gap:4px;min-width:160px}
+.geschenk-text{font-size:var(--schrift-klein);color:var(--ink)}
+.geschenk .progress{margin-top:0}
+.btn.fahrt{gap:6px}
+.spiele{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--karte-min),1fr));gap:var(--abstand-l);margin:0;padding:0;list-style:none}
+.spiel{background:var(--card);border-radius:var(--rund-karte);padding:var(--abstand-l);box-shadow:0 4px 0 var(--line);display:flex;flex-direction:column;gap:var(--abstand-m);min-width:0}
+.spiel-kopf{display:flex;gap:var(--abstand-m);align-items:center}
+.spiel .ico{flex:0 0 var(--ico-b);height:var(--ico-h);display:flex;align-items:center;justify-content:center;background:var(--teal-l);border-radius:var(--rund-ico)}
+.spiel .ico svg{width:calc(var(--ico-b) - 14px);height:calc(var(--ico-h) - 14px)}
+.ico .linie{stroke:var(--teal)}
+.ico .akzent{stroke:var(--orange);fill:none}
+.ico .flaeche{fill:var(--card)}
+.spiel h2{font-size:var(--schrift-spiel)}
+.spiel p{margin:4px 0 0;font-size:var(--schrift-klein);color:var(--muted)}
+.station{display:flex;align-items:center;gap:var(--abstand-s)}
+.station .chip{white-space:nowrap;font-size:var(--schrift-klein)}
+.stationsbalken{flex:1;height:12px;border-radius:99px;background:var(--card);border:2px solid var(--line);overflow:hidden}
+.stationsbalken i{display:block;height:100%;background:var(--stationsbalken)}
+.stname{font-size:var(--schrift-klein);color:var(--muted);margin-top:calc(-1 * var(--abstand-s))}
+.spiel-knoepfe{display:grid;grid-template-columns:1fr 1.25fr;gap:var(--abstand-s);margin-top:auto}
+.spiel-knoepfe.allein{grid-template-columns:1fr}
+.spiel-knoepfe .btn{min-height:var(--touch);padding-left:10px;padding-right:10px}
+.erwachsene{margin-top:var(--abstand-l);padding-top:var(--abstand-m);border-top:2px dashed var(--erwachsene-rand);display:flex;flex-wrap:wrap;align-items:center;gap:var(--abstand-s) var(--abstand-m)}
+.erwachsene h3{font-size:var(--schrift-klein);color:var(--muted);font-weight:700;width:100%}
+.erwachsene .btn.alt{min-height:var(--touch);box-shadow:none;color:var(--muted)}
+.schalter-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:var(--abstand-s) var(--abstand-m);margin:var(--abstand-s) 0}
+.schalter{display:inline-flex;align-items:center;gap:var(--abstand-m);min-height:var(--touch);padding:4px 12px 4px 4px;border-radius:999px;text-align:left}
+.schalter .spur{flex:0 0 auto;position:relative;width:var(--spur-b);height:var(--spur-h);border-radius:99px;background:var(--line)}
+.schalter .spur:after{content:"";position:absolute;top:3px;left:3px;width:var(--knopf-schalter);height:var(--knopf-schalter);border-radius:50%;background:var(--card)}
+.schalter[aria-checked="true"] .spur{background:var(--teal)}
+.schalter[aria-checked="true"] .spur:after{left:calc(var(--spur-b) - var(--knopf-schalter) - 3px)}
+.schalter .zustand{font-weight:700}
+/* iPad quer und Desktop: Kopf in einer Reihe, nur die Startseite darf bis 1100 px breit werden */
+@media (min-width:1000px){
+  .kopf{grid-template-columns:auto minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"otter blase werte"}
+  .kopf .otter{width:96px;height:96px}
+  #app.start{max-width:var(--app-breit-start)}
+}
+
 /* Natel (schmaler als 600 px). Reihenfolge der Prioritäten: Tablet, Desktop, Natel.
    Alles hier gilt nur für schmale Bildschirme, Tablet und Desktop bleiben unverändert. */
 @media (max-width:600px){
@@ -265,8 +306,12 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .fluss-modal{padding:14px}
   .fluss-modal .otter{width:64px;height:64px}
   :root{--pfeil:64px;--zahl:68px;--zaehlfisch-b:30px;--zaehlfisch-h:20px}
-  .hero .row.spread{flex-wrap:wrap;gap:4px 10px}
-  .hero .row.spread .chip{white-space:nowrap}
+  /* Startseite (Ticket 20): eine Spalte, kleinere Kachel und kleinerer Plitsch, Werte unter Plitsch und Blase */
+  :root{--ico-b:72px;--ico-h:56px;--schrift-spiel:21px;--schrift-blase:16px;--plitsch-start:72px}
+  .kopf{grid-template-areas:"otter blase" "werte werte";padding:var(--abstand-m)}
+  .spiel{padding:var(--abstand-m)}
+  .werte .chip{font-size:var(--schrift-klein)}
+  .geschenk{flex-basis:100%}
   .zahlen{gap:10px}
   .flusswahl{margin-left:0;flex:1 1 auto}
   .flusswahl .btn{flex:1 1 auto}

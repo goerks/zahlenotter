@@ -52,8 +52,12 @@ describe("AK-1.1 Touchziele mindestens 48 px", () => {
     expect(rule(".copybtn")).toContain("min-height:48px");
     expect(rule(".btn")).toContain("min-height:48px");
   });
-  it("der Schalter «Automatisch weiterkommen» hat eine grössere Tippfläche", () => {
-    expect(css).toContain(".switch button:before{content:\"\";position:absolute;inset:-9px -6px}");
+  // Ticket 20 ersetzt die alte Tippfläche über ::before: der Schalter ist jetzt ein ganzer Knopf mit 48 px (T-20.8e)
+  it("AK-20.8: der Schalter «Automatisch weiterkommen» ist mindestens 48 px hoch (ganzer Knopf, Spur über Variablen)", () => {
+    expect(css).toMatch(/--touch:48px/);
+    expect(rule(".schalter")).toContain("min-height:var(--touch)");
+    expect(rule(".schalter .spur")).toContain("width:var(--spur-b);height:var(--spur-h)");
+    expect(css).not.toContain(".switch button");
   });
 });
 
@@ -221,7 +225,10 @@ describe("AK-13.15 Flussfahrt: Farben als Variablen, Tippziele, Natel nur im Nat
     expect(fui).toContain("c.strokeStyle = farbe.schal;");
   });
   it("Flussfahrt und Korb-Zeile werden nicht gedruckt", () => {
-    expect(ui).toContain('class="korbzeile noprint"');
+    // Ticket 20: Korb-Chip und Knopf «Flussfahrt» der Startseite tragen noprint selbst (start.ts)
+    const start = readFileSync(new URL("../src/start.ts", import.meta.url), "utf8");
+    expect(start).toContain('class="chip korb noprint"');
+    expect(start).toContain('class="btn orange small fahrt noprint"');
     expect(ui).toContain('class="flusskasten noprint"');
     expect(fui).toContain('root.className = "fluss noprint"');
   });

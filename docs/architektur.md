@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3db7ce7) und Ticket 5 (Hilfen nur auf Anfrage). Diese Datei beschreibt, was im Code steht, nicht Pläne.
+Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3db7ce7), Ticket 5 (Hilfen nur auf Anfrage) und Ticket 20 (Startbildschirm, Stand 87d3133). Diese Datei beschreibt, was im Code steht, nicht Pläne.
 
 ## Module
 
@@ -12,7 +12,8 @@ Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3
 | `src/pfad.ts` | Pfad: Zustand der Stationen, Zeilen je Klasse, Lage auf dem Spielbrett |
 | `src/fluss.ts` | Flussfahrt, reine Spiel-Logik ohne DOM: Konstanten, Fahrplan aus Seed, Fahrt (`neueFahrt`, `tippen`, `schritt`, `pause`, `beenden`), Zählfrage, Fünferreihen |
 | `src/fluss-ui.ts` | Flussfahrt, getypter Bildschirm: Zeichenfläche (Canvas 2D), Eingabe, Pause, Fenster, Sätze von Plitsch, Bewegung von Plitsch (`otterPose`, `wechselKurve`, `stossKurve`); `starteFluss(root, optionen)` |
-| `src/vorschau.ts` | `istVorschau(hostname)`: erkennt Vorschau und lokale Prüfung für den Testmodus der Flussfahrt |
+| `src/spiele.ts` | Register der Spiele (getypt, nur Daten, kein DOM): `Spiel` (`id`, `name`, `satz`, `bild`, `pfad`), `SPIELE` in fester Reihenfolge, `spielName(id)` |
+| `src/start.ts` | Startseite, getypt, reine Funktionen, die HTML-Text liefern: `startHtml`, `spielKarte`, `geschenkText`, `geschenkAnteil`, `geschenkStufe`, `stationsAnteil`, `esc`; Konstanten `GESCHENK_STUFEN`, `GESCHENKE` |
 | `src/copy.ts` | Kopieren in die Zwischenablage mit Notbehelf |
 | `src/qr.ts` | QR-Encoder ohne Abhängigkeiten |
 | `src/ui.ts` | Oberfläche (noch ungetypt) |
@@ -76,7 +77,7 @@ Aufstieg: mindestens 5 Aufgaben der Station gelöst und von den letzten 5 mindes
 - **Nicht markierbar:** In `style.css` gilt `user-select: none` und `-webkit-touch-callout: none` für die ganze App. Ausnahme sind Eingabefelder (`input`, `textarea`, `select`); die Ausnahme steht spezifischer und nach der allgemeinen Regel, sonst würde sie überstimmt. `touch-action: manipulation` verhindert Zoomen durch Doppeltippen.
 - **Kopieren:** `src/copy.ts` (`copyText`) probiert die Zwischenablage (`navigator.clipboard`, braucht https), dann den Notbehelf `document.execCommand("copy")`, sonst meldet es «fehler». Die Oberfläche zeigt dann ein Fenster mit dem Text markiert in einem Feld. Auf dem Papierblatt steht über dem Blatt eine Code-Karte mit «Code kopieren» und «Adresse kopieren» (die Adresse der App, wie im Feld eingestellt); in der Aufgabenansicht gibt es einen kleinen Knopf neben dem Code. Karte und Hinweis sind `noprint`.
 - **Maus und Tastatur:** Hover-Regeln stehen nur in `@media (hover:hover)`, damit auf dem Tablet nichts «klebt». Gedrückt gewinnt über Darüber (`.btn:hover:active`). Der Fokusring (4 px, Petrol) gilt für `:focus-visible`.
-- **Touchziele:** Knöpfe, Auswahlfelder und die bedienbaren Felder sind mindestens 48 px hoch; der Schalter «Automatisch weiterkommen» hat eine grössere Tippfläche über `::before`. Die gedruckten Felder des Blatts bleiben unverändert (`button.cell`, nicht `.cell`).
+- **Touchziele:** Knöpfe, Auswahlfelder und die bedienbaren Felder sind mindestens 48 px hoch; der Schalter «Automatisch weiterkommen» steht seit Ticket 20 auf der Elternseite und ist als ganzer Knopf mindestens 48 px hoch (`.schalter`, `min-height:var(--touch)`; siehe «Startseite (Ticket 20)»). Die gedruckten Felder des Blatts bleiben unverändert (`button.cell`, nicht `.cell`).
 - **Natel:** Eigene Regeln stehen in einem einzigen Block `@media (max-width:600px)` am Ende von `style.css`. Prioritäten bei Design-Entscheiden (Vorgabe von Michael): 1. Tablet, 2. Desktop, 3. Natel. Deshalb ändert der Block nur schmale Bildschirme; ein Bildvergleich zeigt Tablet (768, 820, 1180 px) und Desktop (1280 px) pixelgleich zum Stand davor. Auf dem Natel bleibt die Zahlenreihe einzeilig mit weniger Abstand (Felder 38 bis 41 px breit, 48 px hoch), der Titel kann umbrechen, die Pfad-Stationen sind 52 px.
 - **Kontrast:** Weisse Schrift auf Petrol, graue Zusatzschrift und dunkle Schrift auf Orange kommen auf mindestens 4,5 zu 1. `tests/design.test.ts` prüft die Stilregeln und die Farben.
 
@@ -89,7 +90,7 @@ Aufstieg: mindestens 5 Aufgaben der Station gelöst und von den letzten 5 mindes
 
 ## Plitschs Flussfahrt (Ticket 13)
 
-Mini-Spiel nach einer fertigen Einheit: Plitsch treibt in 3 Spuren den Fluss hinunter, das Kind tippt links oder rechts, um Hindernissen auszuweichen; entdeckte Fische werden am Ziel in Fünferreihen gezählt. Logik in `src/fluss.ts` (rein, testbar), Bildschirm in `src/fluss-ui.ts`, Einbau in `src/ui.ts` (Bildschirm `fluss`, Kasten in der Abschlussübersicht, Korb-Zeile auf der Startseite, Abschnitt «Flussfahrt» auf der Elternseite).
+Mini-Spiel nach einer fertigen Einheit: Plitsch treibt in 3 Spuren den Fluss hinunter, das Kind tippt links oder rechts, um Hindernissen auszuweichen; entdeckte Fische werden am Ziel in Fünferreihen gezählt. Logik in `src/fluss.ts` (rein, testbar), Bildschirm in `src/fluss-ui.ts`, Einbau in `src/ui.ts` (Bildschirm `fluss`, Kasten in der Abschlussübersicht, Futterkorb und Knopf «Flussfahrt» im Kopf der Startseite, Abschnitt «Flussfahrt» auf der Elternseite).
 
 **Aufgabe = Typ + Seed (Regel 4):** Typ `F`, Seed aus `newSeed(5)` beim Start (der einzige Zufall). Fahrplan mit `rngFrom("F:" + seed + ":" + tempo)`, Zählfrage mit `rngFrom("FZ:" + seed + ":" + n)`; eigene Namensräume, Mauer und Reihe bleiben unberührt. Im Spiel kein `Math.random`, keine Uhrzeit. Der Seed wird nicht gespeichert und erscheint nicht als Code.
 
@@ -139,13 +140,50 @@ Die Abschnitte dauern auf jeder Stufe 18 s. Ohne Wahl der Eltern gilt «normal»
 
 **Weniger Bewegung:** bei `prefers-reduced-motion` kein Drehen nach dem Zusammenstoss, kein springender Fisch aus dem Korb, stilles Wasser, keine hüpfende Korbzahl. Plitsch schaukelt und neigt sich nicht; beim Fisch ist das Maul 0,2 s als Standbild offen, der Fisch fliegt nicht ins Maul, Glitzern und Blasen steigen nicht und flackern nicht.
 
-**Testmodus der Vorschau** (Vorgabe von Michael, 1. Dezember 2026: «im pr soll das spiel direkt spielbar sein ohne einschränkung»): `istVorschau(hostname)` in `src/vorschau.ts` ist wahr für `….onrender.com`, `localhost` und `127.0.0.1`, auf GitHub Pages (`goerks.github.io`) nie. Nur dann zeigt die Startseite den Knopf «Flussfahrt testen (Vorschau)» (gestrichelt), und die Adresse `#fluss` öffnet den Testmodus; ausserhalb der Vorschau tut `#fluss` nichts. Der Testmodus (`flussTestStarten` in `ui.ts`) fährt immer 5 Abschnitte mit einem Korb im Arbeitsspeicher und **bucht nichts**: kein Futter, keine Fahrten, Zähler, offene Fahrt oder Merker, kein Speichern. Im Startfenster steht «Test der Vorschau: nichts wird gespeichert» mit einer Tempo-Wahl (nur für den Test, nicht gespeichert); am Ende gibt es zusätzlich «Nochmals fahren (Test)». «Noch 5 Aufgaben» startet im Testmodus `S.flussSpiel`: beim Öffnen des Testmodus das Spiel der laufenden oder letzten Sitzung (`S.session`), sonst das der offenen Fahrt (`fluss.offen`), sonst der bisherige Wert (zu Beginn «M»). Beim Verlassen wird `#fluss` aus der Adresse entfernt. Die echte Fahrt («Flussfahrt», «Ja») schaltet den Testmodus aus.
+**Testmodus über `#fluss`** (Vorgabe von Michael, 1. Dezember 2026: «im pr soll das spiel direkt spielbar sein ohne einschränkung»; seither vereinfacht): Die Adresse `…/#fluss` öffnet den Testmodus auf **jedem Host**, auch auf GitHub Pages (`fromHash` in `ui.ts`, auch bei `hashchange`). Es gibt **keinen Knopf** auf der Startseite und **keine Prüfung des Hostnamens**; die frühere Datei `src/vorschau.ts` gibt es nicht mehr. Der Testmodus (`flussTestStarten` in `ui.ts`) fährt immer 5 Abschnitte mit einem Korb im Arbeitsspeicher und **bucht nichts**: kein Futter, keine Fahrten, Zähler, offene Fahrt oder Merker, kein Speichern. Im Startfenster steht «Testfahrt: nichts wird gespeichert» mit einer Tempo-Wahl (nur für den Test, nicht gespeichert); am Ende gibt es zusätzlich «Nochmals fahren (Test)». «Noch 5 Aufgaben» startet im Testmodus `S.flussSpiel`: beim Öffnen des Testmodus das Spiel der laufenden oder letzten Sitzung (`S.session`), sonst das der offenen Fahrt (`fluss.offen`), sonst der bisherige Wert (zu Beginn «M»). Beim Verlassen wird `#fluss` aus der Adresse entfernt. Die echte Fahrt («Flussfahrt», «Ja») schaltet den Testmodus aus.
 
 **Farben:** Die Zeichenfläche liest ihre Farben aus den Variablen in `:root` (`style.css`), keine festen Werte im Skript. Neu seit den Nachbesserungen: `--schal` (Schal auf der Zeichenfläche und im Bild von Plitsch in `ui.ts`), `--schal-streifen` (Streifen auf dem Schal im Bild von Plitsch in `ui.ts`, statt festem Weiss), `--maul`, `--glitzer`, `--blase`, `--spritzer` (Tropfen beim Zusammenstoss) und `--hindernis-rand`. **Kontrast-Ränder:** Hindernisse haben einen dunklen Rand (`--hindernis-rand`, mindestens 3 : 1 Helligkeitskontrast zum Wasser, nicht nur der Farbton). Die Pfeile haben einen vollen Rand in `--ink`; nur ihre Fläche ist halb durchsichtig (`::before` mit Deckkraft 0,55, auf dem Ufer 0,75). Die Fische der Zählfrage haben feste Grössen über `--zaehlfisch-b` und `--zaehlfisch-h` (Natel kleiner).
 
 **Testanker** (für Browserprüfungen in der Sitzung): am Wurzelelement `.fluss` die Attribute `data-zustand` (`bereit`, `faehrt`, `pause`, `ende`), `data-spur` (0 bis 2) und `data-abschnitt`; Knöpfe mit `data-fl` (`links` bzw. `pause` in der Leiste, `los`, `weiter`, `fertig`, `zahl`, `aufgaben`, `start`, im Testmodus `tempo` und `wieder`); `window.__ZO_APP.fahrt()` liefert die laufende Fahrt. Der Vorlesebereich (`aria-live="polite"`) sagt «Abschnitt n von m» und Plitschs Sätze.
 
-**Tests:** `tests/storage.test.ts` (Version 3, Kette, alte Schlüssel, Bereinigung, Verdienen, offene Fahrt, Zurücksetzen, Tempo, nur Zahlen gespeichert), `tests/fluss.test.ts` (Invarianten, Löser, Bildrate, Teilschritte, Sicherung auch bei wenigen Bildern, Dichte, Futter, Zählfrage, keine Netzwerkzugriffe, keine neue Abhängigkeit), `tests/fluss-ui.test.ts` (Texte, Steuerung, Pause, Bedienhilfen, Spielfeld-Grösse mit Rückfall, Vorlauf im Bild, Testmodus der Vorschau, Bewegung von Plitsch, Zusammenstoss) und `tests/design.test.ts` (Farbvariablen, Tippziele, Natel-Block, nicht drucken).
+**Tests:** `tests/storage.test.ts` (Version 3, Kette, alte Schlüssel, Bereinigung, Verdienen, offene Fahrt, Zurücksetzen, Tempo, nur Zahlen gespeichert), `tests/fluss.test.ts` (Invarianten, Löser, Bildrate, Teilschritte, Sicherung auch bei wenigen Bildern, Dichte, Futter, Zählfrage, keine Netzwerkzugriffe, keine neue Abhängigkeit), `tests/fluss-ui.test.ts` (Texte, Steuerung, Pause, Bedienhilfen, Spielfeld-Grösse mit Rückfall, Vorlauf im Bild, Testmodus über `#fluss`, Bewegung von Plitsch, Zusammenstoss) und `tests/design.test.ts` (Farbvariablen, Tippziele, Natel-Block, nicht drucken).
+
+## Startseite (Ticket 20)
+
+Die Startseite baut ihre Spielkarten aus einem **Register** (`src/spiele.ts`) mit reinen Funktionen in `src/start.ts`; beide sind getypt und ohne Browser getestet (`tests/start.test.ts`).
+
+- **Register:** `SPIELE` enthält nur gebaute Spiele, heute Mustermauer (`M`) und Reihenpfad (`R`), beide mit `pfad: true`. Feste Reihenfolge: Mustermauer, Reihenpfad, Hunderter-Puzzle, Otter-Kiosk, Otter-Uhr. `pfad: true` heisst Chip «Station k von n», Stationsbalken, Stationsname und «Pfad ansehen»; `id` ist dann ein Aufgabentyp mit Stationen in `ZO.STATIONS` (ein Test prüft das). `spielName(id)` ist die eine Quelle für den Namen (Pfad, Elternseite, Fehlertabelle); die frühere Tabelle `GAME_NAME` in `ui.ts` gibt es nicht mehr.
+- **Bilder:** `bild` ist SVG als Text mit `aria-hidden="true"`, ohne feste Farben: Farben nur über die Klassen `linie`, `akzent`, `flaeche` (CSS `.ico .linie{stroke:var(--teal)}` usw.), nicht über `var()` in SVG-Attributen. Ein Test prüft: kein `#…`, kein `rgb(`, kein `<script`.
+- **`start.ts`:** `startHtml(daten, spiele = SPIELE)` liefert Kopf (`<header class="kopf">`: Plitsch, Blase, Fische, Geschenktext mit Balken, Futterkorb, Knopf «Flussfahrt» orange mit Korb-Bild nur bei offener Fahrt und Futter im Korb), die Liste `<ul class="spiele" aria-label="Spiele">` und `<nav class="erwachsene" aria-label="Für Erwachsene">` (Papierblatt, Blatt prüfen, Eltern). Je Karte `<li class="spiel" aria-labelledby="spiel-<id>">` mit `<h2 id="spiel-<id>">`; die Knöpfe tragen `aria-describedby="spiel-<id>"`. Aktionen unverändert: `data-act="start"` bzw. `data-act="pfad"` mit `data-type="<id>"`. Ohne Pfad (oder ohne Station) steht nur «Los geht’s», ganz breit (`.spiel-knoepfe.allein`). Alle Texte gehen durch `esc`.
+- **Texte:** `geschenkText` mit Fall und Einzahl («Noch 3 Fische bis zum Schal», «Noch 1 Fisch bis zur Brille», «Plitsch hat alle Geschenke!»); Stufen `GESCHENK_STUFEN` = 0, 6, 15, 30, die `ui.ts` mitbenutzt. `stationsAnteil(k, n)` = k / n in ganzen Prozent, 0 bis 100.
+- **`ui.ts`:** `homeHtml()` ist eine dünne Hülle: wählt den Satz (Korb-Satz oder Gruss; Merker-Logik in `render()` unverändert), baut `StartDaten` aus dem Zustand (`station` über `Pfad.nummer`, `ZO.STATIONS`, `ZO.stationInfo`) und ruft `Start.startHtml`. `otter()`, `fishIcon()` und `Fluss.korbIcon` gehen als Text hinein.
+- **Breite:** `render()` setzt als Erstes, vor dem Rücksprung der Flussfahrt, die Klasse `start` am `#app`, nur wenn die Startseite gezeigt wird. Nur `#app.start` darf ab 1000 px bis `--app-breit-start` (1100 px) breit werden; alle anderen Seiten bleiben bei 980 px.
+- **CSS:** Abschnitt `/* Startseite (Ticket 20) */` in `style.css`, Raster `repeat(auto-fill, minmax(var(--karte-min), 1fr))` (300 px: iPad hoch 2 Spalten, quer und Desktop 3, Natel 1). Neue Tokens im bestehenden `:root`: `--abstand-s/m/l`, `--rund-karte`, `--rund-ico`, `--rund-gross`, `--touch` (48 px), `--schrift-klein`, `--schrift-spiel`, `--schrift-blase`, `--karte-min`, `--ico-b`, `--ico-h`, `--plitsch-start`, `--stationsbalken`, `--erwachsene-rand`, `--spur-b`, `--spur-h`, `--knopf-schalter`, `--app-breit-start`. Ab 1000 px steht der Kopf in einer Reihe. Die Natel-Werte stehen im einen Block `@media (max-width:600px)`. Die alten Regeln der Startseite (`.hero`, `.worlds`, `.world*`, `.switch*`, `.footer-links`, `.world-btns`, `.korbzeile`) sind entfernt.
+- **Schalter «Automatisch weiterkommen» auf der Elternseite:** im Bereich «Pfad», `<button class="schalter" role="switch" aria-checked="true|false" data-act="adaptive">` mit Spur und dem Zustand als Wort («an»/«aus»), darunter «4 von 5 Aufgaben sicher = nächste Station» (`aria-describedby`). Mindestens 48 px über `min-height:var(--touch)`. Hatte der Schalter den Fokus, bekommt er ihn nach dem Neuzeichnen zurück (`fokusNach` in `render()`). Die Startseite hat keinen Schalter mehr.
+- **Speicher:** unverändert Version 3; `adaptive` bleibt, `zuruecksetzen` behält die Einstellung. Keine Migration nötig.
+
+## Erweiterungspunkte
+
+**Neues Spiel (Tickets 17 bis 19: Hunderter-Puzzle, Otter-Kiosk, Otter-Uhr):**
+1. Eigenes Spielmodul nach Regel 4 (Aufgabe = Typ + Stufe + Seed): Generator, Löser (Eindeutigkeit), Prüfung, Darstellung, Druckblatt.
+2. **Ein Eintrag in `SPIELE`** (`src/spiele.ts`) an seinem Platz in der festen Reihenfolge, im selben Pull Request wie das Spiel; vorher steht kein Eintrag im Code. Bild nach dem Muster oben (Klassen `linie`, `akzent`, `flaeche`).
+3. Hat das Spiel Stationen (`pfad: true`), ist `id` ein Aufgabentyp mit Eintrag in `ZO.STATIONS`. Ohne Pfad zeigt die Karte nur «Los geht’s».
+4. Start über die bestehende Aktion `data-act="start"` mit `data-type="<id>"`.
+5. Der Test der Reihenfolge in `tests/start.test.ts` wird erweitert.
+
+Heute noch fest auf Mustermauer und Reihenpfad (betrifft ein neues Spiel mit Pfad, nicht die Startseite): `S.game` in `ui.ts` (`{ M, R }`) sowie die Listen `["M", "R"]` auf der Elternseite (Pfad-Zeilen, Fehlertabelle).
+
+**Geplant, nicht gebaut:** Merker «Neu: …» für neue Spiele (Entwurf in Ticket 20, Punkt 4): Feld `seit` im Register, `hinweise.spiele` im Speicher ohne Versionswechsel. Michael entscheidet beim ersten neuen Spiel (Ticket 17).
+
+## Entscheidungen
+
+| Datum | Entscheid |
+|---|---|
+| 27. November 2026 | Migration v2 → v3: der Futterkorb startet mit den bisher gesammelten Fischen (Michael). |
+| 3. Dezember 2026 | Auf der Startseite erscheint ein Spiel erst, wenn es gebaut ist; das Register hat darum kein Feld `gebaut` (Michael, Ticket 20). |
+| 3. Dezember 2026 | Der Schalter «Automatisch weiterkommen» zieht von der Startseite auf die Elternseite (Michael, Ticket 20). |
+| 3. Dezember 2026 | Der Satz «Neu: …» gehört nicht zu Ticket 20, er kommt mit dem ersten neuen Spiel (Michael, Ticket 20). |
+| 3. Dezember 2026 | Register `src/spiele.ts` und reine Funktionen `src/start.ts` statt HTML in `ui.ts`; Bilder ohne feste Farben über Klassen; Breite 1100 px nur über die Klasse `start` am `#app` (Architekt, Ticket 20). |
 
 ## Datenschutz
 
@@ -160,4 +198,5 @@ Nichts wird übertragen, es gibt keine Drittanbieter und kein Konto. Das Datum j
 - Flussfahrt: Unter 4 Bildern je Sekunde läuft das Spiel langsamer (die Sicherung greift trotzdem nach 120 s Echtzeit). Ein einzelnes Bild über 1 s zählt für die Sicherung nur mit 1 s.
 - Flussfahrt: Bewegung von Plitsch, Zusammenstoss (Rückstoss, Spritzer) und Spielfeld-Grösse in Safari sind nur im Browser und an der Vorschau prüfbar; am echten iPad offen.
 - Flussfahrt: Die Grösse des Bundles ist nicht gemessen; nur die Pipeline baut es.
+- Startseite: Knöpfe unter dem Finger, Höhe mit der Safari-Leiste, grössere Systemschrift und das Finden des Spiels am Bild sind nur am echten iPad prüfbar.
 - Speicher Version 3: Eine ältere App (vor Ticket 13) liest weiter `zahlenotter.v2` und sieht den Stand von vor dem Update, nicht den Fortschritt danach.

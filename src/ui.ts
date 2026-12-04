@@ -8,19 +8,20 @@ import * as Store from "./storage";
 import * as Pfad from "./pfad";
 import * as Copy from "./copy";
 import * as Fluss from "./fluss-ui";
+import * as Start from "./start";
+import { spielName } from "./spiele";
 import "./style.css";
 
 (function () {
   const $app = document.getElementById("app");
-  const STAGES = [0, 6, 15, 30];
-  const GIFTS = ["Schal", "Brille", "Krone"];
+  const STAGES = Start.GESCHENK_STUFEN;
+  const GIFTS = Start.GESCHENKE;
   const ERR_LABEL = {
     zehner: ["Zehnerfehler", "Ziffern stimmen, aber die Zehnerstelle ist um 1, 2 … verschoben (z. B. 17 statt 27). Typisch beim Zehnerübergang."],
     knapp: ["Knapp daneben", "Das Ergebnis ist um genau 1 falsch. Meist ein Zählfehler."],
     dreher: ["Zahlendreher", "Ziffern vertauscht (z. B. 61 statt 16)."],
     andere: ["Andere Fehler", "Kein erkennbares Muster, zum Beispiel falsche Rechenart."],
   };
-  const GAME_NAME = { M: "Mustermauer", R: "Reihenpfad" };
 
   const S = {
     screen: "home", game: { M: Store.emptyGame("M"), R: Store.emptyGame("R") }, adaptive: true, fish: 0,
@@ -172,26 +173,14 @@ import "./style.css";
   }
 
   // ---------- Bildschirme ----------
+  // Startseite (Ticket 20): dünne Hülle um start.ts; hier wird nur der Satz gewählt und der Zustand übergeben.
   function homeHtml() {
-    const st = stageOf(S.fish), next = STAGES[st + 1];
-    const progress = next ? Math.min(100, Math.round(((S.fish - STAGES[st]) / (next - STAGES[st])) * 100)) : 100;
-    const gift = next ? `Noch ${next - S.fish} Fische bis: ${GIFTS[st]}` : "Plitsch hat alle Geschenke!";
-    const world = (type, title, sub, icon) => `<div class="world">
-      <div class="ico">${icon}</div><h2>${title}</h2><div class="muted small">${sub}</div>
-      <div class="chip" style="align-self:flex-start">Station ${Pfad.nummer(type, S.game[type].station)} von ${ZO.STATIONS[type].length}</div>
-      <div class="small muted" style="min-height:40px">${esc(ZO.stationInfo(type, S.game[type].station).name)}</div>
-      <div class="world-btns"><button class="btn alt" data-act="pfad" data-type="${type}">Pfad ansehen</button><button class="btn" data-act="start" data-type="${type}">Los geht’s</button></div></div>`;
-    const miniM = '<svg width="120" height="64" viewBox="0 0 120 64"><g fill="#fff" stroke="#1F8A8A" stroke-width="3"><rect x="45" y="4" width="30" height="16" rx="4"/><rect x="30" y="24" width="30" height="16" rx="4"/><rect x="60" y="24" width="30" height="16" rx="4"/><rect x="15" y="44" width="30" height="16" rx="4"/><rect x="45" y="44" width="30" height="16" rx="4"/><rect x="75" y="44" width="30" height="16" rx="4"/></g></svg>';
-    const miniR = '<svg width="150" height="64" viewBox="0 0 150 64"><g fill="#fff" stroke="#1F8A8A" stroke-width="3"><rect x="4" y="30" width="26" height="26" rx="5"/><rect x="42" y="30" width="26" height="26" rx="5"/><rect x="80" y="30" width="26" height="26" rx="5"/><rect x="118" y="30" width="26" height="26" rx="5"/></g><g fill="none" stroke="#F39C4A" stroke-width="3" stroke-linecap="round"><path d="M17 24 Q30 6 55 24"/><path d="M55 24 Q68 6 93 24"/><path d="M93 24 Q106 6 131 24"/></g></svg>';
     const gruss = S.korbSatz ? "Neu: mein Futterkorb! Die Fische darin esse ich auf der Flussfahrt. Deine gesammelten Fische bleiben immer." : "Hallo! Ich bin Plitsch. Was wollen wir heute knobeln?";
-    const fahrt = S.fluss.offen && S.futter > 0 ? `<button class="btn alt small" data-act="fluss">Flussfahrt</button>` : "";
-    return `<div class="hero">${otter("happy", st, 130)}<div style="flex:1"><div class="bubble">${gruss}</div>
-      <div class="row spread" style="margin-top:10px"><span class="chip">${fishIcon()} ${S.fish === 1 ? "1 Fisch" : S.fish + " Fische"} gesammelt</span><span class="small muted">${gift}</span></div>
-      <div class="progress"><i style="width:${progress}%"></i></div>
-      <div class="korbzeile noprint"><span class="chip korb">${Fluss.korbIcon}<span>Im Futterkorb: ${S.futter}</span></span>${fahrt}</div></div></div>
-      <div class="worlds">${world("M", "Mustermauer", "Zahlenmauern: oben ist die Summe von unten", miniM)}${world("R", "Reihenpfad", "Zahlenreihen: finde den nächsten Schritt", miniR)}</div>
-      <div class="switch"><button class="${S.adaptive ? "on" : ""}" data-act="adaptive" aria-label="Automatisch weiterkommen"></button><span>Automatisch weiterkommen <span class="muted small">(4 von 5 Aufgaben sicher = nächste Station)</span></span></div>
-      <div class="footer-links"><button class="btn alt small" data-act="go" data-to="sheets">Papierblatt erstellen</button><button class="btn alt small" data-act="go" data-to="code">Blatt prüfen (Code)</button><button class="btn alt small" data-act="go" data-to="parents">Eltern</button></div>`;
+    return Start.startHtml({
+      fish: S.fish, futter: S.futter, fahrtOffen: !!S.fluss.offen, gruss,
+      station: (id) => (ZO.STATIONS[id] && S.game[id] ? { nummer: Pfad.nummer(id, S.game[id].station), von: ZO.STATIONS[id].length, name: ZO.stationInfo(id, S.game[id].station).name } : null),
+      plitsch: otter("happy", stageOf(S.fish), 104), fischBild: fishIcon(), korbBild: Fluss.korbIcon,
+    });
   }
 
   function playHtml() {
@@ -236,7 +225,7 @@ import "./style.css";
     const klass = rows.map((z, r) => { const f = pl.find((q) => q.id === z[0].id); return `<span class="klass" style="left:max(6px, calc(${f.x}% - 44px));top:${f.y - 76}px">Klasse ${r + 1}</span>`; }).join("");
     const lastRow = rows[2], flag = lastRow.length < Pfad.SLOT_X.length ? `<span class="flagpos" style="left:${Pfad.SLOT_X[lastRow.length]}%;top:${Pfad.ZEILE_Y[2]}px">${flagIcon()}</span>` : "";
     const info = ZO.stationInfo(type, g.station);
-    return `<div class="noprint"><div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><h2>Dein Pfad: ${GAME_NAME[type]}</h2><span class="chip">${fishIcon()} ${S.fish}</span></div>
+    return `<div class="noprint"><div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><h2>Dein Pfad: ${spielName(type)}</h2><span class="chip">${fishIcon()} ${S.fish}</span></div>
       <div class="board" style="height:${Pfad.BRETT_HOEHE}px"><svg class="river" viewBox="0 0 100 ${Pfad.BRETT_HOEHE}" preserveAspectRatio="none" aria-hidden="true"><path d="${Pfad.flussPfad(type)}" fill="none" stroke="var(--river)" stroke-width="44" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><path d="${Pfad.flussPfad(type)}" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="2 14" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>${klass}${dots}${flag}</div>
       <div class="legend"><span><i class="lg done"></i>geschafft</span><span><i class="lg vor"></i>vorausgesetzt</span><span><i class="lg now"></i>jetzt</span><span><i class="lg todo"></i>kommt noch</span></div>
       <div class="banner">Jetzt: Station ${Pfad.nummer(type, g.station)} von ${n}. ${esc(info.name)}</div>
@@ -348,8 +337,8 @@ import "./style.css";
   function pfadZeile(type) {
     const g = S.game[type], sel = S.eltSel[type] || g.station, last5 = g.results.slice(-5);
     const stars = last5.length ? last5.map((x) => `<span class="mini" title="${x.stars} von 3 Sternen${x.revealed ? ", Feld aufgedeckt" : ""}">${[1, 2, 3].map((k) => starIcon(k <= x.stars)).join("")}</span>`).join(" ") : '<span class="small muted">Noch keine Aufgaben</span>';
-    return `<div class="rowp"><div><b>${GAME_NAME[type]}: Station ${Pfad.nummer(type, g.station)} von ${ZO.STATIONS[type].length}</b><div class="small muted">${esc(ZO.stationInfo(type, g.station).name)}</div><div class="stars sm" style="justify-content:flex-start;margin:6px 0 0">${stars}</div></div>
-      <div class="festlegen"><select class="txt" data-bind="station-${type}" aria-label="Station festlegen für ${GAME_NAME[type]}">${ZO.STATIONS[type].map((x, k) => `<option value="${x.id}"${x.id === sel ? " selected" : ""}>Station ${k + 1}: ${esc(x.name)}</option>`).join("")}</select>
+    return `<div class="rowp"><div><b>${spielName(type)}: Station ${Pfad.nummer(type, g.station)} von ${ZO.STATIONS[type].length}</b><div class="small muted">${esc(ZO.stationInfo(type, g.station).name)}</div><div class="stars sm" style="justify-content:flex-start;margin:6px 0 0">${stars}</div></div>
+      <div class="festlegen"><select class="txt" data-bind="station-${type}" aria-label="Station festlegen für ${spielName(type)}">${ZO.STATIONS[type].map((x, k) => `<option value="${x.id}"${x.id === sel ? " selected" : ""}>Station ${k + 1}: ${esc(x.name)}</option>`).join("")}</select>
       <button class="btn alt small holdbtn" data-hold-act="stationSet" data-type="${type}" aria-label="Station festlegen, 2 Sekunden gedrückt halten"><span>Festlegen (2 s halten)</span></button></div></div>`;
   }
   function fehlerTabelle() {
@@ -357,7 +346,7 @@ import "./style.css";
     for (const type of ["M", "R"]) {
       const by = {};
       S.game[type].results.forEach((x) => { const b = (by[x.station] = by[x.station] || { n: 0, zehner: 0, knapp: 0, dreher: 0, andere: 0 }); b.n++; for (const k of ["zehner", "knapp", "dreher", "andere"]) b[k] += (x.errs && x.errs[k]) || 0; });
-      ZO.STATIONS[type].forEach((st, k) => { const b = by[st.id]; if (b) rows.push(`<tr><td>${GAME_NAME[type]} ${k + 1}</td><td>${b.n}</td><td>${b.zehner}</td><td>${b.knapp}</td><td>${b.dreher}</td><td>${b.andere}</td></tr>`); });
+      ZO.STATIONS[type].forEach((st, k) => { const b = by[st.id]; if (b) rows.push(`<tr><td>${spielName(type)} ${k + 1}</td><td>${b.n}</td><td>${b.zehner}</td><td>${b.knapp}</td><td>${b.dreher}</td><td>${b.andere}</td></tr>`); });
     }
     if (!rows.length) return '<p class="small muted">Noch keine Aufgaben im neuen Pfad gelöst.</p>';
     return `<div style="overflow-x:auto"><table class="fe"><tr><th>Station</th><th>Aufgaben</th><th>Zehnerfehler</th><th>Knapp daneben</th><th>Zahlendreher</th><th>Andere</th></tr>${rows.join("")}</table></div>`;
@@ -371,6 +360,10 @@ import "./style.css";
       <p class="small muted">Die Flussfahrt gibt es nach jeder fertigen Einheit von 5 Aufgaben. Sie dauert höchstens 2 Minuten. Plitsch isst dabei Fische aus dem Futterkorb, die gesammelten Fische und Geschenke bleiben.</p>
       <b>Tempo</b><div class="seg" style="margin-top:6px">${pills}</div></div>`;
   }
+  // Schalter «Automatisch weiterkommen» (Ticket 20): ganzer Knopf, Zustand auch als Wort, mindestens 48 px
+  function schalterHtml() {
+    return `<div class="schalter-zeile"><button class="schalter" role="switch" aria-checked="${S.adaptive ? "true" : "false"}" aria-describedby="schalter-regel" data-act="adaptive"><span class="spur" aria-hidden="true"></span><span>Automatisch weiterkommen: <span class="zustand">${S.adaptive ? "an" : "aus"}</span></span></button><span class="small muted" id="schalter-regel">4 von 5 Aufgaben sicher = nächste Station</span></div>`;
+  }
   function parentsHtml() {
     const e = S.stats.errors, totE = Object.values(e).reduce((a, b) => a + b, 0);
     const top = Object.entries(e).sort((a, b) => b[1] - a[1])[0];
@@ -380,7 +373,7 @@ import "./style.css";
       <div class="panel"><h3>Fehlerarten</h3><p class="muted small">Die App merkt sich, was schiefgeht, nicht nur ob. Daraus ergibt sich, was als Nächstes geübt werden sollte.</p>
       ${Object.keys(ERR_LABEL).map((k) => `<div class="row spread" style="padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${ERR_LABEL[k][0]}</b><div class="small muted">${ERR_LABEL[k][1]}</div></div><b style="font-size:24px">${e[k]}</b></div>`).join("")}
       <p><b>Empfehlung:</b> ${esc(tip)}</p></div>
-      <div class="panel"><h3>Pfad</h3><p class="muted small">Hier siehst du, wo dein Kind steht. Das Kind kann Stationen wiederholen; weiter geht es über die Regel (4 von 5 Aufgaben sicher) oder über dich.</p>
+      <div class="panel"><h3>Pfad</h3>${schalterHtml()}<p class="muted small">Hier siehst du, wo dein Kind steht. Das Kind kann Stationen wiederholen; weiter geht es über die Regel (4 von 5 Aufgaben sicher) oder über dich.</p>
       ${["M", "R"].map(pfadZeile).join("")}${S.eltMsg ? `<p class="small" style="color:var(--teal-d);font-weight:700">${esc(S.eltMsg)}</p>` : ""}
       <h3 style="margin-top:16px">Fehlerarten je Station</h3>${fehlerTabelle()}</div>
       ${flussElternHtml()}
@@ -436,7 +429,10 @@ import "./style.css";
     S.flussSpiel = S.session ? S.session.type : S.fluss.offen || S.flussSpiel;
     return true;
   }
+  let fokusNach = null; // Selektor, der nach dem Zeichnen den Fokus zurückbekommt (Schalter auf der Elternseite)
   function render() {
+    // Nur die Startseite darf ab 1000 px breiter sein (Ticket 20); jede andere Seite bleibt bei 980 px.
+    $app.classList.toggle("start", S.screen === "home");
     if (S.screen === "fluss") { if (!flussCtl) flussStarten(); return; }
     if (flussCtl) { const c = flussCtl; flussCtl = null; c.stoppen(); }
     // Satz zum neuen Korb: einmal erklärt; gemerkt wird er erst, wenn er wirklich auf der Startseite steht
@@ -448,6 +444,8 @@ import "./style.css";
     if (S.screen === "home" && S.korbSatz && !S.hinweise.korb) { S.hinweise.korb = true; save(); }
     window.scrollTo(0, y);
     if (S.copyFail) { const f = $app.querySelector("[data-copyfield]"); if (f) { f.focus(); f.select(); } }
+    else if (fokusNach) { const f = $app.querySelector(fokusNach); if (f) f.focus(); }
+    fokusNach = null;
   }
 
   // ---------- Aktionen ----------
@@ -619,14 +617,16 @@ import "./style.css";
         if (idx < 0) break;
         g.station = sel;
         g.geschafft = g.geschafft.filter((id) => ZO.stationIndex(type, id) < idx);
-        S.eltMsg = `${GAME_NAME[type]}: Station ${idx + 1} festgelegt (${ZO.stationInfo(type, sel).name}).`;
+        S.eltMsg = `${spielName(type)}: Station ${idx + 1} festgelegt (${ZO.stationInfo(type, sel).name}).`;
         save();
         break;
       }
       case "angebotEasy": S.angebot = false; S.session.easy = true; newTask(); break;
       case "angebotWeiter": S.angebot = false; newTask(); break;
       case "angebotPause": S.angebot = false; S.session = null; S.screen = "home"; break;
-      case "adaptive": S.adaptive = !S.adaptive; save(); break;
+      case "adaptive":
+        if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.act === "adaptive") fokusNach = '[data-act="adaptive"]';
+        S.adaptive = !S.adaptive; save(); break;
       case "start": startSession(d.type); break;
       case "fluss": if (S.fluss.offen && S.futter > 0) { S.flussTest = false; S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
       case "flussJa": if (S.fluss.offen && S.futter > 0) { S.flussTest = false; S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
