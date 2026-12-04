@@ -109,8 +109,10 @@ h1,h2,h3{margin:0;line-height:1.15}
 .code-tag{font-size:13px;color:var(--muted);text-align:center;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
 
 /* Overlay */
-.overlay{position:fixed;inset:0;background:rgba(35,53,91,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
-.modal{background:#fff;border-radius:28px;padding:22px;max-width:480px;width:100%;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.15);animation:pop .25s ease-out}
+/* Ticket 17, Nachbesserung: Ist das Fenster höher als der Bildschirm (iPad quer mit Safari-Leisten), lässt es sich scrollen.
+   margin:auto zentriert wie bisher, solange es passt, und beginnt sonst oben statt oben und unten abgeschnitten. */
+.overlay{position:fixed;inset:0;background:rgba(35,53,91,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;overflow-y:auto;overscroll-behavior:contain}
+.modal{background:#fff;border-radius:28px;padding:22px;max-width:480px;width:100%;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.15);animation:pop .25s ease-out;margin:auto}
 @keyframes pop{from{transform:scale(.85);opacity:0}}
 .stars{display:flex;gap:6px;justify-content:center;margin:6px 0 10px}
 .stars svg{width:54px;height:54px}
@@ -297,8 +299,9 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .tafel span.teil{background:var(--teal-l);color:var(--ink);font-weight:800;outline:3px solid var(--teal);outline-offset:-1px;position:relative;z-index:1}
 .tafel span.gegeben{background:var(--given);outline-color:var(--teal-d)}
 .tafel-satz{margin:var(--rand-fein) 0 0}
-/* Niedrige Fenster (Desktop 1280 × 900, iPad quer): etwas kleinere Kästchen, damit Teil und Ziffernblock ohne Scrollen passen */
-@media (min-width:601px) and (max-height:950px){:root{--pz-max:76px;--pz-gap:26px}}
+/* Niedrige Fenster (Desktop 1280 × 900, iPad quer): etwas kleinere Kästchen, damit Teil und Ziffernblock ohne Scrollen passen;
+   breitere Lücke und kleinere Schildchen, damit zwischen Schildchen und Kästchen Luft bleibt (Nachbesserung) */
+@media (min-width:601px) and (max-height:950px){:root{--pz-max:74px;--pz-gap:30px;--pfeil-schrift:15px}}
 
 /* Natel (schmaler als 600 px). Reihenfolge der Prioritäten: Tablet, Desktop, Natel.
    Alles hier gilt nur für schmale Bildschirme, Tablet und Desktop bleiben unverändert. */

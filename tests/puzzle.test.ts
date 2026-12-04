@@ -443,6 +443,33 @@ describe("AK-17.7 Hilfe-Knopf", () => {
     expect(r.cell).toBe(0);
     expect(t.st[0]).toBe("bad");
   });
+  it("AK-17.7: Start einer Aufgabe: aktiv ist das Kästchen, das die Hilfe 1 wählen würde, neben der gegebenen Zahl (Nachbesserung)", () => {
+    for (const s of H) for (let k = 0; k < 500; k++) {
+      const t = task(s.id, seedOf(k));
+      const start = ZO.startKaestchen(t);
+      expect(start).not.toBeNull();
+      expect(t.given[start!]).toBe(false);
+      expect(nachbarn(t, start!)).toContain(g(t));
+      // das erste leere Kästchen in Lesereihenfolge unter den Nachbarn der gegebenen Zahl
+      expect(start).toBe(Math.min(...nachbarn(t, g(t))));
+      expect(ZO.applyHint(t).cell).toBe(start);
+    }
+    expect(ZO.startKaestchen(kreuz47())).toBe(0); // über der 47
+  });
+  it("AK-17.7: Startkästchen am Rand liegt neben der Zahl, nicht beim ersten leeren Kästchen in Lesereihenfolge", () => {
+    let weg = 0;
+    for (let k = 0; k < 500; k++) {
+      const t = task("2d", seedOf(k));
+      if (!nachbarn(t, 0).includes(g(t)) && g(t) !== 0) { weg++; expect(ZO.startKaestchen(t)).not.toBe(0); }
+    }
+    expect(weg).toBeGreaterThan(0);
+  });
+  it("AK-17.7: Oberfläche: nur das Puzzle setzt das Startkästchen; nach falschem Prüfen und Aufdecken gilt das bisherige Verhalten", () => {
+    expect(ui).toContain('S.tasks = [t]; S.active = null; step(1); S.hintCell = null; S.overlay = null;');
+    expect(ui).toContain('if (type === "H") { const k = ZO.startKaestchen(t); if (k != null) S.active = { t: 0, i: k }; }');
+    expect(ui).toContain('S.active = null; const b = blanksList().find(([, i]) => t.st[i] === "bad"); if (b) S.active = { t: b[0], i: b[1] }; save(); return; }');
+    expect(ui).toContain("else { S.active = null; step(1); }");
+  });
   it("AK-17.7: die Texte von Mauer und Reihe bleiben wörtlich gleich", () => {
     const m = ZO.makeTask("M", 2, "K7P2Q"), r = ZO.makeTask("R", 2, "K7P2Q");
     expect(ZO.applyHint(m).text).toBe("Hier kannst du anfangen. Die orange Umrandung zeigt das Feld. Drückst du nochmals «Hilfe», verrate ich die Zahl.");
@@ -538,6 +565,20 @@ describe("AK-17.10 Fenster nach dem Lösen", () => {
   });
 });
 
+describe("AK-17.10 Fenster nach dem Lösen passt oder scrollt (Nachbesserung, iPad quer 1180 × 740)", () => {
+  const rule = (sel: string): string => { const i = css.indexOf(sel + "{"); if (i < 0) throw new Error("Regel fehlt: " + sel); return css.slice(i, css.indexOf("}", i)); };
+  it("AK-17.10: das Overlay lässt sich scrollen, wenn das Fenster höher ist als der Bildschirm", () => {
+    const o = rule(".overlay");
+    expect(o).toContain("position:fixed;inset:0");
+    expect(o).toContain("overflow-y:auto");
+    expect(o).toContain("overscroll-behavior:contain");
+  });
+  it("AK-17.10: das Fenster ist mit margin:auto zentriert: passt es, bleibt es in der Mitte, sonst beginnt es oben (nichts oben abgeschnitten)", () => {
+    expect(rule(".modal")).toContain("margin:auto");
+    expect(rule(".overlay")).toContain("display:flex;align-items:center;justify-content:center;padding:16px");
+  });
+});
+
 describe("AK-17.11 Bedienung und Tastatur", () => {
   it("AK-17.11: ↑ und ↓ springen zum nächsten offenen Kästchen in derselben Spalte, über gegebene und grüne hinweg", () => {
     const t = kreuz47(); // 0: 37, 1: 46, 2: 47 (gegeben), 3: 48, 4: 57
@@ -572,11 +613,38 @@ describe("AK-17.12 Darstellung: Tokens und Grössen", () => {
     expect(pz).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
     expect(pz).not.toContain("max-width:600px");
     // niedrige Fenster ab 601 px Breite: kleinere Kästchen, damit der Ziffernblock am Desktop ohne Scrollen sichtbar ist
-    expect(pz).toContain("@media (min-width:601px) and (max-height:950px){:root{--pz-max:76px;--pz-gap:26px}}");
+    // Nachbesserung (Tester Befund 3): breitere Lücke und kleinere Schildchen, Kästchen 74 px
+    expect(pz).toContain("@media (min-width:601px) and (max-height:950px){:root{--pz-max:74px;--pz-gap:30px;--pfeil-schrift:15px}}");
     expect(css).toContain(":root{--pz-gap:24px;--pfeil-schrift:12px;--tafel:26px;--tafel-schrift:11px;--legende-schrift:20px}");
     expect(css).toContain(".cell{width:var(--cw);height:calc(var(--cw)*.72);");
     expect(css).toContain(".rc .cell{width:100%;height:calc(var(--cw)*.9);font-size:calc(var(--cw)*.4)}");
     expect(css).toContain(":root{--cw:clamp(48px,14vw,104px)}");
+  });
+});
+
+describe("AK-17.12 Luft zwischen Pfeil-Schildchen und Kästchen (Nachbesserung, Tester Befund 3)", () => {
+  const px = (block: string, name: string): number => {
+    const m = new RegExp("--" + name + ":(\\d+)px").exec(block);
+    if (!m) throw new Error("Wert fehlt: --" + name);
+    return +m[1];
+  };
+  const pfeil = css.slice(css.indexOf(".pz-pfeil{"), css.indexOf("}", css.indexOf(".pz-pfeil{")));
+  it("AK-17.12: iPad quer und Desktop: mindestens 4 px Luft über und unter dem Schildchen, Kästchen mindestens 48 px", () => {
+    const niedrig = css.slice(css.indexOf("@media (min-width:601px) and (max-height:950px)"));
+    const block = niedrig.slice(0, niedrig.indexOf("}}") + 2);
+    const gap = px(block, "pz-gap"), schrift = px(block, "pfeil-schrift"), kaestchen = px(block, "pz-max");
+    expect(pfeil).toContain("line-height:1.1");
+    expect(pfeil).toContain("border:var(--rand-fein) solid var(--teal)");
+    expect(pfeil).toContain("padding:0 var(--abstand-xs)");
+    const hoehe = schrift * 1.1 + 2 * 2; // Zeile plus Rand oben und unten (--rand-fein 2 px)
+    expect((gap - hoehe) / 2).toBeGreaterThanOrEqual(4);
+    expect(kaestchen).toBeGreaterThanOrEqual(48);
+    expect(css).toContain("--rand-fein:2px");
+  });
+  it("AK-17.12: Desktop 1280 × 900: der Teil wird insgesamt nicht höher als vorher (3 Zeilen, 2 Lücken: 3 × 76 + 2 × 26 px)", () => {
+    const niedrig = css.slice(css.indexOf("@media (min-width:601px) and (max-height:950px)"));
+    const block = niedrig.slice(0, niedrig.indexOf("}}") + 2);
+    expect(3 * px(block, "pz-max") + 2 * px(block, "pz-gap")).toBeLessThanOrEqual(3 * 76 + 2 * 26 + 2);
   });
 });
 

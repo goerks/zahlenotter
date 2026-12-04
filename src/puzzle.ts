@@ -204,6 +204,9 @@ export function puzzleHinweis(t: Task): PuzzleHinweis | null {
   }
   return null;
 }
+/** Startkästchen einer neuen Aufgabe (Nachbesserung Ticket 17, Entscheid von Michael, 4. Dezember 2026):
+    dasselbe Kästchen, das die Hilfe 1 wählen würde, also neben der gegebenen Zahl. */
+export const startKaestchen = (t: Task): number | null => puzzleHinweis(t)?.cell ?? null;
 export const hinweisText = (t: Task, h: PuzzleHinweis): string =>
   `Fang hier an: gleich ${lageWort(t, h.cell, h.bezug)} ${t.sol[h.bezug]}. Drückst du nochmals «Hilfe», verrate ich die Zahl.`;
 

@@ -535,6 +535,8 @@ import "./style.css";
     const t = ZO.makeTask(type, info.level, code.split("-")[1], station);
     t.code = code;
     S.tasks = [t]; S.active = null; step(1); S.hintCell = null; S.overlay = null;
+    // Puzzle (Ticket 17, Nachbesserung): am Start ist das Kästchen aktiv, das die Hilfe 1 wählen würde (neben der gegebenen Zahl)
+    if (type === "H") { const k = ZO.startKaestchen(t); if (k != null) S.active = { t: 0, i: k }; }
     S.mood = "happy";
     const startSaetze = type === "H"
       ? [`Du schaffst das! Fang bei einem Kästchen neben der ${t.sol[t.given.indexOf(true)]} an.`, "Los geht’s! Tipp ein leeres Kästchen an und gib die Zahl ein.", "Schau zuerst auf die Zahl, die schon dasteht."]
