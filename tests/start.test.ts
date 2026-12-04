@@ -19,7 +19,7 @@ const GRUSS = "Hallo! Ich bin Plitsch. Was wollen wir heute knobeln?";
 
 // Zustand wie in ui.ts: Station über Pfad.nummer, STATIONS und stationInfo
 const daten = (o: Partial<StartDaten> & { stationen?: Record<string, string> } = {}): StartDaten => {
-  const stationen: Record<string, string> = { M: ZO.STATIONS.M[2].id, R: ZO.STATIONS.R[0].id, ...(o.stationen || {}) };
+  const stationen: Record<string, string> = { M: ZO.STATIONS.M[2].id, R: ZO.STATIONS.R[0].id, H: ZO.STATIONS.H[0].id, ...(o.stationen || {}) };
   return {
     fish: 23, futter: 12, fahrtOffen: false, gruss: GRUSS, plitsch: '<svg class="otter"></svg>', fischBild: "<svg></svg>", korbBild: '<svg class="korb-ico"></svg>',
     station: (id) => {
@@ -63,9 +63,9 @@ const startCss = css.slice(css.indexOf("/* Startseite (Ticket 20): Kopf, Raster"
 const natel = block("@media (max-width:600px){");
 
 describe("AK-20.1 Register der Spiele", () => {
-  it("AK-20.1: feste Reihenfolge Mustermauer, Reihenpfad; heute genau die zwei gebauten Spiele (T-20.1a, T-20.1b)", () => {
-    expect(SPIELE.map((s) => s.id)).toEqual(["M", "R"]);
-    expect(SPIELE.map((s) => s.name)).toEqual(["Mustermauer", "Reihenpfad"]);
+  it("AK-20.1: feste Reihenfolge Mustermauer, Reihenpfad, Hunderter-Puzzle; nur gebaute Spiele (T-20.1a, T-20.1b, AK-17.15)", () => {
+    expect(SPIELE.map((s) => s.id)).toEqual(["M", "R", "H"]);
+    expect(SPIELE.map((s) => s.name)).toEqual(["Mustermauer", "Reihenpfad", "Hunderter-Puzzle"]);
     for (const s of SPIELE) {
       expect(s.name.trim().length).toBeGreaterThan(0);
       expect(s.satz.trim().length).toBeGreaterThan(0);
@@ -76,19 +76,20 @@ describe("AK-20.1 Register der Spiele", () => {
   });
   it("AK-20.1: auf der Startseite stehen keine ungebauten Spiele und kein «Kommt bald» (T-20.1b)", () => {
     const h = startHtml(daten());
-    expect(karten(h).length).toBe(2);
-    expect(h).not.toMatch(/Hunderter|Kiosk|Uhr|Kommt bald/);
+    expect(karten(h).length).toBe(3);
+    expect(h).not.toMatch(/Kiosk|Uhr|Kommt bald/);
     expect(spieleSrc).not.toMatch(/gebaut\s*:/);
   });
-  it("AK-20.1: ein drittes Spiel erscheint an Platz 3, die Reihenfolge hängt nicht von der Nutzung ab (T-20.1c)", () => {
-    const drittes: Spiel = { id: "X", name: "Drittes Spiel", satz: "Ein Satz.", bild: '<svg aria-hidden="true"></svg>', pfad: false };
-    const liste = [...SPIELE, drittes];
-    const a = karten(startHtml(daten({ fish: 0 }), liste)), b = karten(startHtml(daten({ fish: 99, stationen: { M: ZO.STATIONS.M[8].id, R: ZO.STATIONS.R[9].id } }), liste));
+  it("AK-20.1: ein weiteres Spiel erscheint an seinem Platz, die Reihenfolge hängt nicht von der Nutzung ab (T-20.1c)", () => {
+    const viertes: Spiel = { id: "X", name: "Viertes Spiel", satz: "Ein Satz.", bild: '<svg aria-hidden="true"></svg>', pfad: false, seit: 3, artikel: "das" };
+    const liste = [...SPIELE, viertes];
+    const a = karten(startHtml(daten({ fish: 0 }), liste)), b = karten(startHtml(daten({ fish: 99, stationen: { M: ZO.STATIONS.M[8].id, R: ZO.STATIONS.R[9].id, H: ZO.STATIONS.H[7].id } }), liste));
     for (const k of [a, b]) {
-      expect(k.length).toBe(3);
+      expect(k.length).toBe(4);
       expect(k[0]).toContain(">Mustermauer</h2>");
       expect(k[1]).toContain(">Reihenpfad</h2>");
-      expect(k[2]).toContain(">Drittes Spiel</h2>");
+      expect(k[2]).toContain(">Hunderter-Puzzle</h2>");
+      expect(k[3]).toContain(">Viertes Spiel</h2>");
     }
     // keine Sortierung nach Zeit oder Nutzung im Code der Startseite
     expect(startSrc).not.toMatch(/\.sort\(|zuletzt|Date\.now/);
@@ -139,7 +140,7 @@ describe("AK-20.2 Spielkarte", () => {
     }
   });
   it("AK-20.2: ein Spiel ohne Pfad hat keinen Chip, keinen Balken, kein «Pfad ansehen»; «Los geht’s» ganz breit", () => {
-    const k = spielKarte({ id: "X", name: "Ohne Pfad", satz: "Satz.", bild: "<svg></svg>", pfad: false }, daten());
+    const k = spielKarte({ id: "X", name: "Ohne Pfad", satz: "Satz.", bild: "<svg></svg>", pfad: false, seit: 1, artikel: "das" }, daten());
     expect(k).not.toMatch(/Station|stationsbalken|stname|Pfad ansehen/);
     expect(k).toContain('<div class="spiel-knoepfe allein"><button class="btn" data-act="start" data-type="X"');
   });
@@ -222,7 +223,8 @@ describe("AK-20.5 Kopf", () => {
     expect(startHtml(daten({ futter: 12 }))).toContain("<span>Im Futterkorb: 12</span>");
   });
   it("AK-20.5: Blase mit Korb-Satz oder Gruss, nie beide (T-20.5c)", () => {
-    expect(ui).toContain(`const gruss = S.korbSatz ? "${KORB_SATZ}" : "${GRUSS}";`);
+    // Ticket 17: dazwischen steht der Satz «Neu: …» zu neuen Spielen (Vorrang: Korb-Satz, dann «Neu: …», dann Gruss)
+    expect(ui).toContain(`const gruss = S.korbSatz ? "${KORB_SATZ}" : S.neuSatz || "${GRUSS}";`);
     const h = startHtml(daten({ gruss: KORB_SATZ }));
     expect(h).toContain(`<div class="bubble">${KORB_SATZ}</div>`);
     expect(h).not.toContain(GRUSS);
@@ -268,7 +270,7 @@ describe("AK-20.7 Für Erwachsene", () => {
   it("AK-20.7: die ruhige Gestaltung gilt nur im Bereich «Für Erwachsene», .btn.alt.small bleibt sonst wie es ist", () => {
     expect(rule(".erwachsene .btn.alt")).toContain("box-shadow:none;color:var(--muted)");
     expect(rule(".erwachsene .btn.alt")).toContain("min-height:var(--touch)");
-    expect(rule(".erwachsene")).toContain("border-top:2px dashed var(--erwachsene-rand)");
+    expect(rule(".erwachsene")).toContain("border-top:var(--rand-fein) dashed var(--erwachsene-rand)");
     expect(rule(".btn.alt")).toContain("box-shadow:0 3px 0 var(--line)");
     expect(css).not.toMatch(/(^|[ }])\.btn\.alt\.small\{/);
   });
@@ -303,7 +305,7 @@ describe("AK-20.8 Schalter auf der Elternseite", () => {
     const mem: Store.StorageLike = { getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = v; } };
     for (const wert of [false, true]) {
       const st = Store.emptyState();
-      Store.save(Store.zustandAus({ ...st, game: { M: st.M, R: st.R }, adaptive: wert }), mem);
+      Store.save(Store.zustandAus({ ...st, game: { M: st.M, R: st.R, H: st.H }, adaptive: wert }), mem);
       const roh = JSON.parse(data[Store.KEY_V3]);
       expect(roh.version).toBe(3);
       expect(roh.adaptive).toBe(wert);
@@ -354,6 +356,17 @@ describe("AK-20.9 Bilder und Farben", () => {
   });
 });
 
+describe("AK-20.9 Aufräumen nach dem Prüfbericht (mit Ticket 17)", () => {
+  it("AK-20.9: im Stilblock der Startseite stehen keine festen px-Werte mehr, nur Tokens (Plitsch ab 1000 px, Balken, Lücken, Polster)", () => {
+    const blk = css.slice(css.indexOf("/* Startseite (Ticket 20): Kopf, Raster"), css.indexOf("/* Hunderter-Puzzle (Ticket 17): Gitter")).replace("@media (min-width:1000px)", "");
+    expect(blk.length).toBeGreaterThan(1000);
+    expect(blk).not.toMatch(/\d+px/);
+    expect(block("@media (min-width:1000px){")).toContain(".kopf .otter{width:var(--plitsch-start-breit);height:var(--plitsch-start-breit)}");
+    const root = rule(":root");
+    for (const t of ["plitsch-start-breit:96px", "balken-h:12px", "abstand-xs:4px", "rand-fein:2px", "rund-pille:999px", "geschenk-basis:180px", "geschenk-min:160px", "ico-rand:14px", "knopf-polster:10px", "spur-rand:3px", "abstand-bild:6px", "schatten-karte:0 4px 0 var(--line)"]) expect(root).toContain("--" + t);
+  });
+});
+
 describe("AK-20.10 Natel nur im 600-px-Block", () => {
   it("AK-20.10: Natel-Werte der Startseite stehen nur im Block @media (max-width:600px) (T-20.10)", () => {
     expect(natel).toContain(":root{--ico-b:72px;--ico-h:56px;--schrift-spiel:21px;--schrift-blase:16px;--plitsch-start:72px}");
@@ -388,7 +401,7 @@ describe("AK-20.11 Bedienhilfen", () => {
   it("AK-20.11: Tab-Reihenfolge folgt dem Quelltext: Flussfahrt, je Karte Pfad und Los, dann Für Erwachsene; kein order und kein tabindex", () => {
     const h = startHtml(daten({ fahrtOffen: true }));
     const acts = [...h.matchAll(/<button[^>]*data-act="([^"]+)"(?: data-(?:type|to)="([^"]+)")?/g)].map((m) => m[1] + (m[2] ? ":" + m[2] : ""));
-    expect(acts).toEqual(["fluss", "pfad:M", "start:M", "pfad:R", "start:R", "go:sheets", "go:code", "go:parents"]);
+    expect(acts).toEqual(["fluss", "pfad:M", "start:M", "pfad:R", "start:R", "pfad:H", "start:H", "go:sheets", "go:code", "go:parents"]);
     expect(h).not.toContain("tabindex");
     expect(startCss).not.toMatch(/[{;]order:/);
   });
@@ -400,8 +413,8 @@ describe("AK-20.12 Unverändert", () => {
     expect(ui).toContain("if (c && openCheck(c.code)) { render(); return true; }");
     expect(ui).toContain("if (!fromHash()) render();");
   });
-  it("AK-20.12: Speicher bleibt Version 3, kein neues Feld; ohne Speicher und mit defektem Speicher ein leerer Stand (T-20.12b)", () => {
-    expect(Object.keys(Store.emptyState()).sort()).toEqual(["M", "R", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "stats", "version"]);
+  it("AK-20.12: Speicher bleibt Version 3, einziges neues Spielfeld H (Ticket 17); ohne Speicher und mit defektem Speicher ein leerer Stand (T-20.12b)", () => {
+    expect(Object.keys(Store.emptyState()).sort()).toEqual(["H", "M", "R", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "stats", "version"]);
     expect(Store.emptyState().version).toBe(3);
     expect(Store.load(null).fish).toBe(0);
     const wirft: Store.StorageLike = { getItem: () => { throw new Error("gesperrt"); }, setItem: () => { throw new Error("gesperrt"); } };

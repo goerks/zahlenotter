@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { load, save, migrateV1, migrateV2, validateV2, validateV3, emptyState, KEY_V1, KEY_V2, KEY_V3, MAX_RESULTS, type StorageLike, type State } from "../src/storage";
 import * as Store from "../src/storage";
+import { NEUESTER_STAND } from "../src/spiele";
 
 const mem = (init: Record<string, string> = {}): StorageLike & { data: Record<string, string> } => {
   const data = { ...init };
@@ -16,7 +17,7 @@ describe("AK-1.1 Speicherformat Version 2 und Migration", () => {
     expect(s.M.station).toBe("2c");
     expect(s.R.station).toBe("1c");
     expect(s.fish).toBe(12);
-    expect(s.stats).toEqual({ solved: { M: 14, R: 9 }, errors: { zehner: 5, knapp: 1, dreher: 0, andere: 2 }, hints: 6 });
+    expect(s.stats).toEqual({ solved: { M: 14, R: 9, H: 0 }, errors: { zehner: 5, knapp: 1, dreher: 0, andere: 2 }, hints: 6 });
     expect(s.baseUrl).toBe("https://goerks.github.io/zahlenotter/");
     expect(s.adaptive).toBe(true);
     expect(s.M.geschafft).toEqual([]);
@@ -210,15 +211,15 @@ describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
       expect(s.M.station).toBe("2b");
     }
     const h = validateV3(JSON.parse(v3({ hinweise: { korb: "ja", ersteFahrt: 1 } })))!;
-    expect(h.hinweise).toEqual({ korb: false, ersteFahrt: false });
+    expect(h.hinweise).toEqual({ korb: false, ersteFahrt: false, spiele: 1 });
     expect(validateV3(JSON.parse(v3()))!.fluss).toEqual({ fahrten: 3, frueh: 1, gegessen: 12, entdeckt: 30, gezaehlt: 2, gezaehltRichtig: 1, offen: "R", tempo: "flott" });
   });
   it("AK-13.1: zustandAus(S) enthält version 3, Fische, Korb, alle Felder der Flussfahrt und das Tempo (T-13.1.8)", () => {
     const st = validateV3(JSON.parse(v3()))!;
-    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R }, fluss: st.fluss, hinweise: st.hinweise, screen: "home", tasks: [] };
+    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H }, fluss: st.fluss, hinweise: st.hinweise, screen: "home", tasks: [] };
     const z = Store.zustandAus(S);
     expect(z).toEqual(st);
-    expect(Object.keys(z).sort()).toEqual(["M", "R", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "stats", "version"]);
+    expect(Object.keys(z).sort()).toEqual(["H", "M", "R", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "stats", "version"]);
     expect(Object.keys(z.fluss).sort()).toEqual(["entdeckt", "fahrten", "frueh", "gegessen", "gezaehlt", "gezaehltRichtig", "offen", "tempo"]);
     expect(JSON.stringify(z)).not.toContain("screen");
   });
@@ -242,7 +243,8 @@ describe("AK-13.2 Startwert des Futterkorbs nach dem Update", () => {
       const s = load(mem({ [KEY_V2]: v2({ fish }) }));
       expect(s.futter).toBe(fish);
       expect(s.fluss).toEqual({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo: "" });
-      expect(s.hinweise).toEqual({ korb: false, ersteFahrt: false });
+      // Ticket 17: wer schon gespielt hat, kennt nur Mauer und Reihe (Stand 1) und sieht einmal «Neu: …»
+      expect(s.hinweise).toEqual({ korb: false, ersteFahrt: false, spiele: 1 });
     }
   });
   it("AK-13.2: v1 mit Fischen: Korb = migrierte Fische (T-13.2.2)", () => {
@@ -326,7 +328,8 @@ describe("AK-13.4 Offene Fahrt", () => {
     expect(r.fish).toBe(0);
     expect(r.futter).toBe(0);
     expect(r.fluss).toEqual({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo: "flott" });
-    expect(r.hinweise).toEqual({ korb: false, ersteFahrt: false });
+    // Ticket 17: nach dem Zurücksetzen kein Satz «Neu: …» (wie ein neues Kind)
+    expect(r.hinweise).toEqual({ korb: false, ersteFahrt: false, spiele: NEUESTER_STAND });
     expect(r.M.station).toBe("1a");
     expect(r.adaptive).toBe(st.adaptive);
   });
@@ -361,11 +364,12 @@ describe("AK-13.17 Datenschutz: nur Zahlen und Ja/Nein", () => {
     save(st, m);
     const raw = JSON.parse(m.data[KEY_V3]);
     for (const [k, v] of Object.entries(raw.fluss)) {
-      if (k === "offen") expect(["", "M", "R"]).toContain(v);
+      if (k === "offen") expect(["", "M", "R", "H"]).toContain(v);
       else if (k === "tempo") expect(["", "gemuetlich", "normal", "flott"]).toContain(v);
       else expect(typeof v).toBe("number");
     }
-    expect(Object.values(raw.hinweise).every((v) => typeof v === "boolean")).toBe(true);
+    // Ticket 17: der Merker «spiele» ist eine kleine Zahl (Stand des Registers), sonst nur Ja/Nein
+    expect(Object.entries(raw.hinweise).every(([k, v]) => (k === "spiele" ? Number.isInteger(v) : typeof v === "boolean"))).toBe(true);
     expect(typeof raw.futter).toBe("number");
     expect(JSON.stringify(raw)).not.toMatch(/seed|zeit|datum|time|date/i);
   });

@@ -21,6 +21,13 @@
   --stationsbalken:var(--teal); --erwachsene-rand:var(--line);
   --spur-b:60px; --spur-h:34px; --knopf-schalter:28px;
   --app-breit-start:1100px;
+  /* Startseite, Aufräumen nach Ticket 20: Plitsch ab 1000 px, Balken, kleine Lücken, Polster, Ränder */
+  --plitsch-start-breit:96px; --balken-h:12px; --abstand-xs:4px; --rand-fein:2px; --rund-pille:999px;
+  --geschenk-basis:180px; --geschenk-min:160px; --ico-rand:14px; --knopf-polster:10px; --spur-rand:3px;
+  --abstand-bild:6px; --schatten-karte:0 4px 0 var(--line);
+  /* Hunderter-Puzzle (Ticket 17): quadratische Kästchen (mindestens Tippziel), Abstand für die Pfeil-Schildchen, kleine Tafel */
+  --pz-max:88px; --pz:max(var(--touch),min(var(--cw),var(--pz-max))); --pz-gap:30px; --pfeil-schrift:clamp(13px,calc(var(--cw)*.17),17px);
+  --tafel:30px; --tafel-schrift:12px; --tafel-luecke:2px; --legende-schrift:24px; --blatt-pz:50px;
   font-family:"Trebuchet MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -102,8 +109,10 @@ h1,h2,h3{margin:0;line-height:1.15}
 .code-tag{font-size:13px;color:var(--muted);text-align:center;margin-top:6px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
 
 /* Overlay */
-.overlay{position:fixed;inset:0;background:rgba(35,53,91,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
-.modal{background:#fff;border-radius:28px;padding:22px;max-width:480px;width:100%;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.15);animation:pop .25s ease-out}
+/* Ticket 17, Nachbesserung: Ist das Fenster höher als der Bildschirm (iPad quer mit Safari-Leisten), lässt es sich scrollen.
+   margin:auto zentriert wie bisher, solange es passt, und beginnt sonst oben statt oben und unten abgeschnitten. */
+.overlay{position:fixed;inset:0;background:rgba(35,53,91,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10;overflow-y:auto;overscroll-behavior:contain}
+.modal{background:#fff;border-radius:28px;padding:22px;max-width:480px;width:100%;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.15);animation:pop .25s ease-out;margin:auto}
 @keyframes pop{from{transform:scale(.85);opacity:0}}
 .stars{display:flex;gap:6px;justify-content:center;margin:6px 0 10px}
 .stars svg{width:54px;height:54px}
@@ -236,44 +245,63 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .kopf .otter{grid-area:otter;width:var(--plitsch-start);height:var(--plitsch-start)}
 .kopf .bubble{grid-area:blase;font-size:var(--schrift-blase)}
 .werte{grid-area:werte;display:flex;flex-wrap:wrap;align-items:center;gap:var(--abstand-s) var(--abstand-m)}
-.geschenk{flex:1 1 180px;display:flex;flex-direction:column;gap:4px;min-width:160px}
+.geschenk{flex:1 1 var(--geschenk-basis);display:flex;flex-direction:column;gap:var(--abstand-xs);min-width:var(--geschenk-min)}
 .geschenk-text{font-size:var(--schrift-klein);color:var(--ink)}
 .geschenk .progress{margin-top:0}
-.btn.fahrt{gap:6px}
+.btn.fahrt{gap:var(--abstand-bild)}
 .spiele{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--karte-min),1fr));gap:var(--abstand-l);margin:0;padding:0;list-style:none}
-.spiel{background:var(--card);border-radius:var(--rund-karte);padding:var(--abstand-l);box-shadow:0 4px 0 var(--line);display:flex;flex-direction:column;gap:var(--abstand-m);min-width:0}
+.spiel{background:var(--card);border-radius:var(--rund-karte);padding:var(--abstand-l);box-shadow:var(--schatten-karte);display:flex;flex-direction:column;gap:var(--abstand-m);min-width:0}
 .spiel-kopf{display:flex;gap:var(--abstand-m);align-items:center}
 .spiel .ico{flex:0 0 var(--ico-b);height:var(--ico-h);display:flex;align-items:center;justify-content:center;background:var(--teal-l);border-radius:var(--rund-ico)}
-.spiel .ico svg{width:calc(var(--ico-b) - 14px);height:calc(var(--ico-h) - 14px)}
+.spiel .ico svg{width:calc(var(--ico-b) - var(--ico-rand));height:calc(var(--ico-h) - var(--ico-rand))}
 .ico .linie{stroke:var(--teal)}
 .ico .akzent{stroke:var(--orange);fill:none}
 .ico .flaeche{fill:var(--card)}
+.ico .luecke{fill:var(--orange-l);stroke:var(--orange)}
+.ico .ziffer{fill:var(--ink)}
 .spiel h2{font-size:var(--schrift-spiel)}
-.spiel p{margin:4px 0 0;font-size:var(--schrift-klein);color:var(--muted)}
+.spiel p{margin:var(--abstand-xs) 0 0;font-size:var(--schrift-klein);color:var(--muted)}
 .station{display:flex;align-items:center;gap:var(--abstand-s)}
 .station .chip{white-space:nowrap;font-size:var(--schrift-klein)}
-.stationsbalken{flex:1;height:12px;border-radius:99px;background:var(--card);border:2px solid var(--line);overflow:hidden}
+.stationsbalken{flex:1;height:var(--balken-h);border-radius:var(--rund-pille);background:var(--card);border:var(--rand-fein) solid var(--line);overflow:hidden}
 .stationsbalken i{display:block;height:100%;background:var(--stationsbalken)}
 .stname{font-size:var(--schrift-klein);color:var(--muted);margin-top:calc(-1 * var(--abstand-s))}
 .spiel-knoepfe{display:grid;grid-template-columns:1fr 1.25fr;gap:var(--abstand-s);margin-top:auto}
 .spiel-knoepfe.allein{grid-template-columns:1fr}
-.spiel-knoepfe .btn{min-height:var(--touch);padding-left:10px;padding-right:10px}
-.erwachsene{margin-top:var(--abstand-l);padding-top:var(--abstand-m);border-top:2px dashed var(--erwachsene-rand);display:flex;flex-wrap:wrap;align-items:center;gap:var(--abstand-s) var(--abstand-m)}
+.spiel-knoepfe .btn{min-height:var(--touch);padding-left:var(--knopf-polster);padding-right:var(--knopf-polster)}
+.erwachsene{margin-top:var(--abstand-l);padding-top:var(--abstand-m);border-top:var(--rand-fein) dashed var(--erwachsene-rand);display:flex;flex-wrap:wrap;align-items:center;gap:var(--abstand-s) var(--abstand-m)}
 .erwachsene h3{font-size:var(--schrift-klein);color:var(--muted);font-weight:700;width:100%}
 .erwachsene .btn.alt{min-height:var(--touch);box-shadow:none;color:var(--muted)}
 .schalter-zeile{display:flex;flex-wrap:wrap;align-items:center;gap:var(--abstand-s) var(--abstand-m);margin:var(--abstand-s) 0}
-.schalter{display:inline-flex;align-items:center;gap:var(--abstand-m);min-height:var(--touch);padding:4px 12px 4px 4px;border-radius:999px;text-align:left}
-.schalter .spur{flex:0 0 auto;position:relative;width:var(--spur-b);height:var(--spur-h);border-radius:99px;background:var(--line)}
-.schalter .spur:after{content:"";position:absolute;top:3px;left:3px;width:var(--knopf-schalter);height:var(--knopf-schalter);border-radius:50%;background:var(--card)}
+.schalter{display:inline-flex;align-items:center;gap:var(--abstand-m);min-height:var(--touch);padding:var(--abstand-xs) var(--abstand-m) var(--abstand-xs) var(--abstand-xs);border-radius:var(--rund-pille);text-align:left}
+.schalter .spur{flex:0 0 auto;position:relative;width:var(--spur-b);height:var(--spur-h);border-radius:var(--rund-pille);background:var(--line)}
+.schalter .spur:after{content:"";position:absolute;top:var(--spur-rand);left:var(--spur-rand);width:var(--knopf-schalter);height:var(--knopf-schalter);border-radius:50%;background:var(--card)}
 .schalter[aria-checked="true"] .spur{background:var(--teal)}
-.schalter[aria-checked="true"] .spur:after{left:calc(var(--spur-b) - var(--knopf-schalter) - 3px)}
+.schalter[aria-checked="true"] .spur:after{left:calc(var(--spur-b) - var(--knopf-schalter) - var(--spur-rand))}
 .schalter .zustand{font-weight:700}
 /* iPad quer und Desktop: Kopf in einer Reihe, nur die Startseite darf bis 1100 px breit werden */
 @media (min-width:1000px){
   .kopf{grid-template-columns:auto minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"otter blase werte"}
-  .kopf .otter{width:96px;height:96px}
+  .kopf .otter{width:var(--plitsch-start-breit);height:var(--plitsch-start-breit)}
   #app.start{max-width:var(--app-breit-start)}
 }
+
+/* Hunderter-Puzzle (Ticket 17): Gitter des Teils, Pfeil-Schildchen, Legende, kleine Tafel im Fenster.
+   Nur Variablen aus :root, keine festen Farben; die Zellen von Mauer und Reihe bleiben unverändert. */
+.puzzle{--cw:var(--pz);position:relative;display:grid;grid-template-columns:repeat(var(--cols),var(--cw));grid-auto-rows:var(--cw);gap:var(--pz-gap);margin:var(--abstand-xs) auto}
+.puzzle .cell{width:var(--cw);height:var(--cw);font-size:calc(var(--cw)*.4)}
+.puzzle .leer{visibility:hidden}
+.pz-pfeil{position:absolute;transform:translate(-50%,-50%);z-index:2;display:inline-flex;align-items:center;gap:var(--rand-fein);line-height:1.1;background:var(--card);color:var(--teal-d);border:var(--rand-fein) solid var(--teal);border-radius:var(--rund-pille);padding:0 var(--abstand-xs);font-weight:800;font-size:var(--pfeil-schrift);white-space:nowrap;pointer-events:none}
+.pz-pfeil.h{flex-direction:column;padding:var(--abstand-xs) 0;border-radius:var(--abstand-m);gap:0;min-width:calc(var(--pfeil-schrift) * 1.4)}
+.legende{font-size:var(--legende-schrift)}
+.tafel{display:grid;grid-template-columns:repeat(10,var(--tafel));gap:var(--tafel-luecke);justify-content:center;margin:var(--abstand-m) auto var(--abstand-xs)}
+.tafel span{height:var(--tafel);display:flex;align-items:center;justify-content:center;border-radius:var(--abstand-xs);background:var(--bg);color:var(--muted);font-size:var(--tafel-schrift);font-weight:600}
+.tafel span.teil{background:var(--teal-l);color:var(--ink);font-weight:800;outline:3px solid var(--teal);outline-offset:-1px;position:relative;z-index:1}
+.tafel span.gegeben{background:var(--given);outline-color:var(--teal-d)}
+.tafel-satz{margin:var(--rand-fein) 0 0}
+/* Niedrige Fenster (Desktop 1280 × 900, iPad quer): etwas kleinere Kästchen, damit Teil und Ziffernblock ohne Scrollen passen;
+   breitere Lücke und kleinere Schildchen, damit zwischen Schildchen und Kästchen Luft bleibt (Nachbesserung) */
+@media (min-width:601px) and (max-height:950px){:root{--pz-max:74px;--pz-gap:30px;--pfeil-schrift:15px}}
 
 /* Natel (schmaler als 600 px). Reihenfolge der Prioritäten: Tablet, Desktop, Natel.
    Alles hier gilt nur für schmale Bildschirme, Tablet und Desktop bleiben unverändert. */
@@ -315,6 +343,8 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .zahlen{gap:10px}
   .flusswahl{margin-left:0;flex:1 1 auto}
   .flusswahl .btn{flex:1 1 auto}
+  /* Hunderter-Puzzle (Ticket 17): kleinerer Abstand und kleinere Tafel, Kästchen bleiben mindestens 48 px */
+  :root{--pz-gap:24px;--pfeil-schrift:12px;--tafel:26px;--tafel-schrift:11px;--legende-schrift:20px}
 }
 
 /* Druckblatt */
@@ -324,7 +354,14 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .sheet .code{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:700;font-size:18px;white-space:nowrap}
 .sheet .tasks.m{display:grid;grid-template-columns:1fr 1fr;gap:14px 10px}
 .sheet .tasks.r{display:flex;flex-direction:column;gap:12px}
-.sheet .tasks.m .stage,.sheet .tasks.r .stage{background:none;box-shadow:none;padding:0}
+.sheet .tasks.h{display:grid;grid-template-columns:1fr 1fr;gap:16px 14px}
+.sheet .tasks.m .stage,.sheet .tasks.r .stage,.sheet .tasks.h .stage{background:none;box-shadow:none;padding:0}
+.sheet .tasks.h .stage{align-items:flex-start}
+.sheet .tasks.h>div{display:flex;gap:8px;align-items:flex-start}
+.sheet .tasks.h .tasknum{margin:0}
+.sheet .puzzle{--pz:var(--blatt-pz);--pz-gap:6px;margin:0}
+.sheet .puzzle .cell{--cw:var(--pz);font-size:20px}
+.sheet .blatt-legende{display:inline-flex;gap:16px;border:2px solid #000;border-radius:8px;padding:4px 12px;font-weight:700;margin:2px 0 10px}
 .sheet .cell{border:2px solid #000;background:#fff;border-radius:3px;color:#000;font-weight:600;--cw:clamp(40px,8vw,64px)}
 .sheet .cell.given{background:#fff;border-color:#000}
 .sheet .cell.blank{border:2px solid #000}
@@ -341,5 +378,7 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .sheet{border:2px solid #000;border-radius:0;max-width:none;margin:0;padding:6mm;page-break-inside:avoid}
   .sheet .cell{--cw:15mm}
   .sheet .tasks.r .cell{--cw:14mm}
+  .sheet .puzzle{--pz:13mm;--pz-gap:1.2mm}
+  .sheet .tasks.h{gap:3mm 6mm}
   .sheet footer svg{width:30mm;height:30mm}
 }
