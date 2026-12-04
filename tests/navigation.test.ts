@@ -3,6 +3,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { feldSenkrecht, type FeldLage } from "../src/navigation";
+import * as ZO from "../src/logic";
 
 // Felder als Gitter: Spalte c, Zeile r; Steine 60 breit und 50 hoch, Abstand 4 (wie die Mauer)
 const H = 50, B = 64, Z = 54;
@@ -101,9 +102,56 @@ describe("AK-24.5 Papierblatt prüfen: ↑ ↓ wechseln zur Aufgabe darüber bzw
 const ui = readFileSync(new URL("../src/ui.ts", import.meta.url), "utf8");
 const taste = ui.slice(ui.indexOf('document.addEventListener("keydown"'), ui.indexOf("function fromHash"));
 
-describe("AK-24.4 Hunderter-Puzzle: ↑ ↓ wie bisher", () => {
-  it("Im Puzzle entscheidet zuerst nachbarSenkrecht (gleiche Spalte); die Lage dient nur für andere Aufgaben des Blatts", () => {
-    const i = taste.indexOf("ZO.nachbarSenkrecht(t, a.i, richtung)");
+// AK-24.4 hiess «Hunderter-Puzzle: ↑ ↓ wie bisher» (nur dieselbe Spalte). Auf Michaels Wunsch vom 4. Dezember 2026 bewusst
+// geändert: Gibt es in der Spalte nichts, geht es im selben Puzzle in die nächste Zeile (wie AK-24.1), erst danach zur Aufgabe
+// darüber bzw. darunter.
+const puzzle = (id: string, k: number) => ZO.makeTask("H", ZO.stationInfo("H", id)!.level, "PF" + String(k).padStart(3, "0"), id);
+const offen = (t: ZO.Task) => t.zellen!.map((_, j) => j).filter((j) => !t.given[j] && t.st[j] !== "ok");
+
+describe("AK-24.4 Hunderter-Puzzle (geändert): zuerst dieselbe Spalte, sonst die nächste Zeile im selben Puzzle", () => {
+  it("AK-24.4: Kreuz: aus 46 und 48 (keine offene Zelle in der Spalte) springt ↑ zur 37 und ↓ zur 57", () => {
+    for (let k = 0; k < 3000; k++) {
+      const t = puzzle("2a", k);
+      if (t.sol[t.given.indexOf(true)] !== 47) continue;
+      const i = (n: number) => t.sol.indexOf(n);
+      for (const seite of [46, 48]) {
+        expect(ZO.nachbarSenkrecht(t, i(seite), "auf")).toBeNull(); // so blieb es vor der Nachbesserung stehen
+        expect(ZO.nachbarPuzzle(t, i(seite), "auf")).toBe(i(37));
+        expect(ZO.nachbarPuzzle(t, i(seite), "ab")).toBe(i(57));
+      }
+      expect(ZO.nachbarPuzzle(t, i(37), "ab")).toBe(i(57)); // dieselbe Spalte geht vor (über die gegebene 47 hinweg)
+      expect(ZO.nachbarPuzzle(t, i(37), "auf")).toBeNull(); // oben im Puzzle: weiter zur Aufgabe darüber (AK-24.5)
+      t.st[i(37)] = "ok";
+      expect(ZO.nachbarPuzzle(t, i(46), "auf")).toBeNull(); // grün zählt nicht als offen
+      return;
+    }
+    throw new Error("kein Kreuz um 47");
+  });
+  it("AK-24.4/AK-24.1: in jeder Station und von jedem offenen Kästchen aus: gibt es darüber bzw. darunter eine offene Zeile, springt ↑ bzw. ↓ in die nächste, waagrecht nächste Zelle", () => {
+    let geprueft = 0;
+    for (const s of ZO.STATIONS.H) for (let k = 0; k < 40; k++) {
+      const t = puzzle(s.id, k), z = t.zellen!, o = offen(t);
+      for (const i of o) for (const r of ["auf", "ab"] as const) {
+        const weiter = o.filter((j) => (r === "auf" ? z[j].r < z[i].r : z[j].r > z[i].r));
+        const j = ZO.nachbarPuzzle(t, i, r);
+        if (!weiter.length) { expect(j).toBeNull(); continue; }
+        geprueft++;
+        expect(j).not.toBeNull();
+        const spalte = weiter.filter((q) => z[q].c === z[i].c);
+        if (spalte.length) { expect(j).toBe(ZO.nachbarSenkrecht(t, i, r)); continue; }
+        const zeile = r === "auf" ? Math.max(...weiter.map((q) => z[q].r)) : Math.min(...weiter.map((q) => z[q].r));
+        expect(z[j!].r).toBe(zeile);
+        const naechst = Math.min(...weiter.filter((q) => z[q].r === zeile).map((q) => Math.abs(z[q].c - z[i].c)));
+        expect(Math.abs(z[j!].c - z[i].c)).toBe(naechst);
+        // Gleichstand: die linke Zelle
+        const links = weiter.filter((q) => z[q].r === zeile && Math.abs(z[q].c - z[i].c) === naechst).map((q) => z[q].c);
+        expect(z[j!].c).toBe(Math.min(...links));
+      }
+    }
+    expect(geprueft).toBeGreaterThan(100);
+  });
+  it("AK-24.4: Die Oberfläche fragt im Puzzle zuerst nachbarPuzzle; die Lage auf dem Bildschirm dient nur für andere Aufgaben des Blatts", () => {
+    const i = taste.indexOf("ZO.nachbarPuzzle(t, a.i, richtung)");
     expect(i).toBeGreaterThan(0);
     expect(i).toBeLessThan(taste.indexOf("feldSenkrecht("));
     expect(taste).toContain('t.type === "H" ? felder.filter((f) => f.t !== a.t || f === aktiv) : felder');

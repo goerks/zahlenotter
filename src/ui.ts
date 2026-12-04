@@ -808,9 +808,9 @@ import "./style.css";
   function pfeilSenkrecht(richtung) {
     const a = S.active, t = a && S.tasks[a.t];
     if (!t) return;
-    // Puzzle (Ticket 17, AK-24.4): zuerst wie bisher in derselben Spalte des Puzzles
+    // Puzzle (AK-24.4, Nachbesserung): zuerst dieselbe Spalte, sonst die nächste Zeile im selben Puzzle (nachbarPuzzle)
     if (t.type === "H") {
-      const j = ZO.nachbarSenkrecht(t, a.i, richtung);
+      const j = ZO.nachbarPuzzle(t, a.i, richtung);
       if (j != null) { act("cell", { t: a.t, i: j }); feldZeigen(); return; }
     }
     const felder = [...$app.querySelectorAll('[data-act="cell"]')].map((el) => {
@@ -819,7 +819,7 @@ import "./style.css";
     });
     const aktiv = felder.find((f) => f.t === a.t && f.i === a.i);
     if (!aktiv) return;
-    // Beim Puzzle führt ↑ ↓ sonst nur zu einer anderen Aufgabe des Blatts (AK-24.5), nie quer im selben Puzzle
+    // Hat das Puzzle in der Richtung kein offenes Kästchen mehr, führt ↑ ↓ zur Aufgabe darüber bzw. darunter (AK-24.5)
     const ziel = feldSenkrecht(t.type === "H" ? felder.filter((f) => f.t !== a.t || f === aktiv) : felder, aktiv, richtung);
     if (ziel) { act("cell", { t: ziel.t, i: ziel.i }); feldZeigen(); }
   }
