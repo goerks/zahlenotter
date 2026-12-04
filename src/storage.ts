@@ -1,8 +1,11 @@
 /* Zahlenotter – lokaler Speicher (Version 3) mit Migration aus den älteren Formaten (v2, v1).
    Alles bleibt nur auf dem Gerät. Die alten Schlüssel (v2, v1) werden nie verändert oder gelöscht,
-   damit eine ältere Fassung der App ihren Stand weiter findet. */
+   damit eine ältere Fassung der App ihren Stand weiter findet.
+   Ticket 17: das Hunderter-Puzzle (H) kommt additiv in Version 3 dazu, ohne neuen Schlüssel. Fehlt H (jeder
+   ältere Stand) oder ist es kaputt, wird es beim Laden leer ergänzt; Mauer und Reihe bleiben unberührt. */
 import type { ErrorKind, Level, TaskType } from "./logic";
-import { STATIONS, standardStation, stationIndex } from "./logic";
+import { STATIONS, TYPEN, standardStation, stationIndex } from "./logic";
+import { NEUESTER_STAND } from "./spiele";
 import type { Result } from "./progress";
 
 export const KEY_V3 = "zahlenotter.v3";
@@ -18,7 +21,7 @@ export interface GameProgress {
   results: Result[];
 }
 export interface Stats {
-  solved: { M: number; R: number };
+  solved: Record<TaskType, number>;
   errors: Record<ErrorKind, number>;
   hints: number;
 }
@@ -32,6 +35,8 @@ export interface StateV2 {
   baseUrl: string;
   M: GameProgress;
   R: GameProgress;
+  /** Hunderter-Puzzle (Ticket 17); in echten v2-Ständen fehlt es und wird leer ergänzt */
+  H: GameProgress;
 }
 /** Tempo der Flussfahrt (Elternseite). Leer = von den Eltern noch nicht gewählt. */
 export type Tempo = "gemuetlich" | "normal" | "flott";
@@ -55,8 +60,9 @@ export interface Fluss {
   /** Einstellung der Eltern; bleibt beim Zurücksetzen */
   tempo: Tempo | "";
 }
-/** Merker für Sätze, die Plitsch nur einmal sagt. */
-export interface Hinweise { korb: boolean; ersteFahrt: boolean }
+/** Merker für Sätze, die Plitsch nur einmal sagt. `spiele`: bis zu welchem Stand (Feld `seit` im Register) das Kind
+    die neuen Spiele schon kennt; fehlt es oder ist es ungültig, gilt 1 (Mustermauer und Reihenpfad). */
+export interface Hinweise { korb: boolean; ersteFahrt: boolean; spiele: number }
 /** Stand der Version 3: alles aus Version 2, dazu Futterkorb, Flussfahrt und Merker. */
 export interface State extends Omit<StateV2, "version"> {
   version: 3;
@@ -71,17 +77,19 @@ const KINDS: ErrorKind[] = ["zehner", "knapp", "dreher", "andere"];
 const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-export const emptyStats = (): Stats => ({ solved: { M: 0, R: 0 }, errors: { zehner: 0, knapp: 0, dreher: 0, andere: 0 }, hints: 0 });
+const proTyp = <T>(f: (t: TaskType) => T): Record<TaskType, T> => Object.fromEntries(TYPEN.map((t) => [t, f(t)])) as Record<TaskType, T>;
+export const emptyStats = (): Stats => ({ solved: proTyp(() => 0), errors: { zehner: 0, knapp: 0, dreher: 0, andere: 0 }, hints: 0 });
 export const emptyGame = (type: TaskType): GameProgress => ({ station: STATIONS[type][0].id, geschafft: [], results: [] });
 export const emptyFluss = (tempo: Tempo | "" = ""): Fluss => ({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo });
-export const emptyHinweise = (): Hinweise => ({ korb: false, ersteFahrt: false });
-const emptyStateV2 = (): StateV2 => ({ version: 2, adaptive: true, fish: 0, stats: emptyStats(), baseUrl: "", M: emptyGame("M"), R: emptyGame("R") });
-export const emptyState = (): State => migrateV2(emptyStateV2());
+export const emptyHinweise = (): Hinweise => ({ korb: false, ersteFahrt: false, spiele: 1 });
+const emptyStateV2 = (): StateV2 => ({ version: 2, adaptive: true, fish: 0, stats: emptyStats(), baseUrl: "", ...proTyp(emptyGame) });
+/** Leerer Stand (neues Kind, Zurücksetzen): kennt schon alle Spiele, sieht also keinen Satz «Neu: …». */
+export const emptyState = (): State => ({ ...migrateV2(emptyStateV2()), hinweise: { ...emptyHinweise(), spiele: NEUESTER_STAND } });
 
 function cleanStats(raw: unknown): Stats {
   const s = emptyStats();
   if (!isObj(raw)) return s;
-  if (isObj(raw.solved)) { s.solved.M = num(raw.solved.M); s.solved.R = num(raw.solved.R); }
+  if (isObj(raw.solved)) { const solved = raw.solved; for (const t of TYPEN) s.solved[t] = num(solved[t]); }
   if (isObj(raw.errors)) for (const k of KINDS) s.errors[k] = num(raw.errors[k]);
   s.hints = num(raw.hints);
   return s;
@@ -114,8 +122,7 @@ export function validateV2(raw: unknown): StateV2 | null {
     fish: num(raw.fish),
     stats: cleanStats(raw.stats),
     baseUrl: typeof raw.baseUrl === "string" ? raw.baseUrl : "",
-    M: cleanGame(raw.M, "M"),
-    R: cleanGame(raw.R, "R"),
+    ...proTyp((t) => cleanGame(raw[t], t)),
   };
 }
 
@@ -130,7 +137,8 @@ export function migrateV1(raw: unknown): StateV2 {
   st.baseUrl = typeof raw.baseUrl === "string" ? raw.baseUrl : "";
   const levels = isObj(raw.levels) ? raw.levels : {};
   const hist = isObj(raw.hist) ? raw.hist : {};
-  for (const type of ["M", "R"] as TaskType[]) {
+  // Version 1 kannte nur Mauer und Reihe; das Puzzle bleibt leer.
+  for (const type of ["M", "R"] as const) {
     const lv = num(levels[type], 1);
     const level = (lv >= 1 && lv <= 3 ? lv : 1) as Level;
     const station = isObj(raw.levels) && levels[type] !== undefined ? standardStation(type, level).id : STATIONS[type][0].id;
@@ -162,7 +170,7 @@ function cleanFluss(raw: unknown): Fluss {
   f.fahrten = num(raw.fahrten); f.frueh = Math.min(num(raw.frueh), f.fahrten);
   f.gegessen = num(raw.gegessen); f.entdeckt = num(raw.entdeckt);
   f.gezaehlt = num(raw.gezaehlt); f.gezaehltRichtig = Math.min(num(raw.gezaehltRichtig), f.gezaehlt);
-  f.offen = raw.offen === "M" || raw.offen === "R" ? raw.offen : "";
+  f.offen = TYPEN.includes(raw.offen as TaskType) ? (raw.offen as TaskType) : "";
   f.tempo = TEMPI.includes(raw.tempo as Tempo) ? (raw.tempo as Tempo) : "";
   return f;
 }
@@ -170,6 +178,7 @@ function cleanHinweise(raw: unknown): Hinweise {
   const h = emptyHinweise();
   if (!isObj(raw)) return h;
   h.korb = raw.korb === true; h.ersteFahrt = raw.ersteFahrt === true;
+  h.spiele = typeof raw.spiele === "number" && Number.isInteger(raw.spiele) && raw.spiele >= 1 ? raw.spiele : 1;
   return h;
 }
 
@@ -214,7 +223,7 @@ export function load(storage: StorageLike | null = storageOrNull()): State {
 export function save(state: State, storage: StorageLike | null = storageOrNull()): boolean {
   if (!storage) return false;
   try {
-    const trimmed: State = { ...state, M: { ...state.M, results: state.M.results.slice(-MAX_RESULTS) }, R: { ...state.R, results: state.R.results.slice(-MAX_RESULTS) } };
+    const trimmed: State = { ...state, ...proTyp((t) => ({ ...state[t], results: state[t].results.slice(-MAX_RESULTS) })) };
     storage.setItem(KEY_V3, JSON.stringify(trimmed));
     return true;
   } catch { return false; }
@@ -265,13 +274,13 @@ export function tempoWirksam(tempo: Tempo | "", wenigerBewegung: boolean): Tempo
 /** Der Zustand der Oberfläche, aus dem der Speicherstand gebaut wird. */
 export interface UiZustand {
   adaptive: boolean; fish: number; futter: number; stats: Stats; baseUrl: string;
-  game: { M: GameProgress; R: GameProgress }; fluss: Fluss; hinweise: Hinweise;
+  game: Record<TaskType, GameProgress>; fluss: Fluss; hinweise: Hinweise;
 }
 /** Baut den Speicherstand (Version 3) aus dem Zustand der Oberfläche. Einziger Weg zum Speichern. */
 export function zustandAus(S: UiZustand): State {
   return {
     version: 3, adaptive: S.adaptive, fish: S.fish, futter: S.futter, stats: S.stats, baseUrl: S.baseUrl,
-    M: S.game.M, R: S.game.R, fluss: { ...S.fluss }, hinweise: { ...S.hinweise },
+    ...proTyp((t) => S.game[t]), fluss: { ...S.fluss }, hinweise: { ...S.hinweise },
   };
 }
 

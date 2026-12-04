@@ -1,7 +1,11 @@
 /* Zahlenotter – Spiel-Logik (ohne Oberflaeche).
  Eine Aufgabe ist vollstaendig durch  Typ + Stufe + Seed  beschrieben.
- Typ: M = Zahlenmauer, R = Zahlenreihe.  Stufen 1-3 (Klasse 1-3). */
-export type TaskType = "M" | "R";
+ Typ: M = Zahlenmauer, R = Zahlenreihe, H = Hunderter-Puzzle.  Stufen 1-3 (Klasse 1-3). */
+import { genPuzzle, tagsOfPuzzle, PUZZLE_DIMS, puzzleHinweis, hinweisText, type Zelle } from "./puzzle";
+export { PUZZLE_DIMS, pfeileCost, togglePfeile, kanten, nachbarSenkrecht, zellLabel, tafelFelder, tafelLabel, tafelName, loesePuzzle } from "./puzzle";
+export type TaskType = "M" | "R" | "H";
+/** Alle Aufgabentypen; ersetzt jede feste Liste der Spiele (Speicher, Statistik, Oberfläche). */
+export const TYPEN: readonly TaskType[] = ["M", "R", "H"];
 export type Level = 1 | 2 | 3;
 export type Rng = () => number;
 export type ErrorKind = "zehner" | "knapp" | "dreher" | "andere";
@@ -41,6 +45,16 @@ export interface Task {
   /** Mauer: Rechnung auf Anfrage, die gerade gezeigt wird, und die Steine, für die sie schon bezahlt ist */
   eq?: EqHint | null;
   eqPaid?: number[];
+  /** Hunderter-Puzzle: Lage jedes Kästchens im Teil (gleiche Reihenfolge wie sol), Umriss, Lage in der Tafel, Form */
+  zellen?: Zelle[];
+  breite?: number;
+  hoehe?: number;
+  tafel?: { raum: 20 | 100; r0: number; c0: number };
+  form?: string;
+  /** Hunderter-Puzzle: Pfeile gratis (bis 2c), gerade eingeblendet, in dieser Aufgabe schon bezahlt */
+  pfeileFree?: boolean;
+  pfeileOn?: boolean;
+  pfeilePaid?: boolean;
   text?: string;
   rule?: string;
 }
@@ -122,6 +136,18 @@ export const STATIONS: Record<TaskType, StationInfo[]> = {
     ["3c", "Wechselnde Schritte"],
     ["3d", "Wachsende Schritte", true],
   ]),
+  // Hunderter-Puzzle (Ticket 17): Klasse 3 hat zwei Stationen; der Platz 3c bleibt frei für das Tausenderbuch.
+  // Die Standard-Station von Stufe 3 bleibt für immer 3b, damit H3-Codes gültig bleiben.
+  H: mk([
+    ["1a", "Nebeneinander bis 20"],
+    ["1b", "Untereinander bis 20", true],
+    ["2a", "Kreuz in der Hundertertafel"],
+    ["2b", "Neue Formen"],
+    ["2c", "Zahl am Rand"],
+    ["2d", "Pfeile für 1 Punkt", true],
+    ["3a", "Grosse Teile"],
+    ["3b", "Weit weg denken", true],
+  ]),
 };
 export const stationInfo = (type: TaskType, id: string): StationInfo | undefined => STATIONS[type].find((s) => s.id === id);
 export const standardStation = (type: TaskType, level: Level): StationInfo => STATIONS[type].find((s) => s.standard && s.level === level)!;
@@ -133,7 +159,7 @@ export function makeCode(type: TaskType, level: Level, station?: string): string
   return type + info.level + (info.standard ? "" : info.id[1].toUpperCase()) + "-" + newSeed(5);
 }
 export function parseCode(raw: unknown): ParsedCode | null {
-  const m = /^([MR])([1-3])([A-D]?)-([A-HJ-NP-Z2-9]{5})$/.exec(String(raw || "").toUpperCase().replace(/\s+/g, ""));
+  const m = /^([MRH])([1-3])([A-D]?)-([A-HJ-NP-Z2-9]{5})$/.exec(String(raw || "").toUpperCase().replace(/\s+/g, ""));
   if (!m) return null;
   const type = m[1] as TaskType, level = +m[2] as Level;
   const info = m[3] ? stationInfo(type, m[2] + m[3].toLowerCase()) : standardStation(type, level);
@@ -382,12 +408,13 @@ export function makeTask(type: TaskType, level: Level, seed: string, station?: s
   // Standard-Stationen behalten den alten Zufallsstart (alte Codes ergeben dieselbe Aufgabe wie früher).
   const rng = rngFrom(info.standard ? type + lvl + ":" + seed : type + info.id + ":" + seed);
   const base: Partial<Task> & { sol: number[]; given: boolean[] } =
-    type === "M" ? genMauer(rng, mauerCfg(info.id)) : info.standard ? genReiheStandard(rng, lvl) : genReiheStation(rng, info.id);
+    type === "M" ? genMauer(rng, mauerCfg(info.id)) : type === "H" ? genPuzzle(rng, PUZZLE_DIMS[info.id]) : info.standard ? genReiheStandard(rng, lvl) : genReiheStation(rng, info.id);
   const total = base.sol.length;
   // Bögen sind nie von Anfang an sichtbar (Ticket 5); in Klasse 1 und bis Station 2b sind sie auf Anfrage gratis.
   const arcsFree = base.arcsFree ?? lvl === 1;
   const tags = type === "M"
     ? tagsOfMauer(info.id, base.n!, base.sol, base.given)
+    : type === "H" ? tagsOfPuzzle(base as Parameters<typeof tagsOfPuzzle>[0], PUZZLE_DIMS[info.id].lage)
     : tagsOfReihe(base.diffs!, base.kind!, base.announced!, arcsFree);
   return Object.assign(base, {
     type, level: lvl, seed, station: info.id, tags,
@@ -396,13 +423,15 @@ export function makeTask(type: TaskType, level: Level, seed: string, station?: s
     errors: 0, hintsUsed: 0, hintStage: 0, seen: {}, errLog: [], solved: false,
     showSteps: type === "R" ? new Array(7).fill(false) : null,
     revealed: [],
-    ...(type === "R" ? { arcsFree, arcsOn: false, arcsPaid: false } : { eq: null, eqPaid: [] }),
+    ...(type === "R" ? { arcsFree, arcsOn: false, arcsPaid: false } : type === "H" ? { pfeileOn: false, pfeilePaid: false } : { eq: null, eqPaid: [] }),
   }) as Task;
 }
+/** Aufgaben je Papierblatt */
+export const BLATT_ANZAHL: Record<TaskType, number> = { M: 4, R: 6, H: 8 };
 export const makeSheet = (code: string): Sheet | null => {
   const c = parseCode(code);
   if (!c) return null;
-  const count = c.type === "M" ? 4 : 6;
+  const count = BLATT_ANZAHL[c.type];
   return { code: c.code, type: c.type, level: c.level, station: c.station, tasks: Array.from({ length: count }, (_, i) => makeTask(c.type, c.level, c.code + "/" + (i + 1), c.station)) };
 };
 
@@ -460,6 +489,7 @@ function nextHint(t: Task): Hint | null {
     }
     return null;
   }
+  if (t.type === "H") { const h = puzzleHinweis(t); return h ? { cell: h.cell, eq: null } : null; }
   const i = t.sol.findIndex((_, j) => !isKnown(t, j));
   if (i < 0) return null;
   return { cell: i, eq: null };
@@ -471,6 +501,7 @@ export function applyHint(t: Task): HintResult {
   if (!h) return { text: "Du bist schon fertig – drücke Prüfen.", cell: null };
   if (t.hintStage === 0) {
     t.hintStage = 1;
+    if (t.type === "H") return { cell: h.cell, text: hinweisText(t, puzzleHinweis(t)!) };
     return { cell: h.cell, text: (t.type === "M" ? "Hier kannst du anfangen. Die orange Umrandung zeigt das Feld." : "Als Nächstes fehlt diese Zahl.") + " Drückst du nochmals «Hilfe», verrate ich die Zahl." };
   }
   t.hintsUsed += 1;
@@ -479,7 +510,7 @@ export function applyHint(t: Task): HintResult {
   t.revealed.push(h.cell);
   t.hintStage = 0;
   clearEq(t);
-  return { cell: h.cell, text: "Ich habe dir ein Feld verraten. Jetzt du!" };
+  return { cell: h.cell, text: t.type === "H" ? "Ich habe dir ein Kästchen verraten. Jetzt du!" : "Ich habe dir ein Feld verraten. Jetzt du!" };
 }
 
 // Reihe: Bögen auf Anfrage

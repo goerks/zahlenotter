@@ -47,6 +47,15 @@ export function geschenkAnteil(fish: number): number {
   return Math.max(0, Math.min(100, Math.round(((fish - GESCHENK_STUFEN[st]) / (next - GESCHENK_STUFEN[st])) * 100)));
 }
 
+/** Satz «Neu: …» für die Spiele, die seit dem Stand `gesehen` dazugekommen sind (Ticket 17); leer, wenn keins.
+    Mehrere neue Spiele stehen in einem Satz: «Neu: das Hunderter-Puzzle und der Otter-Kiosk!» */
+export function neuSatz(gesehen: number, spiele: readonly Spiel[] = SPIELE): string {
+  const neu = spiele.filter((s) => s.seit > gesehen).map((s) => `${s.artikel} ${s.name}`);
+  if (!neu.length) return "";
+  const liste = neu.length === 1 ? neu[0] : neu.slice(0, -1).join(", ") + " und " + neu[neu.length - 1];
+  return `Neu: ${liste}!`;
+}
+
 /** Füllung des Stationsbalkens in ganzen Prozent (Station k von n ergibt k / n) */
 export function stationsAnteil(nummer: number, von: number): number {
   if (!(von > 0) || !Number.isFinite(nummer)) return 0;
