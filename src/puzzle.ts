@@ -3,6 +3,7 @@
    bzw. des Zwanzigerfelds (Stufe 1). Nach rechts 1 mehr, nach unten 10 mehr. Genau eine Zahl ist gegeben.
    Dieses Modul importiert aus logic.ts nur Typen und bekommt den Zufall als Argument (kein Kreis beim Laden). */
 import type { Rng, Task } from "./logic";
+import { feldSenkrecht } from "./navigation";
 
 /** Erste Zahl der Tafel (oben links). Das Tausenderbuch kommt später als Versatz dazu. */
 export const TAFEL_START = 1;
@@ -234,6 +235,21 @@ export function nachbarSenkrecht(t: Task, i: number, richtung: "auf" | "ab"): nu
     if (best === null || Math.abs(q.r - p.r) < Math.abs(z[best].r - p.r)) best = j;
   });
   return best;
+}
+
+/** Tasten ↑ und ↓ im ganzen Puzzle (Nachbesserung Ticket 24, Wunsch von Michael, 4. Dezember 2026): zuerst wie bisher
+    dieselbe Spalte (nachbarSenkrecht); gibt es dort keines, das nächste offene Kästchen in der nächsten Zeile darüber bzw.
+    darunter, waagrecht am nächsten, bei Gleichstand das linke (dieselbe Regel wie feldSenkrecht, AK-24.1). Gibt es im
+    Puzzle keines in der Richtung, kommt null zurück (dann geht es zur Aufgabe darüber bzw. darunter, AK-24.5). */
+export function nachbarPuzzle(t: Task, i: number, richtung: "auf" | "ab"): number | null {
+  const spalte = nachbarSenkrecht(t, i, richtung);
+  if (spalte != null) return spalte;
+  const z = t.zellen!;
+  const offen = z
+    .map((q, j) => ({ key: j, x: q.c, y: q.r, h: 1 }))
+    .filter((f) => f.key === i || !bekannt(t, f.key))
+    .sort((a, b) => a.y - b.y || a.x - b.x);
+  return feldSenkrecht(offen, offen.find((f) => f.key === i)!, richtung)?.key ?? null;
 }
 
 /** Vorlesbare Beschriftung eines Kästchens: Lage zur gegebenen Zahl und Zustand */
