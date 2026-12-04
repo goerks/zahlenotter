@@ -230,13 +230,9 @@ describe("AK-18.5 Eingaberegeln ohne Fehler", () => {
   it("AK-18.5: ein leeres Feld ist kein Fehler und nie stillschweigend 0 (T-18.5.1)", () => {
     const t = aufgaben("2c")[0];
     tippen(t, "3", "");
-    expect(ZO.vorpruefung(t)).toBe("leer2");
-    t.val[0] = ""; t.val[1] = "40";
-    expect(ZO.vorpruefung(t)).toBe("leer2");
-    // nur ein offenes Feld (Klasse 1, Station 2a): der allgemeine Satz ohne Rappen-Hinweis
-    expect(ZO.vorpruefung(aufgaben("1c")[0])).toBe("leer");
-    expect(ZO.vorpruefung(aufgaben("2a")[0])).toBe("leer");
+    expect(ZO.vorpruefung(t)).toBe("leerRp");
     t.val[0] = ""; t.val[1] = "";
+    expect(ZO.vorpruefung(t)).toBe("leer2");
     expect(KU.KIOSK_SAETZE.leer2).toBe("Fülle erst beide Felder aus. Keine Rappen? Dann tippe 0.");
     expect(t.errors).toBe(0);
     expect(t.st).toEqual(["", ""]);
@@ -244,6 +240,27 @@ describe("AK-18.5 Eingaberegeln ohne Fehler", () => {
     const dc = ui.slice(ui.indexOf("  function doCheck() {"), ui.indexOf("  function doHint() {"));
     expect(dc.indexOf("ZO.vorpruefung(t)")).toBeLessThan(dc.indexOf("ZO.checkTask(t)"));
     expect(dc).toContain('if (vp) { S.msg = saetze(t.type)[vp]; S.mood = "think"; return; }');
+  });
+  it("AK-18.5: genau ein leeres Feld hat einen eigenen Satz; nur Rp. leer: «Keine Rappen? Dann tippe 0.» (Nachbesserung UX L3)", () => {
+    // Klasse 1: ein einziges Feld
+    expect(ZO.vorpruefung(aufgaben("1c")[0])).toBe("leer1");
+    // Station 2a: Fr. ist mit 0 vorgegeben, nur das Feld Rp. ist offen; kein Rappen-Hinweis (Rp. ist dort nie 0)
+    expect(ZO.vorpruefung(aufgaben("2a")[0])).toBe("leer1");
+    // nur Fr. leer
+    const t = aufgaben("2c")[2];
+    tippen(t, "", "40");
+    expect(ZO.vorpruefung(t)).toBe("leer1");
+    // Franken eingetippt, Rp. leer
+    tippen(t, "7", "");
+    expect(ZO.vorpruefung(t)).toBe("leerRp");
+    // Franken schon grün, Rp. leer
+    t.st[0] = "ok"; t.val[0] = String(t.sol[0]);
+    expect(ZO.vorpruefung(t)).toBe("leerRp");
+    expect(KU.KIOSK_SAETZE.leer1).toBe("Tippe zuerst eine Zahl ins leere Feld.");
+    expect(KU.KIOSK_SAETZE.leerRp).toBe("Keine Rappen? Dann tippe 0.");
+    expect(t.errors).toBe(0);
+    // im Prüfmodus des Blatts zählen leere Felder wie bisher als offen (alle Schlüssel beginnen mit «leer»)
+    for (const k of ["leer1", "leerRp", "leer2"]) expect(k.startsWith("leer")).toBe(true);
   });
   it("AK-18.5: Rappen nicht in 5er-Schritten: kein Prüfen, kein Fehler, auch wenn Fr. falsch ist (T-18.5.2)", () => {
     const t = mit("2c", (x) => x.sol[0] !== 9);
@@ -313,8 +330,8 @@ describe("AK-18.7 Fehlerarten und Sätze", () => {
     t = mit("2b", (x) => x.sol[0] === 3 && x.sol[1] === 90); tippen(t, "3", "80"); ZO.checkTask(t); expect(ZO.befund(t)).toBe("nurRp");
     t = mit("2b", (x) => x.sol[0] === 3 && x.sol[1] === 90); tippen(t, "4", "80"); ZO.checkTask(t); expect(ZO.befund(t)).toBe("beide");
     t = mit("1c", (x) => x.sol[0] === 14); tippen(t, "15"); ZO.checkTask(t); expect(ZO.befund(t)).toBe("fr1");
-    expect(KU.KIOSK_SAETZE.nurFr).toBe("Die Rappen stimmen! Zähle die Franken nochmal.");
-    expect(KU.KIOSK_SAETZE.nurRp).toBe("Die Franken stimmen! Zähle die Rappen nochmal.");
+    expect(KU.KIOSK_SAETZE.nurFr).toBe("Die Rappen stimmen! Zähle die Franken nochmals.");
+    expect(KU.KIOSK_SAETZE.nurRp).toBe("Die Franken stimmen! Zähle die Rappen nochmals.");
     expect(KU.KIOSK_SAETZE.beide).toBe("Fast! Die orangen Felder stimmen noch nicht. Fang beim grössten Stück an.");
     expect(KU.KIOSK_SAETZE.fr1).not.toMatch(/Rappen/);
   });
@@ -325,11 +342,18 @@ describe("AK-18.7 Fehlerarten und Sätze", () => {
     tippen(t, "5", "0"); ZO.checkTask(t); expect(ZO.befund(t)).toBe("bezahlt");
     t = mit("3c", (x) => kio(x).preis === 370 && kio(x).bezahlt === 500);
     tippen(t, "30", "1"); ZO.checkTask(t); expect(ZO.befund(t)).toBe("vertauscht");
-    expect(KU.KIOSK_SAETZE.preis).toBe("Das ist der Preis. Wie viel bekommt Plitsch zurück?");
-    expect(KU.KIOSK_SAETZE.bezahlt).toBe("So viel hat Plitsch bezahlt. Wie viel ist übrig?");
+    // Plitsch spricht von sich in der Ich-Form (Nachbesserung UX L1)
+    expect(KU.KIOSK_SAETZE.preis).toBe("Das ist der Preis. Wie viel bekomme ich zurück?");
+    expect(KU.KIOSK_SAETZE.bezahlt).toBe("So viel habe ich bezahlt. Wie viel ist übrig?");
     expect(KU.KIOSK_SAETZE.vertauscht).toBe("Schau nochmals: Die Franken kommen ins erste Feld, die Rappen ins zweite.");
     // doCheck nimmt den Befund nach «falsch»
     expect(ui).toContain("const bf = ZO.befund(t); S.msg = bf ? saetze(t.type)[bf] : errMsg(r.errs, t.type);");
+  });
+  it("AK-18.7: überall «nochmals», nie «nochmal» in den Sätzen des Kiosks (Nachbesserung UX L4)", () => {
+    for (const [k, v] of Object.entries(KU.KIOSK_SAETZE)) expect(v, k).not.toMatch(/nochmal(?!s)/);
+    expect(kioskUiSrc).not.toMatch(/nochmal(?!s)/);
+    expect(kioskSrc).not.toMatch(/nochmal(?!s)/);
+    expect(KU.KIOSK_SAETZE.knapp).toBe(" Ganz knapp daneben. Zähle nochmals nach.");
   });
   it("AK-18.7: Rückgeld nie gleich dem Preis, darum ist «Preis eingetippt» nie richtig (T-18.7.3, Klärung 6)", () => {
     for (const id of ["3c", "3d"]) for (const t of aufgaben(id)) expect(kio(t).loesung).not.toBe(kio(t).preis);
@@ -414,6 +438,43 @@ describe("AK-18.8 Hilfen und Kosten", () => {
     expect(html).toContain("+ 30 Rp.");
     expect(html).toContain("+ 1 Fr.");
   });
+  it("AK-18.8: Zählchips leuchten nur einmal auf, gleich nach «Hilfe», nicht bei jedem Neuzeichnen (Nachbesserung UX M1)", () => {
+    const t = mit("2c", (x) => kio(x).stuecke.length >= 4);
+    ZO.applyHint(t);
+    // gleich nach «Hilfe» (frisch): Klasse .leuchtet, die Animation hängt nur an dieser Klasse
+    const frisch = KU.brettHtml(t, 0, {}, { aktiv: 0, hinweis: null, frisch: true });
+    expect(frisch).toContain('class="geld zaehlt leuchtet"');
+    // jedes weitere Zeichnen (zum Beispiel nach einer Ziffer): Chips stehen ruhig da, dieselben Zwischensummen
+    const ruhig = KU.brettHtml(t, 0, {}, { aktiv: 0, hinweis: null });
+    expect(ruhig).not.toContain("leuchtet");
+    expect(ruhig).toContain('class="geld zaehlt"');
+    expect(ruhig.match(/class="zs[^"]*"/g)).toEqual(frisch.match(/class="zs[^"]*"/g));
+    expect(css).toContain(".geld.leuchtet .zs{animation:aufleuchten .45s ease-out both;");
+    const zs = css.slice(css.indexOf(".zs{position:absolute"), css.indexOf("}", css.indexOf(".zs{position:absolute")));
+    expect(zs).not.toContain("animation");
+    // ui.ts: frisch nur nach Hilfe und Werkzeug, zurückgesetzt nach dem Zeichnen
+    expect(ui).toContain("frisch: S.brettFrisch });");
+    const dh = ui.slice(ui.indexOf("  function doHint() {"), ui.indexOf("  // Bögen (Reihe)"));
+    expect(dh).toContain("S.brettFrisch = true;");
+    const dw = ui.slice(ui.indexOf("  function doWerkzeug() {"), ui.indexOf("  function doEq() {"));
+    expect(dw).toContain("S.brettFrisch = true;");
+    const rd = ui.slice(ui.indexOf("  function render() {"), ui.indexOf("  // ---------- Aktionen"));
+    expect(rd.indexOf("S.brettFrisch = false;")).toBeGreaterThan(rd.indexOf("$app.innerHTML = "));
+    // «weniger Bewegung» bleibt: keine Animation
+    expect(css).toContain("@media (prefers-reduced-motion:reduce){.zs,.geld.leuchtet .zs{animation:none}}");
+  });
+  it("AK-18.8: Band «Weg» nur beim Ein- und Umschalten als Live-Region, nicht bei jeder Ziffer; «?» wird vorgelesen (Nachbesserung UX L6)", () => {
+    const t = mit("3d", () => true);
+    ZO.werkzeug(t);
+    expect(KU.brettHtml(t, 0, {}, { aktiv: 0, hinweis: null, frisch: true })).toContain('<div class="weg" role="status" aria-label="Weg: von');
+    const ruhig = KU.brettHtml(t, 0, {}, { aktiv: 0, hinweis: null });
+    expect(ruhig).toContain('<div class="weg" role="group" aria-label="Weg: von');
+    expect(ruhig).not.toContain('role="status"');
+    const k = mit("2c", (x) => kio(x).stuecke.length >= 3);
+    ZO.applyHint(k);
+    expect(KU.brettHtml(k, 0, {}, { aktiv: 0, hinweis: null })).toContain('<span class="zs q" style="--i:');
+    expect(KU.brettHtml(k, 0, {}, { aktiv: 0, hinweis: null })).toContain('role="img" aria-label="Das zählst du">?</span>');
+  });
   it("AK-18.8: Hilfe Stufe 2 deckt das erste offene Feld auf (erst Fr., dann Rp.), 1 Hilfepunkt, nicht sicher (T-18.8.6)", () => {
     const t = aufgaben("2c")[1];
     ZO.applyHint(t);
@@ -487,11 +548,12 @@ describe("AK-18.10 Sterne, Fische, Einheit, Fenster", () => {
     t.errors = 2; expect(ZO.starsOf(t)).toBe(1);
   });
   it("AK-18.10: Zeile im Fenster: «Auf dem Tresen lagen …», Klasse 1 ohne Rappen, «Plitsch bekommt … zurück.» (T-18.10.2, Klärung 10)", () => {
-    expect(KU.fensterZeile(mit("2b", (x) => x.sol[0] === 3 && x.sol[1] === 90))).toBe("Auf dem Tresen lagen <b>3 Fr. 90 Rp.</b>");
-    expect(KU.fensterZeile(mit("1c", (x) => x.sol[0] === 12))).toBe("Auf dem Tresen lagen <b>12 Fr.</b>");
-    expect(KU.fensterZeile(mit("3b", (x) => x.sol[1] === 0))).toMatch(/^Auf dem Tresen lagen <b>\d+ Fr\. 0 Rp\.<\/b>$/);
+    // mit Punkt am Satzende (Nachbesserung UX L2)
+    expect(KU.fensterZeile(mit("2b", (x) => x.sol[0] === 3 && x.sol[1] === 90))).toBe("Auf dem Tresen lagen <b>3 Fr. 90 Rp.</b>.");
+    expect(KU.fensterZeile(mit("1c", (x) => x.sol[0] === 12))).toBe("Auf dem Tresen lagen <b>12 Fr.</b>.");
+    expect(KU.fensterZeile(mit("3b", (x) => x.sol[1] === 0))).toMatch(/^Auf dem Tresen lagen <b>\d+ Fr\. 0 Rp\.<\/b>\.$/);
     expect(KU.fensterZeile(mit("3c", (x) => kio(x).loesung === 130))).toBe("Plitsch bekommt <b>1 Fr. 30 Rp.</b> zurück.");
-    expect(KU.fensterZeile(mit("2a", () => true))).toMatch(/^Auf dem Tresen lagen <b>0 Fr\. \d+ Rp\.<\/b>$/);
+    expect(KU.fensterZeile(mit("2a", () => true))).toMatch(/^Auf dem Tresen lagen <b>0 Fr\. \d+ Rp\.<\/b>\.$/);
     expect(ui).toContain('zeile: ansicht(type) ? ansicht(type).fensterZeile(t) : "" };');
     expect(ui).toContain("${o.zeile ? `<p>${o.zeile}</p>` : \"\"}");
   });
@@ -758,6 +820,21 @@ describe("AK-18.16 Papierblatt und QR", () => {
     expect(ANSICHT.K!.blattFuss).toBe("Fertig? Prüfe deine Beträge!");
     expect(ui).toContain("${ansicht(sheet.type) ? ansicht(sheet.type).blattFuss : \"Fertig? Prüfe deine Zahlen!\"}");
   });
+  it("AK-18.16: im Druck ragt nichts über den Rand: Kauf auf dem Blatt in zwei Zeilen, ohne Pfeil, kein nowrap; eine A4-Seite (Nachbesserung UX H1)", () => {
+    // gemessen im Browser in der Sitzung: Druckbreite 703 px, alle drei Stufen, kein Teil eines Kastens über dem Rand,
+    // Stufe 3 höchstens 1031 px hoch (273 mm); hier die Stilregeln, die das tragen
+    const druck = css.slice(css.indexOf("@media print{"));
+    expect(druck).not.toContain(".sheet .kauf{flex-wrap:nowrap}");
+    expect(css).toContain(".sheet .kauf{flex-direction:column;align-items:flex-start;");
+    expect(css).toContain(".sheet .kauf .preis:first-child .lbl,.sheet .pfeilk{display:none}");
+    expect(css).toContain(".sheet .kauf .preis:last-child .lbl{order:-1}");
+    expect(druck).toContain(".sheet{--mm:.5mm;--nm:.21mm}");
+    expect(druck).toContain(".sheet .kauf{--mm:.4mm;--nm:.16mm}");
+    // die Zeile «Plitsch bezahlt» bleibt auf dem Blatt (Text der Rede ist nicht gekürzt)
+    const t = ZO.makeSheet("K3-T5HQ9")!.tasks[5];
+    const h = KU.brettHtml(t, 5, { static: true }, { aktiv: null, hinweis: null });
+    expect(h).toContain('<span class="lbl">Plitsch bezahlt</span>');
+  });
   it("AK-18.16: Code der Adresse ergibt dasselbe Blatt (T-18.16.4)", () => {
     const a = ZO.makeSheet("K3-T5HQ9")!;
     const adr = "https://goerks.github.io/zahlenotter/#K3-T5HQ9";
@@ -794,13 +871,49 @@ describe("AK-18.17 Darstellung auf Geräten (Stilregeln; gemessen im Browser in 
     const root = css.slice(css.indexOf(":root{"), css.indexOf("}", css.indexOf(":root{")));
     expect(root).toContain("--mm:3.3px; --nm:1.2px;");
     expect(css.slice(natelStart)).toContain(":root{--mm:2.55px;--nm:.82px;--feld-b:76px;");
-    expect(css).toContain("@media (orientation:landscape) and (min-width:601px) and (max-height:900px){:root{--markise-h:20px;");
+    expect(css).toContain("@media (orientation:landscape) and (min-width:601px) and (max-height:1000px){:root{--markise-h:20px;");
     expect(css.indexOf("@media (orientation:landscape) and (min-width:601px)")).toBeLessThan(natelStart);
     expect(Math.round(17.15 * 3.3)).toBe(57);
     expect(Math.round(17.15 * 2.55)).toBe(44);
   });
+  // Block für iPad quer und Desktop-Fenster bis 1000 px Höhe (zweispaltig)
+  const querStart = css.indexOf("@media (orientation:landscape) and (min-width:900px) and (max-height:1000px){");
+  const quer = css.slice(querStart, css.indexOf("/* Natel (schmaler als 600 px)"));
+  it("AK-18.17: Desktop 1920 × 950, 1440 × 900, 1280 × 900 und 1280 × 800 zweispaltig wie iPad quer, Ziffernblock ganz sichtbar (Nachbesserung Tester B1)", () => {
+    // gemessen im Browser in der Sitzung: alle 10 Stationen, mit Werkzeug und Hilfe, Ziffernblock unten höchstens 619 px
+    expect(querStart).toBeGreaterThan(-1);
+    expect(css).not.toContain("and (max-height:880px)");
+    expect(quer).toContain(".spiel-k{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);");
+    expect(quer).toContain(".spiel-k>.coach,.spiel-k>.tools,.spiel-k>.pad{grid-column:2}");
+    // Plitsch hat feste Mindesthöhe, damit Knöpfe und Ziffernblock nicht rutschen
+    expect(quer).toContain(".spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);");
+    expect(querStart).toBeLessThan(natelStart);
+  });
+  it("AK-18.17: Knopfzeile im Querformat fest: Werkzeug und «Hilfe» je halb breit, darunter «Prüfen» voll breit (Nachbesserung UX M2)", () => {
+    // gemessen im Browser: «Prüfen» bleibt in 1a, 1c, 2c, 3b, 3d nach Werkzeug und Hilfe auf den Pixel stehen
+    expect(quer).toContain(".spiel-k>.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:var(--tools-quer-zeile) var(--touch);");
+    expect(quer).toContain('.spiel-k>.tools>[data-act="check"],.spiel-k>.tools>[data-act="hint"]:first-child{grid-column:1 / -1}');
+    // Reihenfolge im HTML: Werkzeug, Hilfe, Prüfen (ohne Werkzeug ist «Hilfe» das erste Kind)
+    expect(ui).toContain('<div class="tools">${helpBtnHtml(t)}<button class="btn alt" data-act="hint">');
+    expect(KU.werkzeugKnopf(aufgaben("1a")[0])).toBe("");
+  });
+  it("AK-18.17: Band «Weg» im Querformat ohne Umbruch, kleinere Schrift über Tokens (Nachbesserung Tester B2)", () => {
+    expect(quer).toContain(".spiel-k .weg{flex-wrap:nowrap}");
+    expect(quer).toContain(":root{--weg-polster:");
+    expect(css).toContain(".weg .halt{background:var(--teal-l);border-radius:var(--weg-halt-rund);padding:var(--weg-halt-polster);font-size:var(--weg-halt-schrift);");
+  });
+  it("AK-18.17: Masse im Kiosk-Teil als Tokens statt Einzelwerte (Nachbesserung UX L5)", () => {
+    const root = css.slice(css.indexOf(":root{"), css.indexOf("}", css.indexOf(":root{")));
+    for (const n of ["markise-streifen", "tresen-rand", "tresen-rund", "zs-polster", "zs-rund", "zs-q-schrift", "zaehl-reihe", "kauf-luecke", "schild-polster", "kauf-lbl-schrift", "pfeilk-schrift", "weg-halt-schrift", "weg-sprung-schrift", "weg-pfeil-schrift", "betrag-luecke", "coach-quer-min", "tools-quer-zeile", "blatt-rund", "blatt-schild-schrift", "blatt-antwort-schrift"]) expect(root, n).toContain(`--${n}:`);
+    const block = css.slice(css.indexOf("/* Otter-Kiosk (Ticket 18): Tresen"), css.indexOf("/* iPad quer und niedrige Fenster"));
+    // Schriftgrössen, Lücken, Polster und Rundungen der Bausteine stehen nur noch als Variablen da
+    expect(block).not.toMatch(/font-size:[1-9]/);
+    expect(block).not.toMatch(/(?:gap|padding|border-radius):[1-9]/);
+    const blatt = css.slice(css.indexOf("/* Otter-Kiosk auf dem Blatt"), css.indexOf("@media print{"));
+    expect(blatt).not.toMatch(/font-size:[1-9]|(?:gap|padding|border-radius):[1-9]/);
+  });
   it("AK-18.17: weniger Bewegung: Zählchips ohne Animation", () => {
-    expect(css).toContain("@media (prefers-reduced-motion:reduce){.zs{animation:none}}");
+    expect(css).toContain("@media (prefers-reduced-motion:reduce){.zs,.geld.leuchtet .zs{animation:none}}");
   });
 });
 

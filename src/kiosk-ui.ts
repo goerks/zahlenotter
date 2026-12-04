@@ -31,16 +31,17 @@ export function noteHtml(wert: number, zusatz = ""): string {
 }
 export const stueckHtml = (wert: number, zusatz = ""): string => (istNote(wert) ? noteHtml(wert, zusatz) : muenzeHtml(wert, zusatz));
 
-/** Geld auf dem Tresen: Noten in einer eigenen Reihe über den Münzen; mit Vorzählen Zwischensummen unter jedem Stück */
-export function geldHtml(stuecke: number[], zaehl: (number | null)[] | null): string {
+/** Geld auf dem Tresen: Noten in einer eigenen Reihe über den Münzen; mit Vorzählen Zwischensummen unter jedem Stück.
+    leuchten: die Zählchips leuchten der Reihe nach auf (nur gleich nach «Hilfe», nicht bei jedem Neuzeichnen) */
+export function geldHtml(stuecke: number[], zaehl: (number | null)[] | null, leuchten = false): string {
   const chip = (i: number) => {
     if (!zaehl) return "";
     const v = zaehl[i];
-    return v === null ? `<span class="zs q" style="--i:${i}" aria-label="Das zählst du">?</span>` : `<span class="zs" style="--i:${i}">${esc(fmtBetrag(v, "kurz")).replace(" Fr. ", " Fr.<br>")}</span>`;
+    return v === null ? `<span class="zs q" style="--i:${i}" role="img" aria-label="Das zählst du">?</span>` : `<span class="zs" style="--i:${i}">${esc(fmtBetrag(v, "kurz")).replace(" Fr. ", " Fr.<br>")}</span>`;
   };
   const html = stuecke.map((v, i) => stueckHtml(v, chip(i)));
   const noten = html.filter((_, i) => istNote(stuecke[i])), muenzen = html.filter((_, i) => !istNote(stuecke[i]));
-  const cls = "geld" + (zaehl ? " zaehlt" : "");
+  const cls = "geld" + (zaehl ? " zaehlt" + (leuchten ? " leuchtet" : "") : "");
   return (noten.length ? `<div class="${cls} noten">${noten.join("")}</div>` : "") + (muenzen.length ? `<div class="${cls}">${muenzen.join("")}</div>` : "");
 }
 
@@ -64,12 +65,13 @@ function kaufHtml(k: KioskAufgabe): string {
   return `<div class="kauf"><div class="preis">${wareHtml(k.ware!)}<div class="schild" role="img" aria-label="${esc(k.ware!)} kostet ${esc(vorlesBetrag(k.preis!))}">${esc(fmtBetrag(k.preis!, "felder"))}</div><span class="lbl">kostet</span></div><span class="pfeilk" aria-hidden="true">→</span>
     <div class="preis">${stueckHtml(k.bezahlt!)}<span class="lbl">Plitsch bezahlt</span></div></div>`;
 }
-/** Band «Weg»: Preis → nächster Franken → Bezahltes; Sprünge «+ ?» bzw. beschriftet («+ 30 Rp.», «+ 1 Fr.») */
-export function wegHtml(t: Task): string {
+/** Band «Weg»: Preis → nächster Franken → Bezahltes; Sprünge «+ ?» bzw. beschriftet («+ 30 Rp.», «+ 1 Fr.»).
+    neu: das Band ist eben erschienen oder hat sich geändert, nur dann als Live-Region (sonst bei jeder Ziffer neu angesagt) */
+export function wegHtml(t: Task, neu = false): string {
   const w = wegPunkte(t), sp = spruenge(t), mit = K(t).hilfe.spruenge;
   const sprung = (i: number) => `<span class="sprung">${mit ? "+ " + esc(fmtBetrag(sp[i], "kurz")) : "+ ?"}<i aria-hidden="true">⟶</i></span>`;
   const label = `Weg: von ${vorlesBetrag(w[0])} bis ${vorlesBetrag(w[1])}, dann bis ${vorlesBetrag(w[2])}` + (mit ? `. Sprünge: ${sp.map(vorlesBetrag).join(" und ")}` : "");
-  return `<div class="weg" role="status" aria-label="${esc(label)}"><span class="halt">${esc(fmtBetrag(w[0], "kurz"))}</span>${sprung(0)}<span class="halt">${esc(fmtBetrag(w[1], "kurz"))}</span>${sprung(1)}<span class="halt">${esc(fmtBetrag(w[2], "kurz"))}</span></div>`;
+  return `<div class="weg" role="${neu ? "status" : "group"}" aria-label="${esc(label)}"><span class="halt">${esc(fmtBetrag(w[0], "kurz"))}</span>${sprung(0)}<span class="halt">${esc(fmtBetrag(w[1], "kurz"))}</span>${sprung(1)}<span class="halt">${esc(fmtBetrag(w[2], "kurz"))}</span></div>`;
 }
 
 // ---------- Antwortfelder (Muster wie cellHtml in ui.ts) ----------
@@ -101,8 +103,8 @@ export function brettHtml(t: Task, ti: number, o: BrettOptionen, z: BrettZustand
   let tresen: string;
   if (k.art === "betrag") {
     const zaehl = !o.static && k.hilfe.vorzaehlen ? zwischensummen(t) : null;
-    tresen = geldHtml(o.static ? k.stuecke : anzeigeStuecke(t), zaehl);
-  } else tresen = kaufHtml(k) + (!o.static && k.hilfe.weg ? wegHtml(t) : "");
+    tresen = geldHtml(o.static ? k.stuecke : anzeigeStuecke(t), zaehl, !!z.frisch);
+  } else tresen = kaufHtml(k) + (!o.static && k.hilfe.weg ? wegHtml(t, !!z.frisch) : "");
   if (o.static) return `<div class="kiosk blatt"><div class="tresen">${tresen}</div>${linienHtml(t, !!o.sol)}</div>`;
   return `<div class="kiosk"><div class="markise" aria-hidden="true"></div><div class="tresen">${tresen}</div></div>${antwortHtml(t, ti, z)}`;
 }
@@ -124,19 +126,21 @@ export function werkzeugKnopf(t: Task): string {
 
 export const KIOSK_SAETZE: Record<string, string> = {
   leer: "Fülle erst alle leeren Felder aus, dann prüfe ich.",
+  leer1: "Tippe zuerst eine Zahl ins leere Feld.",
+  leerRp: "Keine Rappen? Dann tippe 0.",
   leer2: "Fülle erst beide Felder aus. Keine Rappen? Dann tippe 0.",
   rp5: "Rappen gibt es nur in 5er-Schritten: 0, 5, 10, 15 … 95.",
   fast: "Fast! Die orangen Felder stimmen noch nicht.",
-  knapp: " Ganz knapp daneben. Zähle nochmal nach.",
+  knapp: " Ganz knapp daneben. Zähle nochmals nach.",
   tippen: "Trage die Beträge von deinem Papierblatt ein. Tippe ein leeres Feld an.",
   blatt: "Tippe ein leeres Feld an und gib deinen Betrag vom Papier ein.",
-  nurFr: "Die Rappen stimmen! Zähle die Franken nochmal.",
-  nurRp: "Die Franken stimmen! Zähle die Rappen nochmal.",
+  nurFr: "Die Rappen stimmen! Zähle die Franken nochmals.",
+  nurRp: "Die Franken stimmen! Zähle die Rappen nochmals.",
   beide: "Fast! Die orangen Felder stimmen noch nicht. Fang beim grössten Stück an.",
   fr1: "Fast! Das orange Feld stimmt noch nicht. Fang beim grössten Stück an.",
   vertauscht: "Schau nochmals: Die Franken kommen ins erste Feld, die Rappen ins zweite.",
-  preis: "Das ist der Preis. Wie viel bekommt Plitsch zurück?",
-  bezahlt: "So viel hat Plitsch bezahlt. Wie viel ist übrig?",
+  preis: "Das ist der Preis. Wie viel bekomme ich zurück?",
+  bezahlt: "So viel habe ich bezahlt. Wie viel ist übrig?",
   wechsel: "Die Franken hast du. Jetzt die Rappen.",
 };
 
@@ -154,7 +158,7 @@ export function startSatz(t: Task, k: number): string {
 }
 export function fensterZeile(t: Task): string {
   const k = K(t), b = `<b>${esc(fmtBetrag(k.loesung, formAntwort(t)))}</b>`;
-  return k.art === "rueckgeld" ? `Plitsch bekommt ${b} zurück.` : `Auf dem Tresen lagen ${b}`;
+  return k.art === "rueckgeld" ? `Plitsch bekommt ${b} zurück.` : `Auf dem Tresen lagen ${b}.`;
 }
 export function blattAnleitung(sheet: { level: Level; station: string }): string {
   const text = sheet.station === "3d" ? "1 bis 4: Wie viel Geld ist es? 5 und 6: Wie viel Rückgeld gibt es?"

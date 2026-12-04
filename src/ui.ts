@@ -36,6 +36,8 @@ import "./style.css";
     futter: 0, fluss: Store.emptyFluss(), hinweise: Store.emptyHinweise(), flussWahl: null, flussSpiel: "M", korbSatz: false,
     // Satz «Neu: das Hunderter-Puzzle!» (Ticket 17): steht gerade auf der Startseite (leer = nein)
     neuSatz: "",
+    // Hilfe oder Werkzeug eben benutzt (Ticket 18, Nachbesserung): gilt nur für das nächste Zeichnen des Bretts
+    brettFrisch: false,
     // Testmodus der Flussfahrt, nur über die Adresse …/#fluss (für Michael, kein Knopf für das Kind): nichts wird gebucht
     flussTest: false, testTempo: null,
   };
@@ -107,7 +109,7 @@ import "./style.css";
   // ---------- Bretter ----------
   // Spiele über die Schnittstelle (Ticket 18, zuerst der Otter-Kiosk): je Weiche ein Eingang vor dem bisherigen Zweig
   const ansicht = (type) => ANSICHT[type] || null;
-  const brettZustand = (ti) => ({ aktiv: S.active && S.active.t === ti ? S.active.i : null, hinweis: S.hintCell && S.hintCell.t === ti ? S.hintCell.i : null });
+  const brettZustand = (ti) => ({ aktiv: S.active && S.active.t === ti ? S.active.i : null, hinweis: S.hintCell && S.hintCell.t === ti ? S.hintCell.i : null, frisch: S.brettFrisch });
   function cellHtml(t, ti, i, o) {
     let cls = "cell", txt = "", interactive = false;
     if (!o.static && t.eq) { if (t.eq.known.includes(i)) cls += " eqk"; if (t.eq.cell === i) cls += " eqt"; }
@@ -515,6 +517,7 @@ import "./style.css";
     const y = window.scrollY;
     const map = { home: homeHtml, pfad: pfadHtml, play: playHtml, summary: summaryHtml, sheets: sheetsHtml, code: codeHtml, check: checkHtml, parents: parentsHtml };
     $app.innerHTML = map[S.screen]() + extrasHtml();
+    S.brettFrisch = false; // Zählchips leuchten und das Band «Weg» wird angesagt nur einmal, gleich nach Hilfe oder Werkzeug
     if (S.screen === "home" && S.korbSatz && !S.hinweise.korb) { S.hinweise.korb = true; save(); }
     if (S.screen === "home" && S.neuSatz && S.hinweise.spiele < NEUESTER_STAND) { S.hinweise.spiele = NEUESTER_STAND; save(); }
     window.scrollTo(0, y);
@@ -626,6 +629,7 @@ import "./style.css";
     const t = S.tasks[0];
     const r = ZO.applyHint(t);
     S.stats.hints++;
+    S.brettFrisch = true;
     S.msg = r.text; S.mood = "think";
     S.hintCell = r.cell != null ? { t: 0, i: r.cell } : null;
     if (t.hintStage === 0 && r.cell != null) { // Feld wurde aufgedeckt
@@ -657,6 +661,7 @@ import "./style.css";
     const r = ZO.werkzeug(t);
     if (!r) return;
     if (r.on) S.stats.hints++;
+    S.brettFrisch = true;
     S.msg = r.text; S.mood = r.on ? "think" : "happy";
     save();
   }

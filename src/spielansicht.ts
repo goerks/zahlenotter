@@ -5,8 +5,9 @@ import type { Level, Task } from "./logic";
 import { KIOSK_ANSICHT } from "./kiosk-ui";
 
 export interface BrettOptionen { static?: boolean; sol?: boolean }
-/** Aktives Feld und Feld mit Hinweis in dieser Aufgabe (null = keins) */
-export interface BrettZustand { aktiv: number | null; hinweis: number | null }
+/** Aktives Feld und Feld mit Hinweis in dieser Aufgabe (null = keins); frisch: Hilfe oder Werkzeug wurde eben benutzt,
+    nur dieses eine Zeichnen (Kiosk: Zählchips leuchten einmal auf, das Band «Weg» wird einmal angesagt) */
+export interface BrettZustand { aktiv: number | null; hinweis: number | null; frisch?: boolean }
 
 export interface SpielAnsicht {
   /** Spielbrett mit Antwortfeldern; static = Papierblatt (sol: mit Lösung für die Eltern) */

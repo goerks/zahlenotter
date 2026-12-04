@@ -35,6 +35,12 @@
   --schatten-geld:rgba(35,53,91,.18); --orange-schrift:#A85208; --druck:#000000;
   --mm:3.3px; --nm:1.2px; --feld-b:clamp(84px,16vw,132px); --einheit-schrift:30px; --schild-schrift:30px;
   --kiosk-max:760px; --markise-h:30px; --tresen-polster:26px 14px 16px; --tresen-min:150px; --geld-luecke:12px 14px; --zs-schrift:14px;
+  /* Otter-Kiosk, Nachbesserung: Masse der Bausteine als Tokens (Markise, Tresen, Zählchips, Kauf, Band «Weg», Felder, Blatt) */
+  --markise-streifen:44px; --markise-zacke:11px; --tresen-rand:10px; --tresen-rund:18px;
+  --zs-polster:2px 6px; --zs-rund:10px; --zs-q-schrift:18px; --zs-q-min:34px; --zaehl-reihe:52px; --zaehl-unten:40px;
+  --kauf-luecke:18px; --schild-polster:6px 14px; --kauf-lbl-schrift:16px; --pfeilk-schrift:34px;
+  --weg-polster:var(--abstand-s) 14px; --weg-halt-schrift:22px; --weg-halt-polster:4px 10px; --weg-halt-rund:10px; --weg-sprung-schrift:18px; --weg-pfeil-schrift:26px;
+  --betrag-luecke:10px; --coach-quer-min:152px; --tools-quer-zeile:64px; --blatt-rund:6px; --blatt-polster:8px 10px; --blatt-luecke:12px; --blatt-schild-schrift:20px; --blatt-antwort-schrift:19px; --blatt-ware-b:44px; --blatt-ware-h:58px; --blatt-kauf-ware-b:32px; --blatt-kauf-ware-h:40px;
   font-family:"Trebuchet MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -314,9 +320,9 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 /* Otter-Kiosk (Ticket 18): Tresen mit Markise, Münzen und Noten, Zählchips, Kauf mit Preisschild, Band «Weg», Betragsfelder.
    Nur Variablen aus :root, keine festen Farben. Natel-Werte stehen im Natel-Block, das Querformat im eigenen Block. */
 .kiosk{width:100%;max-width:var(--kiosk-max)}
-.markise{position:relative;height:var(--markise-h);border-radius:var(--abstand-l) var(--abstand-l) 0 0;background:repeating-linear-gradient(90deg,var(--markise) 0 44px,var(--markise-l) 44px 88px);border:3px solid var(--markise);border-bottom:0}
-.markise:after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:radial-gradient(circle 11px at 11px 0,var(--markise) 98%,transparent) 0 0/22px 14px repeat-x;z-index:1}
-.tresen{position:relative;background:var(--tresen);border-bottom:10px solid var(--tresen-d);border-radius:0 0 18px 18px;padding:var(--tresen-polster);min-height:var(--tresen-min);display:flex;flex-direction:column;gap:var(--abstand-m);align-items:center;justify-content:center}
+.markise{position:relative;height:var(--markise-h);border-radius:var(--abstand-l) var(--abstand-l) 0 0;background:repeating-linear-gradient(90deg,var(--markise) 0 var(--markise-streifen),var(--markise-l) var(--markise-streifen) calc(2 * var(--markise-streifen)));border:3px solid var(--markise);border-bottom:0}
+.markise:after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:radial-gradient(circle var(--markise-zacke) at var(--markise-zacke) 0,var(--markise) 98%,transparent) 0 0/calc(2 * var(--markise-zacke)) 14px repeat-x;z-index:1}
+.tresen{position:relative;background:var(--tresen);border-bottom:var(--tresen-rand) solid var(--tresen-d);border-radius:0 0 var(--tresen-rund) var(--tresen-rund);padding:var(--tresen-polster);min-height:var(--tresen-min);display:flex;flex-direction:column;gap:var(--abstand-m);align-items:center;justify-content:center}
 .geld{display:flex;flex-wrap:wrap;gap:var(--geld-luecke);justify-content:center;align-items:center}
 .stueck{position:relative;display:inline-flex;flex-direction:column;align-items:center;flex:0 0 auto}
 .muenze{display:block;width:calc(var(--d) * var(--mm));height:calc(var(--d) * var(--mm))}
@@ -334,36 +340,46 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .note .wert{font-size:calc(34 * var(--nm));font-weight:900}
 .note .einh{font-size:calc(14 * var(--nm));font-weight:800}
 .note .motiv{position:absolute;right:-10px;top:-10px;bottom:-10px;width:45%;height:auto;opacity:.35;fill:none;stroke:var(--note-rand);stroke-width:3}
-.geld.zaehlt{row-gap:52px;padding-bottom:40px;align-items:flex-start}
-.zs{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--card);border:2px solid var(--teal);border-radius:10px;padding:2px 6px;font-size:var(--zs-schrift);font-weight:800;line-height:1.1;text-align:center;white-space:nowrap;color:var(--teal-d);animation:aufleuchten .45s ease-out both;animation-delay:calc(var(--i) * .35s)}
-.zs.q{border:3px dashed var(--orange);color:var(--orange-schrift);font-size:18px;min-width:34px}
+.geld.zaehlt{row-gap:var(--zaehl-reihe);padding-bottom:var(--zaehl-unten);align-items:flex-start}
+.zs{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--card);border:2px solid var(--teal);border-radius:var(--zs-rund);padding:var(--zs-polster);font-size:var(--zs-schrift);font-weight:800;line-height:1.1;text-align:center;white-space:nowrap;color:var(--teal-d)}
+/* Zählchips leuchten nur einmal auf, gleich nach «Hilfe» (Klasse .leuchtet nur für dieses eine Zeichnen); beim Tippen danach stehen sie ruhig */
+.geld.leuchtet .zs{animation:aufleuchten .45s ease-out both;animation-delay:calc(var(--i) * .35s)}
+.zs.q{border:3px dashed var(--orange);color:var(--orange-schrift);font-size:var(--zs-q-schrift);min-width:var(--zs-q-min)}
 @keyframes aufleuchten{from{opacity:0;transform:translate(-50%,-6px);background:var(--orange-l)}}
-.kauf{display:flex;align-items:center;justify-content:center;gap:18px;flex-wrap:wrap}
-.preis{display:flex;flex-direction:column;align-items:center;gap:6px}
-.schild{background:var(--card);border:3px solid var(--ink);border-radius:var(--abstand-m);padding:6px 14px;font-size:var(--schild-schrift);font-weight:900;white-space:nowrap}
-.kauf .lbl{font-size:16px;font-weight:700;color:var(--muted)}
-.pfeilk{font-size:34px;color:var(--teal-d);font-weight:900}
+.kauf{display:flex;align-items:center;justify-content:center;gap:var(--kauf-luecke);flex-wrap:wrap}
+.preis{display:flex;flex-direction:column;align-items:center;gap:var(--abstand-bild)}
+.schild{background:var(--card);border:3px solid var(--ink);border-radius:var(--abstand-m);padding:var(--schild-polster);font-size:var(--schild-schrift);font-weight:900;white-space:nowrap}
+.kauf .lbl{font-size:var(--kauf-lbl-schrift);font-weight:700;color:var(--muted)}
+.pfeilk{font-size:var(--pfeilk-schrift);color:var(--teal-d);font-weight:900}
 .ware [class]{stroke:var(--ink);stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
 .ware .l{fill:none}
 .ware .w1{fill:var(--orange-l)}.ware .w2{fill:var(--teal-l)}.ware .w3{fill:var(--green-l)}.ware .w4{fill:var(--gold)}.ware .w5{fill:var(--given)}
-.weg{display:flex;align-items:flex-end;gap:var(--abstand-xs);flex-wrap:wrap;justify-content:center;background:var(--card);border:3px solid var(--teal);border-radius:var(--abstand-l);padding:var(--abstand-s) 14px;box-shadow:var(--schatten-karte)}
-.weg .halt{background:var(--teal-l);border-radius:10px;padding:4px 10px;font-size:22px;font-weight:800;white-space:nowrap}
-.weg .sprung{display:flex;flex-direction:column;align-items:center;font-weight:800;color:var(--orange-schrift);font-size:18px;padding:0 4px;white-space:nowrap}
-.weg .sprung i{font-style:normal;color:var(--teal-d);font-size:26px;line-height:1}
-.betrag{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.weg{display:flex;align-items:flex-end;gap:var(--abstand-xs);flex-wrap:wrap;justify-content:center;background:var(--card);border:3px solid var(--teal);border-radius:var(--abstand-l);padding:var(--weg-polster);box-shadow:var(--schatten-karte)}
+.weg .halt{background:var(--teal-l);border-radius:var(--weg-halt-rund);padding:var(--weg-halt-polster);font-size:var(--weg-halt-schrift);font-weight:800;white-space:nowrap}
+.weg .sprung{display:flex;flex-direction:column;align-items:center;font-weight:800;color:var(--orange-schrift);font-size:var(--weg-sprung-schrift);padding:0 var(--abstand-xs);white-space:nowrap}
+.weg .sprung i{font-style:normal;color:var(--teal-d);font-size:var(--weg-pfeil-schrift);line-height:1}
+.betrag{display:flex;align-items:center;justify-content:center;gap:var(--betrag-luecke);flex-wrap:wrap}
 .betrag .cell{width:var(--feld-b);height:max(var(--touch),calc(var(--feld-b) * .62));font-size:calc(var(--feld-b) * .36)}
 .betrag .einheit{font-size:var(--einheit-schrift);font-weight:800;margin-right:var(--abstand-s)}
-@media (prefers-reduced-motion:reduce){.zs{animation:none}}
-/* iPad quer und niedrige Fenster: Markise und Tresen schlanker, damit der Ziffernblock ohne Scrollen sichtbar bleibt */
-@media (orientation:landscape) and (min-width:601px) and (max-height:900px){:root{--markise-h:20px;--tresen-polster:20px 12px 10px;--tresen-min:110px}}
-/* iPad quer (auch 1180 × 740 mit Safari-Leisten): zweispaltig, Tresen und Felder links, Plitsch, Knöpfe und Ziffernblock rechts,
-   damit der Ziffernblock ohne Scrollen sichtbar ist (Rückfallebene aus dem technischen Entwurf). Desktop ab 880 px Höhe bleibt einspaltig. */
-@media (orientation:landscape) and (min-width:900px) and (max-height:880px){
+@media (prefers-reduced-motion:reduce){.zs,.geld.leuchtet .zs{animation:none}}
+/* iPad quer und niedrige Fenster bis 1000 px Höhe: Markise und Tresen schlanker, damit der Ziffernblock ohne Scrollen sichtbar bleibt */
+@media (orientation:landscape) and (min-width:601px) and (max-height:1000px){:root{--markise-h:20px;--tresen-polster:20px 12px 10px;--tresen-min:110px}}
+/* iPad quer (auch 1180 × 740 mit Safari-Leisten) und Desktop-Fenster bis 1000 px Höhe (1920 × 950, 1440 × 900, 1280 × 800):
+   zweispaltig, Tresen und Felder links, Plitsch, Knöpfe und Ziffernblock rechts, damit der Ziffernblock in allen Stationen
+   ohne Scrollen ganz sichtbar ist. Höhere Fenster bleiben einspaltig. */
+@media (orientation:landscape) and (min-width:900px) and (max-height:1000px){
+  :root{--weg-polster:var(--abstand-s) var(--abstand-s);--weg-halt-schrift:17px;--weg-halt-polster:3px 6px;--weg-sprung-schrift:14px;--weg-pfeil-schrift:20px}
   .spiel-k{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr auto;column-gap:var(--abstand-l);align-items:start}
   .spiel-k>.topbar,.spiel-k>.banner,.spiel-k>.code-tag{grid-column:1 / -1}
   .spiel-k>.stage{grid-column:1;grid-row:3 / span 3}
   .spiel-k>.coach,.spiel-k>.tools,.spiel-k>.pad{grid-column:2}
-  .spiel-k>.coach{margin-top:0}
+  /* Plitsch hat Platz für fünf Zeilen, damit Knöpfe und Ziffernblock nicht rutschen, wenn sein Satz länger wird */
+  .spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);align-items:flex-start}
+  /* Knopfzeile fest: oben Werkzeug und «Hilfe» je halb breit (ohne Werkzeug «Hilfe» allein), darunter «Prüfen» über die ganze Spalte */
+  .spiel-k>.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:var(--tools-quer-zeile) var(--touch);gap:var(--abstand-s)}
+  .spiel-k>.tools>.btn{min-width:0;padding:var(--abstand-xs) var(--abstand-s);gap:var(--abstand-xs);flex-wrap:wrap;line-height:1.15}
+  .spiel-k>.tools>[data-act="check"],.spiel-k>.tools>[data-act="hint"]:first-child{grid-column:1 / -1}
+  .spiel-k .weg{flex-wrap:nowrap}
   .spiel-k>.pad{width:100%;margin-top:var(--abstand-m)}
 }
 
@@ -410,9 +426,7 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   /* Hunderter-Puzzle (Ticket 17): kleinerer Abstand und kleinere Tafel, Kästchen bleiben mindestens 48 px */
   :root{--pz-gap:24px;--pfeil-schrift:12px;--tafel:26px;--tafel-schrift:11px;--legende-schrift:20px}
   /* Otter-Kiosk (Ticket 18): Münzen 2,55 px je mm (5 Rp. etwa 44 px), Münzen umbrechen, kleinere Felder und Schrift */
-  :root{--mm:2.55px;--nm:.82px;--feld-b:76px;--einheit-schrift:24px;--schild-schrift:24px;--markise-h:24px;--tresen-polster:22px 8px 12px;--geld-luecke:10px 10px;--zs-schrift:12px}
-  .kauf{gap:10px}
-  .weg .halt{font-size:17px;padding:3px 6px}
+  :root{--mm:2.55px;--nm:.82px;--feld-b:76px;--einheit-schrift:24px;--schild-schrift:24px;--markise-h:24px;--tresen-polster:22px 8px 12px;--geld-luecke:10px 10px;--zs-schrift:12px;--kauf-luecke:10px;--weg-halt-schrift:17px;--weg-halt-polster:3px 6px}
 }
 
 /* Druckblatt */
@@ -439,23 +453,27 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .sheet footer{display:flex;gap:14px;align-items:center;border-top:2px solid #222;margin-top:14px;padding-top:10px;font-size:14px}
 .sheet footer svg{width:104px;height:104px;flex:0 0 auto}
 /* Otter-Kiosk auf dem Blatt (Ticket 18): schwarz-weiss, Münzen weiss mit Kontur, Punktkranz bzw. glatter Ring, Waren grau */
-.sheet .tasks.k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.sheet .tasks.k>div{border:2px solid var(--druck);border-radius:6px;padding:8px 10px;display:flex;gap:var(--abstand-s);align-items:stretch}
+.sheet .tasks.k{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--blatt-luecke)}
+.sheet .tasks.k>div{border:2px solid var(--druck);border-radius:var(--blatt-rund);padding:var(--blatt-polster);display:flex;gap:var(--abstand-s);align-items:stretch}
 .sheet .tasks.k .tasknum{margin:0}
 .sheet .tasks.k .stage{background:none;box-shadow:none;padding:0;align-items:stretch;flex:1;min-width:0}
 .sheet{--mm:2.4px;--nm:.62px;--muenze-silber:var(--card);--muenze-gold:var(--card);--muenze-silber-d:var(--druck);--muenze-gold-d:var(--druck);--note-rand:var(--druck);--schatten-geld:transparent}
-.sheet .kiosk.blatt{max-width:none;flex:1;display:flex;flex-direction:column;gap:10px}
+.sheet .kiosk.blatt{max-width:none;flex:1;display:flex;flex-direction:column;gap:var(--betrag-luecke)}
 .sheet .kiosk .tresen{background:none;border:0;border-radius:0;min-height:0;padding:0;align-items:flex-start;flex:1}
-.sheet .geld{justify-content:flex-start;gap:6px 8px}
+.sheet .geld{justify-content:flex-start;gap:var(--abstand-bild) var(--abstand-s)}
 .sheet .note{background:var(--card);box-shadow:none;border-width:2px}
 .sheet .note .wl,.sheet .muenze text{color:var(--druck);fill:var(--druck)}
-.sheet .ware{filter:grayscale(1);width:44px;height:58px}
-.sheet .schild{font-size:20px;border-width:2px;border-color:var(--druck)}
-.sheet .kauf{justify-content:flex-start;gap:var(--abstand-s)}
-.sheet .kauf .preis:first-child{flex-direction:row}
-.sheet .kauf .preis:first-child .lbl{display:none}
-.sheet .kauf .lbl,.sheet .pfeilk{color:var(--druck)}
-.sheet .antwort{font-size:19px;font-weight:700;white-space:nowrap}
+.sheet .ware{filter:grayscale(1);width:var(--blatt-ware-b);height:var(--blatt-ware-h)}
+.sheet .schild{font-size:var(--blatt-schild-schrift);border-width:2px;border-color:var(--druck)}
+.sheet .kauf .lbl{color:var(--druck)}
+/* Kauf auf dem Blatt in zwei Zeilen (Nachbesserung, nichts ragt im Druck über den Kasten): Ware mit Preisschild,
+   darunter «Plitsch bezahlt» mit dem Geldstück; ohne Pfeil und ohne «kostet» */
+.sheet .kauf{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:var(--abstand-xs)}
+.sheet .kauf .ware{width:var(--blatt-kauf-ware-b);height:var(--blatt-kauf-ware-h)}
+.sheet .kauf .preis{flex-direction:row;align-items:center}
+.sheet .kauf .preis:first-child .lbl,.sheet .pfeilk{display:none}
+.sheet .kauf .preis:last-child .lbl{order:-1}
+.sheet .antwort{font-size:var(--blatt-antwort-schrift);font-weight:700;white-space:nowrap}
 .sheet .antwort .sol{color:var(--teal-d)}
 @media print{
   @page{size:A4;margin:12mm}
@@ -468,7 +486,13 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .sheet .puzzle{--pz:13mm;--pz-gap:1.2mm}
   .sheet .tasks.h{gap:3mm 6mm}
   .sheet footer svg{width:30mm;height:30mm}
-  .sheet{--mm:.56mm;--nm:.24mm}
-  .sheet .kauf{flex-wrap:nowrap}
-  .sheet .tasks.k{gap:3mm 4mm}
+  /* Münzen und Noten im Druck etwa 1 : 2 (Nachbesserung, vorher 1 : 1,8): Stufe 3 mit zwei Notenreihen und zwei Münzreihen
+     in beiden Kästen einer Zeile bleibt so auf einer Seite */
+  .sheet{--mm:.5mm;--nm:.21mm}
+  /* bezahltes Geldstück beim Rückgeld etwas kleiner, damit Stufe 3 auf einer Seite bleibt (Nachbesserung) */
+  .sheet .kauf{--mm:.4mm;--nm:.16mm}
+  /* Stufe 3 passt ohne Verkleinern durch den Drucker auf eine A4-Seite (273 mm nutzbar): engere Abstände im Kasten */
+  .sheet .tasks.k{gap:2mm 4mm}
+  .sheet .tasks.k>div{padding:var(--abstand-bild) var(--abstand-s)}
+  .sheet .kiosk.blatt,.sheet .kiosk .tresen{gap:var(--abstand-bild)}
 }

@@ -217,9 +217,12 @@ export const maxStellen = (_t: Task, i: number): number => (i === 1 ? 2 : 3);
 const feldWert = (t: Task, i: number): number => (t.given[i] || t.st[i] === "ok" ? t.sol[i] : Number(t.val[i]));
 const offen = (t: Task, i: number): boolean => !t.given[i] && t.st[i] !== "ok";
 
-/** Vor dem Prüfen: «leer» (ein Feld leer; nie stillschweigend 0) oder «rp5» (Rappen nicht 0, 5 … 95). Kein Fehler. */
+/** Vor dem Prüfen (kein Fehler, nie stillschweigend 0): «leer2» (beide Felder leer), «leerRp» (nur noch das Feld Rp. leer,
+    Franken eingetippt), «leer1» (genau ein leeres Feld, z. B. Klasse 1 oder 2a) oder «rp5» (Rappen nicht 0, 5 … 95). */
 export function vorpruefung(t: Task): string | null {
-  if (t.sol.some((_, i) => offen(t, i) && t.val[i] === "")) return t.sol.length === 2 && t.sol.every((_, i) => offen(t, i)) ? "leer2" : "leer";
+  const leer = t.sol.map((_, i) => i).filter((i) => offen(t, i) && t.val[i] === "");
+  if (leer.length > 1) return "leer2";
+  if (leer.length === 1) return leer[0] === 1 && !t.given[0] ? "leerRp" : "leer1";
   if (t.sol.length === 2 && offen(t, 1) && Number(t.val[1]) % 5 !== 0) return "rp5";
   return null;
 }
