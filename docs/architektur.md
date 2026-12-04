@@ -1,26 +1,27 @@
 # Architektur
 
-Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3db7ce7), Ticket 5 (Hilfen nur auf Anfrage) und Ticket 20 (Startbildschirm, Stand 87d3133). Diese Datei beschreibt, was im Code steht, nicht Pläne.
+Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3db7ce7), Ticket 5 (Hilfen nur auf Anfrage), Ticket 20 (Startbildschirm, Stand 87d3133) und Ticket 17 (Hunderter-Puzzle, Stand 98faa40, Zweig `feature/17-hunderter-puzzle`, PR 22). Diese Datei beschreibt, was im Code steht, nicht Pläne.
 
 ## Module
 
 | Datei | Inhalt |
 |---|---|
-| `src/logic.ts` | Zufall, Codes, Stationen, Generator (Mustermauer und Reihenpfad), Etiketten, Prüfen, Hilfen, Sterne |
+| `src/logic.ts` | Zufall, Codes, Stationen, Liste `TYPEN` aller Aufgabentypen, Generator (Mustermauer und Reihenpfad, Weiche zum Puzzle), Etiketten, Prüfen, Hilfen, Sterne, `BLATT_ANZAHL`; reicht die Puzzle-Funktionen für `ui.ts` weiter (`ZO.…`) |
+| `src/puzzle.ts` | Hunderter-Puzzle, rein und getypt, ohne DOM: Tafel (`TAFEL_START`, `zahl`), Formen und Varianten, Stationen (`PUZZLE_DIMS`), Generator `genPuzzle`, Löser `loesePuzzle`, `kanten`, Etiketten, Hilfen (Hilfe-Knopf, Pfeile), Tasten ↑/↓, Beschriftungen, kleine Tafel |
 | `src/progress.ts` | Regeln fürs Weiterkommen: `sicher`, `aufstieg`, `angebotFaellig`, nächste und leichtere Station |
-| `src/storage.ts` | Lokaler Speicher Version 3, Migrationskette v1 → v2 → v3, `load` und `save`; reine Funktionen für Futterkorb und Flussfahrt (`fischeVerdienen`, `fahrtOeffnen`, `fahrtBeginnt`, `abschnittGegessen`, `fahrtEnde`, `gezaehlt`, `tempoWirksam`, `zustandAus`, `zuruecksetzen`) |
+| `src/storage.ts` | Lokaler Speicher Version 3, Migrationskette v1 → v2 → v3, Ergänzung fehlender Spiele beim Laden, `load` und `save`; reine Funktionen für Futterkorb und Flussfahrt (`fischeVerdienen`, `fahrtOeffnen`, `fahrtBeginnt`, `abschnittGegessen`, `fahrtEnde`, `gezaehlt`, `tempoWirksam`, `zustandAus`, `zuruecksetzen`) |
 | `src/pfad.ts` | Pfad: Zustand der Stationen, Zeilen je Klasse, Lage auf dem Spielbrett |
 | `src/fluss.ts` | Flussfahrt, reine Spiel-Logik ohne DOM: Konstanten, Fahrplan aus Seed, Fahrt (`neueFahrt`, `tippen`, `schritt`, `pause`, `beenden`), Zählfrage, Fünferreihen |
 | `src/fluss-ui.ts` | Flussfahrt, getypter Bildschirm: Zeichenfläche (Canvas 2D), Eingabe, Pause, Fenster, Sätze von Plitsch, Bewegung von Plitsch (`otterPose`, `wechselKurve`, `stossKurve`); `starteFluss(root, optionen)` |
-| `src/spiele.ts` | Register der Spiele (getypt, nur Daten, kein DOM): `Spiel` (`id`, `name`, `satz`, `bild`, `pfad`), `SPIELE` in fester Reihenfolge, `spielName(id)` |
-| `src/start.ts` | Startseite, getypt, reine Funktionen, die HTML-Text liefern: `startHtml`, `spielKarte`, `geschenkText`, `geschenkAnteil`, `geschenkStufe`, `stationsAnteil`, `esc`; Konstanten `GESCHENK_STUFEN`, `GESCHENKE` |
+| `src/spiele.ts` | Register der Spiele (getypt, nur Daten, kein DOM): `Spiel` (`id`, `name`, `satz`, `bild`, `pfad`, `seit`, `artikel`), `SPIELE` in fester Reihenfolge, `NEUESTER_STAND`, `PFAD_SPIELE`, `spielName(id)` |
+| `src/start.ts` | Startseite, getypt, reine Funktionen, die HTML-Text liefern: `startHtml`, `spielKarte`, `geschenkText`, `geschenkAnteil`, `geschenkStufe`, `stationsAnteil`, `neuSatz`, `esc` (die einzige Fassung; `ui.ts` importiert sie); Konstanten `GESCHENK_STUFEN`, `GESCHENKE` |
 | `src/copy.ts` | Kopieren in die Zwischenablage mit Notbehelf |
 | `src/qr.ts` | QR-Encoder ohne Abhängigkeiten |
 | `src/ui.ts` | Oberfläche (noch ungetypt) |
 
 ## Stationen
 
-Jedes Spiel hat Stationen je Klasse: **Mustermauer 9** (1a, 1b, 2a bis 2d, 3a bis 3c), **Reihenpfad 10** (1a bis 1c, 2a bis 2c, 3a bis 3d). Die Stationen mit `standard` entsprechen genau den früheren Stufen: Mauer `1b`, `2c`, `3c`, Reihe `1c`, `2c`, `3d`. Sie benutzen unverändert den alten Zufallsstart und den alten Reihen-Generator; ein Test vergleicht sie mit dem Prototyp (je 3000 Seeds).
+Jedes Spiel mit Pfad hat Stationen je Klasse: **Mustermauer 9** (1a, 1b, 2a bis 2d, 3a bis 3c), **Reihenpfad 10** (1a bis 1c, 2a bis 2c, 3a bis 3d), **Hunderter-Puzzle 8** (1a, 1b, 2a bis 2d, 3a, 3b; Standard 1b, 2d, 3b; Einzelheiten unter «Hunderter-Puzzle (Ticket 17)»). Bei Mauer und Reihe: Die Stationen mit `standard` entsprechen genau den früheren Stufen: Mauer `1b`, `2c`, `3c`, Reihe `1c`, `2c`, `3d`. Sie benutzen unverändert den alten Zufallsstart und den alten Reihen-Generator; ein Test vergleicht sie mit dem Prototyp (je 3000 Seeds).
 
 Zwischen zwei aufeinanderfolgenden Stationen ändert sich höchstens eine Stellschraube (`MAUER_DIMS`, `REIHE_DIMS`). Ausnahme: der Klassenwechsel der Mauer von `1b` nach `2a` (Zahlenraum grösser, Zehnerübergang beginnt neu). Ein Test prüft das an den Tabellen.
 
@@ -32,9 +33,11 @@ Die Mauer-Stationen sind am Generator gemessen (lösbar und eindeutig in je 1500
 
 `<Typ><Stufe><Station>-<5 Zeichen>`, zum Beispiel `M2B-K7P2Q`. Der Stationsbuchstabe steht gross, weil `parseCode` die Eingabe in Grossbuchstaben wandelt. Bei der Standard-Station bleibt das alte Format (`M2-K7P2Q`), und der alte Code ergibt dieselbe Aufgabe wie vorher. Der Code mit Buchstabe der Standard-Station wird auf das alte Format vereinheitlicht.
 
+Typen: `M` (Mustermauer), `R` (Reihenpfad), `H` (Hunderter-Puzzle, seit Ticket 17), zum Beispiel `H2-K7P2Q` (Standard-Station 2d) und `H2A-K7P2Q` (Station 2a). `parseCode` erkennt `^([MRH])([1-3])([A-D]?)-…`; ein Buchstabe ohne Station (`H3C-…`, `H1C-…`) ergibt `null`. Der Zufallsstart folgt der bestehenden Regel (`H2:<Seed>` für die Standard-Station, `H2a:<Seed>` sonst). Ein Test vergleicht einen Fingerabdruck aller M- und R-Stationen mit dem Stand vor dem Umbau (`main` 798668d): Alte Codes ergeben bitgleich dieselbe Aufgabe. Das Papierblatt hat je Typ eine feste Zahl Aufgaben (`BLATT_ANZAHL`: M 4, R 6, H 8).
+
 ## Etiketten
 
-Jede Aufgabe trägt Etiketten (`task.tags`), die aus der Aufgabe berechnet werden und nicht gespeichert sind. Mauer: `addieren`, `abziehen`, `abziehen-basis`, `zehneruebergang`, `zahlenraum-N`, `hoehe-N`. Reihe: `vorwaerts` oder `rueckwaerts`, `konstant`, `wechselnd` oder `wachsend`, `schritt-N`, `regel-genannt` oder `regel-entdecken`, `bogen-gratis` oder `bogen-kostet`. Sie bereiten «Gezielt üben» vor und werden noch nicht ausgewertet.
+Jede Aufgabe trägt Etiketten (`task.tags`), die aus der Aufgabe berechnet werden und nicht gespeichert sind. Mauer: `addieren`, `abziehen`, `abziehen-basis`, `zehneruebergang`, `zahlenraum-N`, `hoehe-N`. Reihe: `vorwaerts` oder `rueckwaerts`, `konstant`, `wechselnd` oder `wachsend`, `schritt-N`, `regel-genannt` oder `regel-entdecken`, `bogen-gratis` oder `bogen-kostet`. Puzzle: `form-<name>`, `kaestchen-N`, `zahlenraum-20` oder `zahlenraum-100`, `gegeben-nah` oder `gegeben-rand`, `weite-N`, `waagrecht` oder `senkrecht`, `zehnerwechsel` (eine waagrechte Kante endet auf einer Zehnerzahl), `pfeile-gratis` oder `pfeile-kostet`. Sie bereiten «Gezielt üben» vor und werden noch nicht ausgewertet.
 
 ## Speicher (Version 3, seit Ticket 13)
 
@@ -55,6 +58,17 @@ Schlüssel `zahlenotter.v3`, Feld `version: 3`. Gespeichert wird nur noch hier. 
 | `fluss.offen` | `""` oder das Spiel der Einheit (`"M"`, `"R"`), die die Fahrt geöffnet hat; höchstens eine offene Fahrt |
 | `fluss.tempo` | `""` (nicht gewählt), `"gemuetlich"`, `"normal"`, `"flott"`; Einstellung der Eltern |
 | `hinweise.korb`, `hinweise.ersteFahrt` | Merker für Sätze, die Plitsch nur einmal sagt; `korb` wird erst gesetzt, wenn der Satz zum neuen Korb wirklich auf der Startseite steht |
+
+**Dazu in Version 3 seit Ticket 17 (additiv, ohne neuen Schlüssel):**
+
+| Feld | Bedeutung |
+|---|---|
+| `H` | Fortschritt im Hunderter-Puzzle (`GameProgress` wie `M` und `R`: `station`, `geschafft`, `results`) |
+| `stats.solved.H` | gelöste Puzzles; `stats.solved` ist jetzt `Record<TaskType, number>` |
+| `fluss.offen` | darf auch `"H"` sein (jeder Wert aus `TYPEN`) |
+| `hinweise.spiele` | ganze Zahl ≥ 1: bis zu welchem Stand (Feld `seit` im Register) das Kind die Spiele kennt; fehlt oder ungültig = 1 (Mustermauer und Reihenpfad) |
+
+**Ergänzung beim Laden (Migration «v3 ohne H → v3 mit H»):** `validateV2`, `validateV3`, `cleanStats`, `cleanFluss`, `save` (Kürzen auf 200), `zustandAus` und `UiZustand` laufen über `TYPEN` (Hilfsfunktion `proTyp`). Fehlt `H` (jeder ältere Stand) oder ist es kaputt, ergibt das `emptyGame("H")` (Station 1a), `solved.H` = 0; Mauer und Reihe bleiben unberührt. `migrateV1` bleibt bewusst bei `["M", "R"]` (Version 1 kannte nur diese zwei). Ein vorhandener Stand (v1, v2, v3) bekommt `hinweise.spiele` = 1 und sieht so einmal «Neu: das Hunderter-Puzzle!»; ein leerer Stand (`emptyState`, neues Kind, Zurücksetzen) bekommt `NEUESTER_STAND` und sieht keinen Satz. Dafür importiert `storage.ts` `NEUESTER_STAND` aus dem Register (`spiele.ts`, nur Daten). **Warum kein v4:** Eine ältere App liest den v3-Stand weiter und ignoriert `H`; erst wenn sie speichert, geht der Puzzle-Fortschritt verloren (nur bei einem Rückschritt der App). Ein neuer Schlüssel hätte den ganzen Fortschritt nach dem Update vor ihr verborgen. Tests: `tests/puzzle.test.ts` (AK-17.5) und `tests/storage.test.ts`.
 
 **Laden (Kette):** `zahlenotter.v3` (bereinigt mit `validateV3`) → sonst `zahlenotter.v2` mit `validateV2` und `migrateV2` → sonst `zahlenotter.proto.v1` mit `migrateV1` und `migrateV2` → sonst leer. Defektes v3 fällt auf v2 zurück, defektes v2 auf v1. `validateV3` bereinigt die v2-Felder wie `validateV2` und die neuen Felder einzeln (negativ, Bruch, Text oder fehlend ergibt 0, `""` oder `false`).
 
@@ -83,7 +97,7 @@ Aufstieg: mindestens 5 Aufgaben der Station gelöst und von den letzten 5 mindes
 
 ## Hilfen auf Anfrage (Ticket 5)
 
-- Alles steht in `src/logic.ts` und ist ohne Browser getestet (`tests/hilfen.test.ts`). Die Aufgabe trägt den Zustand: Reihe `arcsFree`, `arcsOn`, `arcsPaid`; Mauer `eq` (gezeigte Rechnung: Stein, Text, die zwei bekannten Steine) und `eqPaid` (Steine, für die schon bezahlt ist). Nichts davon wird gespeichert, das Speicherformat bleibt Version 2.
+- Alles steht in `src/logic.ts` und ist ohne Browser getestet (`tests/hilfen.test.ts`). Die Aufgabe trägt den Zustand: Reihe `arcsFree`, `arcsOn`, `arcsPaid`; Mauer `eq` (gezeigte Rechnung: Stein, Text, die zwei bekannten Steine) und `eqPaid` (Steine, für die schon bezahlt ist). Nichts davon wird gespeichert (damals Version 2, heute Version 3). Das Puzzle hat dazu `pfeileFree`, `pfeileOn`, `pfeilePaid` (siehe «Hunderter-Puzzle (Ticket 17)»).
 - `REIHE_DIMS.boegen` ist `gratis` (1a bis 2b) oder `kostet` (ab 2c); die Regel «eine Stellschraube je Station» gilt weiter. `showSteps` ist am Anfang immer leer und wird nach dem Lösen gefüllt; `arcVisible` entscheidet, welcher Bogen zu sehen ist (bei verdeckter Regel nur zwischen bekannten Zahlen).
 - `applyHint` hat zwei Stufen (markieren gratis, aufdecken 1 Punkt). `toggleArcs`, `showEquation`, `hideEquation`, `eqTarget`, `arcsCost` und `eqCost` bedienen die zwei neuen Knöpfe; die Oberfläche zeigt die Kosten vorher als Schild. Die Rechnung verschwindet, sobald ihr Stein richtig ist (`checkTask`, Aufdecken).
 - Die Oberfläche reserviert über der Mauer einen festen Platz (`.rechnung-platz`, 60 px, Natel 48 px), damit die Mauer beim Ein- und Ausblenden nicht springt.
@@ -152,28 +166,71 @@ Die Abschnitte dauern auf jeder Stufe 18 s. Ohne Wahl der Eltern gilt «normal»
 
 Die Startseite baut ihre Spielkarten aus einem **Register** (`src/spiele.ts`) mit reinen Funktionen in `src/start.ts`; beide sind getypt und ohne Browser getestet (`tests/start.test.ts`).
 
-- **Register:** `SPIELE` enthält nur gebaute Spiele, heute Mustermauer (`M`) und Reihenpfad (`R`), beide mit `pfad: true`. Feste Reihenfolge: Mustermauer, Reihenpfad, Hunderter-Puzzle, Otter-Kiosk, Otter-Uhr. `pfad: true` heisst Chip «Station k von n», Stationsbalken, Stationsname und «Pfad ansehen»; `id` ist dann ein Aufgabentyp mit Stationen in `ZO.STATIONS` (ein Test prüft das). `spielName(id)` ist die eine Quelle für den Namen (Pfad, Elternseite, Fehlertabelle); die frühere Tabelle `GAME_NAME` in `ui.ts` gibt es nicht mehr.
-- **Bilder:** `bild` ist SVG als Text mit `aria-hidden="true"`, ohne feste Farben: Farben nur über die Klassen `linie`, `akzent`, `flaeche` (CSS `.ico .linie{stroke:var(--teal)}` usw.), nicht über `var()` in SVG-Attributen. Ein Test prüft: kein `#…`, kein `rgb(`, kein `<script`.
+- **Register:** `SPIELE` enthält nur gebaute Spiele, heute Mustermauer (`M`), Reihenpfad (`R`) und Hunderter-Puzzle (`H`, seit Ticket 17), alle mit `pfad: true`. Feste Reihenfolge: Mustermauer, Reihenpfad, Hunderter-Puzzle, Otter-Kiosk, Otter-Uhr. `pfad: true` heisst Chip «Station k von n», Stationsbalken, Stationsname und «Pfad ansehen»; `id` ist dann ein Aufgabentyp mit Stationen in `ZO.STATIONS` (ein Test prüft das). `spielName(id)` ist die eine Quelle für den Namen (Pfad, Elternseite, Fehlertabelle); die frühere Tabelle `GAME_NAME` in `ui.ts` gibt es nicht mehr. Seit Ticket 17 trägt jeder Eintrag `seit` (Stand, mit dem das Spiel dazukam: Mauer und Reihe 1, Puzzle 2) und `artikel` («der», «die», «das»). Abgeleitet: `NEUESTER_STAND` (höchstes `seit`) und `PFAD_SPIELE` (Kürzel der Spiele mit Pfad in der Reihenfolge des Registers; Elternseite: Kacheln, Pfad-Zeilen, Fehlertabelle).
+- **Bilder:** `bild` ist SVG als Text mit `aria-hidden="true"`, ohne feste Farben: Farben nur über die Klassen `linie`, `akzent`, `flaeche`, seit Ticket 17 auch `luecke` (gestricheltes oranges Kästchen) und `ziffer` (CSS `.ico .linie{stroke:var(--teal)}` usw.), nicht über `var()` in SVG-Attributen. Ein Test prüft: kein `#…`, kein `rgb(`, kein `<script`.
 - **`start.ts`:** `startHtml(daten, spiele = SPIELE)` liefert Kopf (`<header class="kopf">`: Plitsch, Blase, Fische, Geschenktext mit Balken, Futterkorb, Knopf «Flussfahrt» orange mit Korb-Bild nur bei offener Fahrt und Futter im Korb), die Liste `<ul class="spiele" aria-label="Spiele">` und `<nav class="erwachsene" aria-label="Für Erwachsene">` (Papierblatt, Blatt prüfen, Eltern). Je Karte `<li class="spiel" aria-labelledby="spiel-<id>">` mit `<h2 id="spiel-<id>">`; die Knöpfe tragen `aria-describedby="spiel-<id>"`. Aktionen unverändert: `data-act="start"` bzw. `data-act="pfad"` mit `data-type="<id>"`. Ohne Pfad (oder ohne Station) steht nur «Los geht’s», ganz breit (`.spiel-knoepfe.allein`). Alle Texte gehen durch `esc`.
 - **Texte:** `geschenkText` mit Fall und Einzahl («Noch 3 Fische bis zum Schal», «Noch 1 Fisch bis zur Brille», «Plitsch hat alle Geschenke!»); Stufen `GESCHENK_STUFEN` = 0, 6, 15, 30, die `ui.ts` mitbenutzt. `stationsAnteil(k, n)` = k / n in ganzen Prozent, 0 bis 100.
 - **`ui.ts`:** `homeHtml()` ist eine dünne Hülle: wählt den Satz (Korb-Satz oder Gruss; Merker-Logik in `render()` unverändert), baut `StartDaten` aus dem Zustand (`station` über `Pfad.nummer`, `ZO.STATIONS`, `ZO.stationInfo`) und ruft `Start.startHtml`. `otter()`, `fishIcon()` und `Fluss.korbIcon` gehen als Text hinein.
 - **Breite:** `render()` setzt als Erstes, vor dem Rücksprung der Flussfahrt, die Klasse `start` am `#app`, nur wenn die Startseite gezeigt wird. Nur `#app.start` darf ab 1000 px bis `--app-breit-start` (1100 px) breit werden; alle anderen Seiten bleiben bei 980 px.
 - **CSS:** Abschnitt `/* Startseite (Ticket 20) */` in `style.css`, Raster `repeat(auto-fill, minmax(var(--karte-min), 1fr))` (300 px: iPad hoch 2 Spalten, quer und Desktop 3, Natel 1). Neue Tokens im bestehenden `:root`: `--abstand-s/m/l`, `--rund-karte`, `--rund-ico`, `--rund-gross`, `--touch` (48 px), `--schrift-klein`, `--schrift-spiel`, `--schrift-blase`, `--karte-min`, `--ico-b`, `--ico-h`, `--plitsch-start`, `--stationsbalken`, `--erwachsene-rand`, `--spur-b`, `--spur-h`, `--knopf-schalter`, `--app-breit-start`. Ab 1000 px steht der Kopf in einer Reihe. Die Natel-Werte stehen im einen Block `@media (max-width:600px)`. Die alten Regeln der Startseite (`.hero`, `.worlds`, `.world*`, `.switch*`, `.footer-links`, `.world-btns`, `.korbzeile`) sind entfernt.
 - **Schalter «Automatisch weiterkommen» auf der Elternseite:** im Bereich «Pfad», `<button class="schalter" role="switch" aria-checked="true|false" data-act="adaptive">` mit Spur und dem Zustand als Wort («an»/«aus»), darunter «4 von 5 Aufgaben sicher = nächste Station» (`aria-describedby`). Mindestens 48 px über `min-height:var(--touch)`. Hatte der Schalter den Fokus, bekommt er ihn nach dem Neuzeichnen zurück (`fokusNach` in `render()`). Die Startseite hat keinen Schalter mehr.
-- **Speicher:** unverändert Version 3; `adaptive` bleibt, `zuruecksetzen` behält die Einstellung. Keine Migration nötig.
+- **Satz «Neu: …» (seit Ticket 17):** `neuSatz(gesehen, spiele)` in `start.ts` liefert «Neu: das Hunderter-Puzzle!» für alle Spiele mit `seit > gesehen` (mehrere in einem Satz: «Neu: das Hunderter-Puzzle und der Otter-Kiosk!»), sonst leer. `render()` in `ui.ts` wählt ihn nur auf der Startseite, nur wenn kein Korb-Satz dasteht und `hinweise.spiele < NEUESTER_STAND` (Reihenfolge Korb-Satz, «Neu: …», Gruss). Gemerkt wird erst, wenn der Satz wirklich auf der Startseite steht (`hinweise.spiele = NEUESTER_STAND`, sofort gespeichert). Verlassen der Startseite oder Start der Flussfahrt leert `S.neuSatz`.
+- **Aufräumen nach Ticket 20 (mit Ticket 17):** Der Stilblock der Startseite benutzt nur noch Tokens; neu im `:root`: `--plitsch-start-breit`, `--balken-h`, `--abstand-xs`, `--rand-fein`, `--rund-pille`, `--geschenk-basis`, `--geschenk-min`, `--ico-rand`, `--knopf-polster`, `--spur-rand`, `--abstand-bild`, `--schatten-karte`. `esc` steht nur noch in `start.ts`.
+- **Speicher:** Ticket 20 brauchte keine Migration; `adaptive` bleibt, `zuruecksetzen` behält die Einstellung. Der Merker `hinweise.spiele` kam mit Ticket 17 (siehe «Speicher»).
+
+## Hunderter-Puzzle (Ticket 17)
+
+Ein Teil ist ein zusammenhängendes Stück der Hundertertafel (ab 1) bzw. des Zwanzigerfelds (Stufe 1). Nach rechts 1 mehr, nach unten 10 mehr. Genau eine Zahl ist gegeben. Logik in `src/puzzle.ts` (rein, getypt), Einbau über `logic.ts` (Typ `H`) und `ui.ts`.
+
+**Abhängigkeit:** `puzzle.ts` importiert aus `logic.ts` nur Typen (`import type { Rng, Task }`) und bekommt den Zufall als Argument; `logic.ts` importiert `genPuzzle`, `tagsOfPuzzle`, `PUZZLE_DIMS`, `puzzleHinweis`, `hinweisText` und reicht `pfeileCost`, `togglePfeile`, `kanten`, `nachbarSenkrecht`, `zellLabel`, `tafelFelder`, `tafelLabel`, `tafelName`, `loesePuzzle` weiter. Kein Kreis beim Laden.
+
+**Tafel:** 10 Spalten, `zahl(r, c) = TAFEL_START + 10·r + c` mit `TAFEL_START = 1`. Zahlenraum 20 = 2 Zeilen, 100 = 10 Zeilen. Das Tausenderbuch kann später als Versatz dazukommen.
+
+**Formen:** `FORMEN` (Name und Zellen `[zeile, spalte]`) mit 16 Formen in fünf Gruppen (`GRUPPEN`): `reihe3`; `L3`; `kreuz`; `formen4bis5` (`T4`, `L4`, `quadrat`, `treppe4`, `T5`); `gross6bis7` (`rechteck6`, `treppe6`, `langesT6`, `haken6`, `U6`, `Z6`, `haus7`, `U7`). `varianten` erzeugt Drehungen und Spiegelungen ohne Doppelte, fest sortiert (Determinismus). Umriss höchstens 4 Spalten × 3 Zeilen (`MAX_BREITE`, `MAX_HOEHE`), im Zwanzigerfeld höchstens 2 Zeilen.
+
+**Stationen** (`PUZZLE_DIMS`, Stellschrauben Zahlenraum, Teil, Lage der gegebenen Zahl, Pfeile; fett = Standard-Station):
+
+| Id | Name | Raum | Teil | Lage | Pfeile |
+|---|---|---|---|---|---|
+| 1a | Nebeneinander bis 20 | 20 | `reihe3` | nah | gratis |
+| **1b** | Untereinander bis 20 | 20 | `L3` | nah | gratis |
+| 2a | Kreuz in der Hundertertafel | 100 | `kreuz` | nah | gratis |
+| 2b | Neue Formen | 100 | `formen4bis5` | nah | gratis |
+| 2c | Zahl am Rand | 100 | `formen4bis5` | `rand-2-3` | gratis |
+| **2d** | Pfeile für 1 Punkt | 100 | `formen4bis5` | `rand-2-3` | kostet |
+| 3a | Grosse Teile | 100 | `gross6bis7` | nah | kostet |
+| **3b** | Weit weg denken | 100 | `gross6bis7` | `rand-3-4` | kostet |
+
+Je Schritt eine Stellschraube, ausser bei den Klassenwechseln 1b → 2a (Raum und Teil, ein Kreuz passt nicht ins Zwanzigerfeld) und 2d → 3a (Teil und Lage). Der Platz 3c bleibt frei für das Tausenderbuch; die Standard-Station von Stufe 3 bleibt für immer 3b, damit `H3-…`-Codes gültig bleiben. `pfad.ts` und `progress.ts` brauchen keine Änderung (Zeilen 2, 4, 2; «Station k von 8» kommt aus `STATIONS.H`).
+
+**Generator `genPuzzle(rng, dims)`:** Form aus der Gruppe, Variante, Lage `r0`, `c0` so, dass das Teil ganz in der Tafel liegt (kein Teil ragt über den Zeilenrand, keine Zeile von 50 zu 51). Kästchen in Lesereihenfolge (Zeile, dann Spalte), damit Tab, → und ← ohne Änderung gelten. Gegebene Zahl aus `kandidaten(zellen, lage)`: `nah` = kleinste Weite (grösste Schrittzahl bis zum entferntesten Kästchen), davon die mit den wenigsten Kästchen in dieser Weite (Mitte des Teils); `rand-a-b` = grösste Weite zwischen a und b (ein Ende des Teils). Ohne Kandidat neuer Versuch, höchstens 400, dann Fehler wie bei Mauer und Reihe.
+
+**Löser und Eindeutigkeit:** `loesePuzzle` geht von der gegebenen Zahl über `kanten` (rechts +1, unten +10, links −1, oben −10). Eindeutig heisst: alle Kästchen erreicht und Ergebnis gleich `sol`; mit genau einer gegebenen Zahl und ohne Zeilenumbruch gibt es keine zweite Lösung.
+
+**Felder am `Task` (nur H, nichts davon wird gespeichert):** `zellen` (Lage je Kästchen, Reihenfolge wie `sol`), `breite`, `hoehe`, `tafel` (`raum`, `r0`, `c0`), `form`, `pfeileFree`, `pfeileOn`, `pfeilePaid`. `given` hat genau ein `true`; `showSteps` ist `null`, `eq` gibt es nicht.
+
+**Hilfen:**
+- **Hilfe-Knopf** (zweistufig wie Ticket 5): `puzzleHinweis` wählt das erste leere Kästchen in Lesereihenfolge, das an eine bekannte Zahl grenzt (gegeben oder schon richtig); Bezug ist die gegebene Zahl, wenn sie daneben liegt, sonst die nächste bekannte in Lesereihenfolge. 1. Druck: «Fang hier an: gleich über der 47. …» (`lageWort`: «über der», «unter der», «links von der», «rechts von der»). 2. Druck deckt auf (1 Hilfepunkt): «Ich habe dir ein Kästchen verraten. Jetzt du!». Texte von Mauer und Reihe unverändert.
+- **Pfeile:** `pfeileCost` = 0 bis Station 2c oder wenn in dieser Aufgabe schon bezahlt, sonst 1. `togglePfeile`: Einblenden kostet ab 2d einmal je Aufgabe 1 Hilfepunkt (`hintsUsed + 1`, `pfeilePaid`), Ausblenden und erneutes Zeigen gratis. `ui.ts` (`doPfeile`) zählt `stats.hints + 1` beim Einblenden. Die Schildchen («→ +1» gestapelt, «↓ +10») liegen zwischen den Kästchen, nur bei `pfeileOn`, nie auf dem Blatt; der Abstand `--pz-gap` bleibt immer gleich. Darüber im festen Platz (`.rechnung-platz`) die Legende («→ +1 ↓ +10», `role="status"`).
+- **Tasten ↑/↓** (nur H): `nachbarSenkrecht` springt zum nächsten noch offenen Kästchen in derselben Spalte, über gegebene und richtige hinweg; sonst bleibt der Fokus.
+- **Vorlesen:** `zellLabel` («Kästchen über der 47, leer», entfernt «Kästchen in Zeile 2, Spalte 3»); Gitter mit `role="group"`.
+
+**Oberfläche (`ui.ts`):** Brett über die Tabelle `BRETT = { M, R, H }` (`puzzleHtml`: CSS-Raster `.puzzle` mit `--cols`, leere Plätze unsichtbar, Kästchen über das vorhandene `cellHtml`). `platzHtml` statt `rechnungHtml` (M Rechnung, H Legende, R nichts). Sätze mit «Kästchen» statt «Feld» über `saetze(type)` (`SAETZE_FELD`, `SAETZE_KAESTCHEN`; Mauer und Reihe wörtlich gleich). Fenster nach dem Lösen mit kleiner Tafel (`tafelFelder`, `tafelLabel`, Plitsch dort 110 px). Papierblatt: 8 Teile in 2 Spalten (`.sheet .tasks.h`), Kasten «→ 1 mehr ↓ 10 mehr», keine Tafel; Name über `spielName`. Elternseite: Kachel «Puzzles gelöst» (Tabelle `GELOEST` in `ui.ts`), Pfad-Zeile und Fehlertabelle über `PFAD_SPIELE`. Prüfmodus, QR und Flussfahrt laufen unverändert (`parseCode` kennt H). Fehlerarten unverändert: eine verrutschte Zeile (67 statt 57) ist ein Zehnerfehler.
+
+**Tokens** (`:root`, Abschnitt `/* Hunderter-Puzzle (Ticket 17) */` vor dem Natel-Block): `--pz-max` (88 px), `--pz` = `max(var(--touch), min(var(--cw), var(--pz-max)))` (quadratisch, nie unter 48 px; die Zellen von Mauer und Reihe bleiben unverändert), `--pz-gap` (30 px), `--pfeil-schrift` (13 bis 17 px), `--tafel` (30 px), `--tafel-schrift` (12 px), `--tafel-luecke`, `--legende-schrift` (24 px), `--blatt-pz` (50 px). Natel im einen Block `@media (max-width:600px)`: `--pz-gap` 24 px, `--pfeil-schrift` 12 px, `--tafel` 26 px, `--tafel-schrift` 11 px, `--legende-schrift` 20 px. Zusätzlich `@media (min-width:601px) and (max-height:950px)` (niedrige Fenster, Desktop 1280 × 900, iPad quer): `--pz-max` 76 px, `--pz-gap` 26 px. Nicht verwechseln: `--pfeil` (72 px) gehört der Flussfahrt. Druck: `.sheet .puzzle` 13 mm.
+
+**Tests:** `tests/puzzle.test.ts` (AK-17.1 bis AK-17.17: Generator je Station, Formen, Stationen und Pfad, Codes mit Fingerabdruck, Speicher, Prüfen, Hilfen, Pfeile, Fenster, Tastatur, Tokens, Vorlesen, Blatt, Startseite, Elternseite, keine feste Liste der Spiele in `ui.ts`), dazu `tests/storage.test.ts` und `tests/start.test.ts`.
 
 ## Erweiterungspunkte
 
-**Neues Spiel (Tickets 17 bis 19: Hunderter-Puzzle, Otter-Kiosk, Otter-Uhr):**
-1. Eigenes Spielmodul nach Regel 4 (Aufgabe = Typ + Stufe + Seed): Generator, Löser (Eindeutigkeit), Prüfung, Darstellung, Druckblatt.
-2. **Ein Eintrag in `SPIELE`** (`src/spiele.ts`) an seinem Platz in der festen Reihenfolge, im selben Pull Request wie das Spiel; vorher steht kein Eintrag im Code. Bild nach dem Muster oben (Klassen `linie`, `akzent`, `flaeche`).
-3. Hat das Spiel Stationen (`pfad: true`), ist `id` ein Aufgabentyp mit Eintrag in `ZO.STATIONS`. Ohne Pfad zeigt die Karte nur «Los geht’s».
-4. Start über die bestehende Aktion `data-act="start"` mit `data-type="<id>"`.
-5. Der Test der Reihenfolge in `tests/start.test.ts` wird erweitert.
+**Neues Spiel (Tickets 18 und 19: Otter-Kiosk, Otter-Uhr; das Hunderter-Puzzle ist das erste Beispiel):**
+1. Eigenes Spielmodul nach Regel 4 (Aufgabe = Typ + Stufe + Seed): Generator, Löser (Eindeutigkeit), Prüfung, Darstellung, Druckblatt. Muster: `src/puzzle.ts` (rein, getypt, importiert aus `logic.ts` nur Typen, Zufall als Argument).
+2. **Ein Eintrag in `SPIELE`** (`src/spiele.ts`) an seinem Platz in der festen Reihenfolge, im selben Pull Request wie das Spiel, mit `seit` = nächster Stand (Kiosk 3, Uhr 4) und `artikel`. Dann sagt Plitsch einmal «Neu: …» ohne weitere Änderung, und `NEUESTER_STAND` steigt von selbst. Bild nach dem Muster oben (Klassen `linie`, `akzent`, `flaeche`, `luecke`, `ziffer`; neue Klassen mit Regel in `style.css`).
+3. Hat das Spiel Stationen (`pfad: true`): Typ-Buchstabe in `TaskType` und `TYPEN` (`logic.ts`), Eintrag in `STATIONS`, Buchstabe in `parseCode`, Zweig in `makeTask`, Anzahl in `BLATT_ANZAHL`. Speicher, Statistik, `S.game`, `eltSel`, Elternseite und Fehlertabelle folgen dann von selbst über `TYPEN` bzw. `PFAD_SPIELE`; ein fehlendes Spiel wird beim Laden leer ergänzt (Version 3 bleibt, Test wie AK-17.5). Ohne Pfad zeigt die Karte nur «Los geht’s».
+4. In `ui.ts` je Typ ergänzen: `BRETT` (Darstellung), `GELOEST` (Kachel der Elternseite) und die Weichen `instruction`, `helpBtnHtml`, `platzHtml`, `saetze`, `blattAnleitung`, Fenster nach dem Lösen, Auswahl im Papierblatt (`sheetsHtml`). Das sind heute noch `if`-Weichen bzw. Tabellen in `ui.ts`, keine Schnittstelle je Modul.
+5. Start über die bestehende Aktion `data-act="start"` mit `data-type="<id>"`; der Test der Reihenfolge in `tests/start.test.ts` und `PFAD_SPIELE` im Test werden erweitert.
 
-Heute noch fest auf Mustermauer und Reihenpfad (betrifft ein neues Spiel mit Pfad, nicht die Startseite): `S.game` in `ui.ts` (`{ M, R }`) sowie die Listen `["M", "R"]` auf der Elternseite (Pfad-Zeilen, Fehlertabelle).
-
-**Geplant, nicht gebaut:** Merker «Neu: …» für neue Spiele (Entwurf in Ticket 20, Punkt 4): Feld `seit` im Register, `hinweise.spiele` im Speicher ohne Versionswechsel. Michael entscheidet beim ersten neuen Spiel (Ticket 17).
+**Offen für Kiosk und Uhr:** Alle Typen teilen `Task` mit `sol: number[]`, `given`, `val`, `st`. Passt der Kiosk (Geld, Auswahl) oder die Uhr (Zeiger, Stunden und Minuten) nicht dazu, entscheide ich im technischen Entwurf von #18, ob ein Spielmodul-Interface (Generator, Löser, Prüfung, Darstellung, Blatt je Modul) die Weichen aus Punkt 4 ersetzt. Vorher wird nichts davon gebaut.
 
 ## Entscheidungen
 
@@ -184,10 +241,15 @@ Heute noch fest auf Mustermauer und Reihenpfad (betrifft ein neues Spiel mit Pfa
 | 3. Dezember 2026 | Der Schalter «Automatisch weiterkommen» zieht von der Startseite auf die Elternseite (Michael, Ticket 20). |
 | 3. Dezember 2026 | Der Satz «Neu: …» gehört nicht zu Ticket 20, er kommt mit dem ersten neuen Spiel (Michael, Ticket 20). |
 | 3. Dezember 2026 | Register `src/spiele.ts` und reine Funktionen `src/start.ts` statt HTML in `ui.ts`; Bilder ohne feste Farben über Klassen; Breite 1100 px nur über die Klasse `start` am `#app` (Architekt, Ticket 20). |
+| 3. Dezember 2026 | Hunderter-Puzzle: Hundertertafel ab 1; «Pfeile zeigen» kostet ab Station 2d 1 Hilfepunkt, vorher gratis; Tausenderbuch später als eigenes Ticket, Klasse 3 bleibt bis 100 (Michael, Ticket 17). |
+| 3. Dezember 2026 | Hunderter-Puzzle: Typ `H`, eigenes reines Modul `src/puzzle.ts`, Liste `TYPEN` statt fester M/R-Listen, Speicher bleibt Version 3 mit Ergänzung beim Laden statt v4, Standard-Station von Stufe 3 für immer 3b (Architekt, Ticket 17). |
+| 4. Dezember 2026 | Satz «Neu: das Hunderter-Puzzle!» einmal auf der Startseite, gilt auch für Kiosk und Uhr (Merker `hinweise.spiele`, Feld `seit` im Register) (Michael, Ticket 17). |
+| 4. Dezember 2026 | Klasse 3 im Puzzle mit zwei Stationen 3a und 3b, der Platz 3c bleibt frei für das Tausenderbuch (Michael, Ticket 17). |
+| 4. Dezember 2026 | Puzzle-Kästchen quadratisch mit eigener Grösse `--pz`, auf jedem Gerät mindestens 48 × 48 px, Zellen der Mauer unverändert; Station 1a mit der Zahl in der Mitte; ↑/↓ springen zum nächsten offenen Kästchen der Spalte (Koordinator mit Michael, Ticket 17). |
 
 ## Datenschutz
 
-Nichts wird übertragen, es gibt keine Drittanbieter und kein Konto. Das Datum je Aufgabe ist ein Tag ohne Uhrzeit. Die Flussfahrt speichert nur Zahlen, Ja/Nein und kurze Kennungen (kein Zeitstempel, kein Seed, kein Verlauf der Fahrten); sie bringt keine neue Abhängigkeit und keine Bilder oder Schriften von aussen.
+Nichts wird übertragen, es gibt keine Drittanbieter und kein Konto. Das Datum je Aufgabe ist ein Tag ohne Uhrzeit. Das Hunderter-Puzzle speichert nur, was Mauer und Reihe auch speichern (Station, geschafft, Ergebnisse), und den Merker `hinweise.spiele` (eine kleine Zahl). Die Flussfahrt speichert nur Zahlen, Ja/Nein und kurze Kennungen (kein Zeitstempel, kein Seed, kein Verlauf der Fahrten); sie bringt keine neue Abhängigkeit und keine Bilder oder Schriften von aussen.
 
 ## Offen
 
@@ -200,3 +262,6 @@ Nichts wird übertragen, es gibt keine Drittanbieter und kein Konto. Das Datum j
 - Flussfahrt: Die Grösse des Bundles ist nicht gemessen; nur die Pipeline baut es.
 - Startseite: Knöpfe unter dem Finger, Höhe mit der Safari-Leiste, grössere Systemschrift und das Finden des Spiels am Bild sind nur am echten iPad prüfbar.
 - Speicher Version 3: Eine ältere App (vor Ticket 13) liest weiter `zahlenotter.v2` und sieht den Stand von vor dem Update, nicht den Fortschritt danach.
+- Hunderter-Puzzle: Eine ältere App (vor Ticket 17) liest den v3-Stand ohne `H` und verwirft beim Speichern den Puzzle-Fortschritt und `hinweise.spiele` (bewusst in Kauf genommen, nur bei einem Rückschritt der App).
+- Hunderter-Puzzle: Kästchen und Pfeil-Schildchen mit dem Finger, Lesbarkeit der kleinen Tafel für das Kind, Fenster auf dem iPad quer und Druck auf A4 (13 mm) sind nur am echten iPad bzw. auf Papier prüfbar.
+- Hunderter-Puzzle: Typcheck, Tests und Build prüft nur die Pipeline (in der Cloud-Sitzung sind keine Pakete installierbar).
