@@ -505,7 +505,8 @@ export function ziehAufgabe(type: TaskType, station: string, bisher: readonly st
   }
   return { code, task: task! };
 }
-/** Unter-Seeds eines Blatts: Aufgabe nr hat den Zufallsstart «Code/nr», bei einem Doppel «Code/nr/2», «Code/nr/3» … */
+/** Unter-Seeds eines Blatts (alle Spiele, Ticket 28): Aufgabe nr hat den Zufallsstart «Code/nr», bei einem Doppel «Code/nr/2»,
+    «Code/nr/3» … (höchstens BLATT_VERSUCHE). Blätter ohne Doppel ergeben damit genau dieselben Aufgaben wie vorher. */
 const BLATT_VERSUCHE = 50;
 export const makeSheet = (code: string): Sheet | null => {
   const c = parseCode(code);
@@ -517,9 +518,8 @@ export const makeSheet = (code: string): Sheet | null => {
   const schluessel: string[] = [];
   for (let nr = 1; nr <= count; nr++) {
     let t = makeTask(c.type, c.level, c.code + "/" + nr, station(nr));
-    // Neue Spiele (über SpielLogik, ab Kiosk): keine Aufgabe doppelt auf dem Blatt (AK-18.19). Mauer, Reihe und Puzzle bleiben
-    // unverändert, damit ihre alten Blatt-Codes dieselben Aufgaben ergeben.
-    if (logik) for (let k = 2; k <= BLATT_VERSUCHE && schluessel.includes(aufgabenSchluessel(t)); k++) t = makeTask(c.type, c.level, c.code + "/" + nr + "/" + k, station(nr));
+    // Keine Aufgabe doppelt auf dem Blatt (AK-18.19 Kiosk, AK-28.1 Mauer, Reihe, Puzzle)
+    for (let k = 2; k <= BLATT_VERSUCHE && schluessel.includes(aufgabenSchluessel(t)); k++) t = makeTask(c.type, c.level, c.code + "/" + nr + "/" + k, station(nr));
     schluessel.push(aufgabenSchluessel(t));
     tasks.push(t);
   }
