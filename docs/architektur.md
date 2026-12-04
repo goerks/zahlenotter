@@ -1,12 +1,15 @@
 # Architektur
 
-Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3db7ce7), Ticket 5 (Hilfen nur auf Anfrage), Ticket 20 (Startbildschirm, Stand 87d3133) und Ticket 17 (Hunderter-Puzzle, Stand 98faa40, Zweig `feature/17-hunderter-puzzle`, PR 22). Diese Datei beschreibt, was im Code steht, nicht Pläne.
+Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3db7ce7), Ticket 5 (Hilfen nur auf Anfrage), Ticket 20 (Startbildschirm, Stand 87d3133) Ticket 17 (Hunderter-Puzzle, gemergt als 0e41259) und Ticket 18 (Otter-Kiosk, Stand 6311fd0, Zweig `feature/18-otter-kiosk`, PR 26). Diese Datei beschreibt, was im Code steht, nicht Pläne.
 
 ## Module
 
 | Datei | Inhalt |
 |---|---|
-| `src/logic.ts` | Zufall, Codes, Stationen, Liste `TYPEN` aller Aufgabentypen, Generator (Mustermauer und Reihenpfad, Weiche zum Puzzle), Etiketten, Prüfen, Hilfen, Sterne, `BLATT_ANZAHL`; reicht die Puzzle-Funktionen für `ui.ts` weiter (`ZO.…`) |
+| `src/logic.ts` | Zufall, Codes, Stationen, Liste `TYPEN` aller Aufgabentypen, Generator (Mustermauer und Reihenpfad, Weiche zum Puzzle), Etiketten, Prüfen, Hilfen, Sterne, `BLATT_ANZAHL`; reicht die Puzzle-Funktionen für `ui.ts` weiter (`ZO.…`). Seit Ticket 18 die Schnittstelle `SpielLogik` mit dem Register `LOGIK` und den Eingängen `maxStellen`, `vorpruefung`, `befund`, `hilfeKosten`, `werkzeug` (siehe «Spielmodul-Schnittstelle») |
+| `src/kiosk.ts` | Otter-Kiosk, rein und getypt, ohne DOM: Geld-Tabelle `GELD`, Schreibweise `fmtBetrag`, `vorlesBetrag`, Stationen `KIOSK_DIMS`, Generator `genKiosk`, Etiketten, Eingabe und Prüfen (`maxStellen`, `vorpruefung`, `befund`), Hilfen, `blattStation`; `KIOSK_LOGIK` |
+| `src/kiosk-ui.ts` | Otter-Kiosk, Darstellung als HTML-Text (ohne DOM): Münzen, Noten, Waren, Tresen, Band «Weg», Antwortfelder, Werkzeugknopf, Sätze, Blatt; `KIOSK_ANSICHT` |
+| `src/spielansicht.ts` | Schnittstelle `SpielAnsicht` (Darstellung je Spiel, HTML als Text), Register `ANSICHT`, Liste `ALTE_WEICHEN` |
 | `src/puzzle.ts` | Hunderter-Puzzle, rein und getypt, ohne DOM: Tafel (`TAFEL_START`, `zahl`), Formen und Varianten, Stationen (`PUZZLE_DIMS`), Generator `genPuzzle`, Löser `loesePuzzle`, `kanten`, Etiketten, Hilfen (Hilfe-Knopf, Pfeile), Tasten ↑/↓, Beschriftungen, kleine Tafel |
 | `src/progress.ts` | Regeln fürs Weiterkommen: `sicher`, `aufstieg`, `angebotFaellig`, nächste und leichtere Station |
 | `src/storage.ts` | Lokaler Speicher Version 3, Migrationskette v1 → v2 → v3, Ergänzung fehlender Spiele beim Laden, `load` und `save`; reine Funktionen für Futterkorb und Flussfahrt (`fischeVerdienen`, `fahrtOeffnen`, `fahrtBeginnt`, `abschnittGegessen`, `fahrtEnde`, `gezaehlt`, `tempoWirksam`, `zustandAus`, `zuruecksetzen`) |
@@ -21,7 +24,7 @@ Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3
 
 ## Stationen
 
-Jedes Spiel mit Pfad hat Stationen je Klasse: **Mustermauer 9** (1a, 1b, 2a bis 2d, 3a bis 3c), **Reihenpfad 10** (1a bis 1c, 2a bis 2c, 3a bis 3d), **Hunderter-Puzzle 8** (1a, 1b, 2a bis 2d, 3a, 3b; Standard 1b, 2d, 3b; Einzelheiten unter «Hunderter-Puzzle (Ticket 17)»). Bei Mauer und Reihe: Die Stationen mit `standard` entsprechen genau den früheren Stufen: Mauer `1b`, `2c`, `3c`, Reihe `1c`, `2c`, `3d`. Sie benutzen unverändert den alten Zufallsstart und den alten Reihen-Generator; ein Test vergleicht sie mit dem Prototyp (je 3000 Seeds).
+Jedes Spiel mit Pfad hat Stationen je Klasse: **Mustermauer 9** (1a, 1b, 2a bis 2d, 3a bis 3c), **Reihenpfad 10** (1a bis 1c, 2a bis 2c, 3a bis 3d), **Hunderter-Puzzle 8** (1a, 1b, 2a bis 2d, 3a, 3b; Standard 1b, 2d, 3b; Einzelheiten unter «Hunderter-Puzzle (Ticket 17)»), **Otter-Kiosk 10** (1a bis 1c, 2a bis 2c, 3a bis 3d; Standard 1c, 2c, 3d; Einzelheiten unter «Otter-Kiosk (Ticket 18)»). Bei Mauer und Reihe: Die Stationen mit `standard` entsprechen genau den früheren Stufen: Mauer `1b`, `2c`, `3c`, Reihe `1c`, `2c`, `3d`. Sie benutzen unverändert den alten Zufallsstart und den alten Reihen-Generator; ein Test vergleicht sie mit dem Prototyp (je 3000 Seeds).
 
 Zwischen zwei aufeinanderfolgenden Stationen ändert sich höchstens eine Stellschraube (`MAUER_DIMS`, `REIHE_DIMS`). Ausnahme: der Klassenwechsel der Mauer von `1b` nach `2a` (Zahlenraum grösser, Zehnerübergang beginnt neu). Ein Test prüft das an den Tabellen.
 
@@ -33,11 +36,11 @@ Die Mauer-Stationen sind am Generator gemessen (lösbar und eindeutig in je 1500
 
 `<Typ><Stufe><Station>-<5 Zeichen>`, zum Beispiel `M2B-K7P2Q`. Der Stationsbuchstabe steht gross, weil `parseCode` die Eingabe in Grossbuchstaben wandelt. Bei der Standard-Station bleibt das alte Format (`M2-K7P2Q`), und der alte Code ergibt dieselbe Aufgabe wie vorher. Der Code mit Buchstabe der Standard-Station wird auf das alte Format vereinheitlicht.
 
-Typen: `M` (Mustermauer), `R` (Reihenpfad), `H` (Hunderter-Puzzle, seit Ticket 17), zum Beispiel `H2-K7P2Q` (Standard-Station 2d) und `H2A-K7P2Q` (Station 2a). `parseCode` erkennt `^([MRH])([1-3])([A-D]?)-…`; ein Buchstabe ohne Station (`H3C-…`, `H1C-…`) ergibt `null`. Der Zufallsstart folgt der bestehenden Regel (`H2:<Seed>` für die Standard-Station, `H2a:<Seed>` sonst). Ein Test vergleicht einen Fingerabdruck aller M- und R-Stationen mit dem Stand vor dem Umbau (`main` 798668d): Alte Codes ergeben bitgleich dieselbe Aufgabe. Das Papierblatt hat je Typ eine feste Zahl Aufgaben (`BLATT_ANZAHL`: M 4, R 6, H 8).
+Typen: `M` (Mustermauer), `R` (Reihenpfad), `H` (Hunderter-Puzzle, seit Ticket 17), `K` (Otter-Kiosk, seit Ticket 18), zum Beispiel `H2-K7P2Q` (Standard-Station 2d) und `H2A-K7P2Q` (Station 2a). `parseCode` erkennt `^([MRHK])([1-3])([A-D]?)-…`; ein Buchstabe ohne Station (`H3C-…`, `H1C-…`, `K1D-…`, `K2D-…`) ergibt `null`. Kiosk: `K2-…` ist die Standard-Station 2c, `K3A-…` die Station 3a. Der Zufallsstart folgt der bestehenden Regel (`H2:<Seed>` für die Standard-Station, `H2a:<Seed>` sonst). Ein Test vergleicht einen Fingerabdruck aller M- und R-Stationen mit dem Stand vor dem Umbau (`main` 798668d): Alte Codes ergeben bitgleich dieselbe Aufgabe. Seit Ticket 18 gibt es zusätzlich einen Fingerabdruck aller M-, R- und H-Stationen vom Stand `main` 0e41259 (`tests/kiosk.test.ts`, AK-18.12). Das Papierblatt hat je Typ eine feste Zahl Aufgaben (`BLATT_ANZAHL`: M 4, R 6, H 8, K 6; K kommt aus `KIOSK_LOGIK.blattAnzahl`).
 
 ## Etiketten
 
-Jede Aufgabe trägt Etiketten (`task.tags`), die aus der Aufgabe berechnet werden und nicht gespeichert sind. Mauer: `addieren`, `abziehen`, `abziehen-basis`, `zehneruebergang`, `zahlenraum-N`, `hoehe-N`. Reihe: `vorwaerts` oder `rueckwaerts`, `konstant`, `wechselnd` oder `wachsend`, `schritt-N`, `regel-genannt` oder `regel-entdecken`, `bogen-gratis` oder `bogen-kostet`. Puzzle: `form-<name>`, `kaestchen-N`, `zahlenraum-20` oder `zahlenraum-100`, `gegeben-nah` oder `gegeben-rand`, `weite-N`, `waagrecht` oder `senkrecht`, `zehnerwechsel` (eine waagrechte Kante endet auf einer Zehnerzahl), `pfeile-gratis` oder `pfeile-kostet`. Sie bereiten «Gezielt üben» vor und werden noch nicht ausgewertet.
+Jede Aufgabe trägt Etiketten (`task.tags`), die aus der Aufgabe berechnet werden und nicht gespeichert sind. Mauer: `addieren`, `abziehen`, `abziehen-basis`, `zehneruebergang`, `zahlenraum-N`, `hoehe-N`. Reihe: `vorwaerts` oder `rueckwaerts`, `konstant`, `wechselnd` oder `wachsend`, `schritt-N`, `regel-genannt` oder `regel-entdecken`, `bogen-gratis` oder `bogen-kostet`. Puzzle: `form-<name>`, `kaestchen-N`, `zahlenraum-20` oder `zahlenraum-100`, `gegeben-nah` oder `gegeben-rand`, `weite-N`, `waagrecht` oder `senkrecht`, `zehnerwechsel` (eine waagrechte Kante endet auf einer Zehnerzahl), `pfeile-gratis` oder `pfeile-kostet`. Kiosk: `art-betrag` oder `art-rueckgeld`; bei Betrag `stuecke-N`, `nur-franken` oder `rappen`, `fuenf-rappen`, `noten`, `buendeln` (Rappenstücke zusammen ab 1 Fr.), `geordnet` oder `durcheinander`; bei Rückgeld `bezahlt-<Wert in Rp.>`. Sie bereiten «Gezielt üben» vor und werden noch nicht ausgewertet.
 
 ## Speicher (Version 3, seit Ticket 13)
 
@@ -67,6 +70,17 @@ Schlüssel `zahlenotter.v3`, Feld `version: 3`. Gespeichert wird nur noch hier. 
 | `stats.solved.H` | gelöste Puzzles; `stats.solved` ist jetzt `Record<TaskType, number>` |
 | `fluss.offen` | darf auch `"H"` sein (jeder Wert aus `TYPEN`) |
 | `hinweise.spiele` | ganze Zahl ≥ 1: bis zu welchem Stand (Feld `seit` im Register) das Kind die Spiele kennt; fehlt oder ungültig = 1 (Mustermauer und Reihenpfad) |
+
+**Dazu in Version 3 seit Ticket 18 (additiv, ohne neuen Schlüssel, ohne Migration):**
+
+| Feld | Bedeutung |
+|---|---|
+| `K` | Fortschritt im Otter-Kiosk (`GameProgress` wie `M`, `R`, `H`) |
+| `stats.solved.K` | gelöste Kiosk-Aufgaben |
+| `fluss.offen` | darf auch `"K"` sein |
+| `hinweise.spiele` | `NEUESTER_STAND` ist jetzt 3: ein leerer Stand bekommt 3; wer das Puzzle kennt (2), sieht einmal «Neu: der Otter-Kiosk!», wer bei 1 steht, «Neu: das Hunderter-Puzzle und der Otter-Kiosk!» |
+
+Der Kiosk-Zustand einer Aufgabe (`task.kiosk`: Geld, Preis, Ware, Hilfen) wird nie gespeichert. Fehlerarten bleiben die vier bisherigen (je Feld über `classifyError`), darum keine Änderung am Format. Fehlt `K` (jeder Stand vor Ticket 18) oder ist es kaputt, ergibt das `emptyGame("K")` (Station 1a) und `solved.K` = 0, wie bei `H`. Tests: `tests/kiosk.test.ts` (echter v3-Stand von `main` 0e41259 ohne `K` als feste Probe, v3 ohne `H` und `K`, `emptyState().hinweise.spiele` = 3, Zurücksetzen) und `tests/storage.test.ts`.
 
 **Ergänzung beim Laden (Migration «v3 ohne H → v3 mit H»):** `validateV2`, `validateV3`, `cleanStats`, `cleanFluss`, `save` (Kürzen auf 200), `zustandAus` und `UiZustand` laufen über `TYPEN` (Hilfsfunktion `proTyp`). Fehlt `H` (jeder ältere Stand) oder ist es kaputt, ergibt das `emptyGame("H")` (Station 1a), `solved.H` = 0; Mauer und Reihe bleiben unberührt. `migrateV1` bleibt bewusst bei `["M", "R"]` (Version 1 kannte nur diese zwei). Ein vorhandener Stand (v1, v2, v3) bekommt `hinweise.spiele` = 1 und sieht so einmal «Neu: das Hunderter-Puzzle!»; ein leerer Stand (`emptyState`, neues Kind, Zurücksetzen) bekommt `NEUESTER_STAND` und sieht keinen Satz. Dafür importiert `storage.ts` `NEUESTER_STAND` aus dem Register (`spiele.ts`, nur Daten). **Warum kein v4:** Eine ältere App liest den v3-Stand weiter und ignoriert `H`; erst wenn sie speichert, geht der Puzzle-Fortschritt verloren (nur bei einem Rückschritt der App). Ein neuer Schlüssel hätte den ganzen Fortschritt nach dem Update vor ihr verborgen. Tests: `tests/puzzle.test.ts` (AK-17.5) und `tests/storage.test.ts`.
 
@@ -166,7 +180,7 @@ Die Abschnitte dauern auf jeder Stufe 18 s. Ohne Wahl der Eltern gilt «normal»
 
 Die Startseite baut ihre Spielkarten aus einem **Register** (`src/spiele.ts`) mit reinen Funktionen in `src/start.ts`; beide sind getypt und ohne Browser getestet (`tests/start.test.ts`).
 
-- **Register:** `SPIELE` enthält nur gebaute Spiele, heute Mustermauer (`M`), Reihenpfad (`R`) und Hunderter-Puzzle (`H`, seit Ticket 17), alle mit `pfad: true`. Feste Reihenfolge: Mustermauer, Reihenpfad, Hunderter-Puzzle, Otter-Kiosk, Otter-Uhr. `pfad: true` heisst Chip «Station k von n», Stationsbalken, Stationsname und «Pfad ansehen»; `id` ist dann ein Aufgabentyp mit Stationen in `ZO.STATIONS` (ein Test prüft das). `spielName(id)` ist die eine Quelle für den Namen (Pfad, Elternseite, Fehlertabelle); die frühere Tabelle `GAME_NAME` in `ui.ts` gibt es nicht mehr. Seit Ticket 17 trägt jeder Eintrag `seit` (Stand, mit dem das Spiel dazukam: Mauer und Reihe 1, Puzzle 2) und `artikel` («der», «die», «das»). Abgeleitet: `NEUESTER_STAND` (höchstes `seit`) und `PFAD_SPIELE` (Kürzel der Spiele mit Pfad in der Reihenfolge des Registers; Elternseite: Kacheln, Pfad-Zeilen, Fehlertabelle).
+- **Register:** `SPIELE` enthält nur gebaute Spiele, heute Mustermauer (`M`), Reihenpfad (`R`), Hunderter-Puzzle (`H`, seit Ticket 17) und Otter-Kiosk (`K`, seit Ticket 18, `seit: 3`, `artikel: "der"`, Satz «Zähle Franken und Rappen.»), alle mit `pfad: true`. Feste Reihenfolge: Mustermauer, Reihenpfad, Hunderter-Puzzle, Otter-Kiosk, Otter-Uhr. `pfad: true` heisst Chip «Station k von n», Stationsbalken, Stationsname und «Pfad ansehen»; `id` ist dann ein Aufgabentyp mit Stationen in `ZO.STATIONS` (ein Test prüft das). `spielName(id)` ist die eine Quelle für den Namen (Pfad, Elternseite, Fehlertabelle); die frühere Tabelle `GAME_NAME` in `ui.ts` gibt es nicht mehr. Seit Ticket 17 trägt jeder Eintrag `seit` (Stand, mit dem das Spiel dazukam: Mauer und Reihe 1, Puzzle 2) und `artikel` («der», «die», «das»). Abgeleitet: `NEUESTER_STAND` (höchstes `seit`) und `PFAD_SPIELE` (Kürzel der Spiele mit Pfad in der Reihenfolge des Registers; Elternseite: Kacheln, Pfad-Zeilen, Fehlertabelle).
 - **Bilder:** `bild` ist SVG als Text mit `aria-hidden="true"`, ohne feste Farben: Farben nur über die Klassen `linie`, `akzent`, `flaeche`, seit Ticket 17 auch `luecke` (gestricheltes oranges Kästchen) und `ziffer` (CSS `.ico .linie{stroke:var(--teal)}` usw.), nicht über `var()` in SVG-Attributen. Ein Test prüft: kein `#…`, kein `rgb(`, kein `<script`.
 - **`start.ts`:** `startHtml(daten, spiele = SPIELE)` liefert Kopf (`<header class="kopf">`: Plitsch, Blase, Fische, Geschenktext mit Balken, Futterkorb, Knopf «Flussfahrt» orange mit Korb-Bild nur bei offener Fahrt und Futter im Korb), die Liste `<ul class="spiele" aria-label="Spiele">` und `<nav class="erwachsene" aria-label="Für Erwachsene">` (Papierblatt, Blatt prüfen, Eltern). Je Karte `<li class="spiel" aria-labelledby="spiel-<id>">` mit `<h2 id="spiel-<id>">`; die Knöpfe tragen `aria-describedby="spiel-<id>"`. Aktionen unverändert: `data-act="start"` bzw. `data-act="pfad"` mit `data-type="<id>"`. Ohne Pfad (oder ohne Station) steht nur «Los geht’s», ganz breit (`.spiel-knoepfe.allein`). Alle Texte gehen durch `esc`.
 - **Texte:** `geschenkText` mit Fall und Einzahl («Noch 3 Fische bis zum Schal», «Noch 1 Fisch bis zur Brille», «Plitsch hat alle Geschenke!»); Stufen `GESCHENK_STUFEN` = 0, 6, 15, 30, die `ui.ts` mitbenutzt. `stationsAnteil(k, n)` = k / n in ganzen Prozent, 0 bis 100.
@@ -221,16 +235,81 @@ Je Schritt eine Stellschraube, ausser bei den Klassenwechseln 1b → 2a (Raum un
 
 **Tests:** `tests/puzzle.test.ts` (AK-17.1 bis AK-17.17: Generator je Station, Formen, Stationen und Pfad, Codes mit Fingerabdruck, Speicher, Prüfen, Hilfen, Pfeile, Fenster, Tastatur, Tokens, Vorlesen, Blatt, Startseite, Elternseite, keine feste Liste der Spiele in `ui.ts`), dazu `tests/storage.test.ts` und `tests/start.test.ts`.
 
+## Otter-Kiosk (Ticket 18)
+
+Schweizer Münzen und Noten zählen («Betrag zählen», Stationen 1a bis 3b) und Rückgeld durch Ergänzen («Rückgeld», 3c und 3d). Logik in `src/kiosk.ts` (rein, getypt), Darstellung in `src/kiosk-ui.ts`, beide über die Spielmodul-Schnittstelle (nächster Abschnitt). **Alle Beträge intern in Rappen** (ganze Zahlen).
+
+**Abhängigkeit:** `kiosk.ts` importiert aus `logic.ts` nur Typen und bekommt den Zufall als Argument (wie `puzzle.ts`); `logic.ts` importiert `KIOSK_LOGIK` und den Typ `KioskAufgabe`. `kiosk-ui.ts` importiert aus `logic.ts` und `spielansicht.ts` nur Typen, dazu `kiosk.ts` und `esc` aus `start.ts`. `logic.ts` importiert nie Oberfläche (Test).
+
+**Geld (`GELD`):** 5, 10, 20, 50 Rp. (Rappen, glatter Ring), 1, 2, 5 Fr. (Franken, Punktkranz), Noten 10, 20, 50, 100 Fr. Münzen mit echtem Durchmesser in mm (17,15 bis 31,45), Noten mit echter Breite (126 bis 144 mm, Höhe 70 mm). Höchstens 4 gleiche Stücke (`MAX_GLEICHE`).
+
+**Schreibweise, eine Quelle:** `fmtBetrag(rp, form)`: `felder` «12 Fr. 0 Rp.» (ab Klasse 2, Preisschild), `franken` «12 Fr.» (Klasse 1), `kurz` «3 Fr. 50 Rp.», «4 Fr.», «30 Rp.» (Band, Zählchips). `vorlesBetrag` «3 Franken 90» für Vorleser und Sätze. Nie ein Dezimalpunkt (Test).
+
+**Stationen** (`KIOSK_DIMS`, fett = Standard-Station, für immer fest, sonst werden K-Codes ungültig):
+
+| Id | Name | Geld | Stücke | Summe | Regel |
+|---|---|---|---|---|---|
+| 1a | Franken bis 10 | 1, 2, 5 Fr. | 2–5 | 3–10 Fr. | geordnet |
+| 1b | Franken durcheinander | gleich | 2–5 | 3–10 Fr. | durcheinander (ab hier immer) |
+| **1c** | Franken bis 20 | gleich | 3–7 | 11–20 Fr. | |
+| 2a | Rappen bis 1 Franken | 10, 20, 50 Rp. | 2–6 | 30–90 Rp. | Fr. mit 0 vorgegeben |
+| 2b | Franken und Rappen bis 5 Fr. | dazu 1, 2 Fr. | 3–7 | bis 5 Fr. | Franken und Rappen gemischt, Rappen zusammen unter 1 Fr. |
+| **2c** | Franken und Rappen bis 10 Fr. | dazu 5 Fr. | 3–8 | bis 10 Fr. | Fünfliber in jeder Aufgabe |
+| 3a | Auch 5 Rappen | dazu 5 Rp. | 3–8 | bis 10 Fr. | 5 Rp. in jeder Aufgabe, Rappen zusammen auch ab 1 Fr. |
+| 3b | Noten bis 100 Fr. | dazu Noten 10, 20, 50 Fr. | 3–8 (1–3 Noten, höchstens 7 Münzen) | 11–100 Fr. | |
+| 3c | Rückgeld bis 10 Fr. | bezahlt 5 oder 10 Fr. | – | Preis über 2 bzw. 5 Fr. | Waren Glace, Gipfeli, Apfel, Sirup, Weggli |
+| **3d** | Rückgeld bis 100 Fr. | bezahlt 20, 50, 100 Fr. | – | Preis über 10, 20 bzw. 50 Fr. | Waren Ball, Buch, Rucksack, Spielzeugboot |
+
+Je Schritt eine Stellschraube (Art, Geld, Ordnung), mit zwei benannten Ausnahmen: 1c → 2a (Klassenwechsel) und 3b → 3c (neue Art). Ein Test prüft das. `pfad.ts` und `progress.ts` brauchen keine Änderung.
+
+**Generator `genKiosk(rng, station)`:** Betrag: Stücke ziehen und verwerfen, bis die Regeln der Station gelten; Anzeige gemischt aus dem Seed, ab 1b nie zufällig schon geordnet. Rückgeld: Preis in 5-Rp.-Schritten mit Rappen, über der Mindeststufe der Bezahlung, nächster ganzer Franken unter dem Bezahlten (immer zwei Sprünge), Rückgeld > 0 und ≠ Preis. Höchstens 400 Versuche, dann Fehler wie bei den anderen Spielen. `sol` im gemeinsamen Format: Klasse 1 `[Fr.]`, sonst `[Fr., Rp.]`; Station 2a `given = [true, false]` mit `sol[0] = 0`. Damit laufen `checkTask`, Sterne, `revealed`, Tab und ←/→ ohne Änderung.
+
+**Feld am `Task`** (nur K, nichts davon wird gespeichert): `kiosk: KioskAufgabe` (`art`, `stuecke`, `geordnet`, `preis`, `bezahlt`, `ware`, `loesung`, `hilfe` mit `ordnen`, `weg`, `vorzaehlen`, `vorzBezahlt`, `spruenge`, `spruengeBezahlt`).
+
+**Eingabe und Prüfen:** `maxStellen`: Fr. 3 Ziffern, Rp. 2 (Rp. 100 oder mehr ist nicht eingebbar). `vorpruefung` vor `checkTask`: `leer` bzw. `leer2` (ein oder beide Felder leer, nie stillschweigend 0) oder `rp5` (Rappen nicht in 5er-Schritten); kein Fehler, nichts wird orange. Danach `checkTask` je Feld wie bei allen Spielen. `befund` nach «falsch», nur für Plitschs Satz, feste Reihenfolge: `preis`, `bezahlt`, `fr1` (Klasse 1), `vertauscht`, `nurFr`, `nurRp`, `beide`. Die Fehlerarten bleiben die vier bisherigen.
+
+**Hilfen:**
+- **Werkzeug** (gratis, ein und aus, `werkzeug`): «Ordnen»/«Durcheinander» (Betrag; Noten vor Münzen, nach Wert absteigend, 50 vor 20 Rp.) bzw. «Weg zeigen»/«Weg ausblenden» (Rückgeld; Band Preis → nächster Franken → Bezahltes). In Station 1a kein Knopf. `ui.ts` (`doWerkzeug`) zählt `stats.hints + 1` beim Einschalten.
+- **Hilfe Stufe 1** (`hilfe` = `kioskHilfe`): «Vorzählen» (ordnet, Zählchips mit Zwischensummen, das letzte Stück «?»), in Klasse 1 gratis, sonst 1 Hilfepunkt einmal je Aufgabe; «Sprünge zeigen» (Band mit beschrifteten Sprüngen), 1 Hilfepunkt einmal je Aufgabe. `hilfeKosten` liefert das Schild am Hilfe-Knopf (Stufe 2: 1).
+- **Stufe 2** «Aufdecken» wie bei allen Spielen über `applyHint` (erstes offenes Feld, Fr. vor Rp., nicht sicher).
+
+**Darstellung (`KIOSK_ANSICHT`):** Tresen mit Markise, Münzen als SVG mit `--d` (mm) mal `--mm`, Noten mit `--w` mal `--nm`, jedes Stück `role="img"` mit ausgeschriebenem Namen; Kauf mit Ware, Preisschild «3 Fr. 70 Rp.» und bezahltem Stück; das Band «Weg» steht im Tresen (`platz` liefert leer). Antwortfelder «Fr.» und «Rp.» (Gruppe «Antwort», Muster wie `cellHtml`). Sätze in `KIOSK_SAETZE` (mit «Feld», dazu `leer2`, `rp5`, Befund-Schlüssel, `wechsel` «Die Franken hast du. Jetzt die Rappen.» beim Wechsel ins Feld Rp.). Fenster nach dem Lösen mit `fensterZeile` («Auf dem Tresen lagen …», «Plitsch bekommt … zurück.»). Keine Farbwerte in `kiosk.ts` und `kiosk-ui.ts` (Test).
+
+**Papierblatt:** 6 Aufgaben in 2 Spalten (`.sheet .tasks.k`), schwarz-weiss, Linien «______ Fr. ______ Rp.» (Klasse 1 nur Fr.), Fuss «Fertig? Prüfe deine Beträge!». `makeSheet` fragt `LOGIK[type].blattStation`: Blatt `K3-…` (Standard 3d) hat Aufgaben 1 bis 4 aus Station 3b und 5 bis 6 aus 3d, mit dem Zufallsstart der jeweiligen Station (`K3b:<Code>/<n>`); alle anderen Blätter sind rein. `checkAll` ruft `vorpruefung` je Aufgabe: `rp5` lässt die Aufgabe offen mit Satz, `leer` läuft wie bisher als «offen».
+
+**Tokens und Stil** (`:root`, Abschnitt «Otter-Kiosk (Ticket 18)»): Farben `--muenze-silber`, `--muenze-silber-d`, `--muenze-gold`, `--muenze-gold-d`, `--note-10`, `--note-20`, `--note-50`, `--note-100`, `--note-rand`, `--tresen`, `--tresen-d`, `--markise`, `--markise-l`, `--schatten-geld`, `--orange-schrift`, `--druck`; Masse `--mm` (3,3 px je mm), `--nm` (1,2 px), `--feld-b`, `--einheit-schrift`, `--schild-schrift`, `--kiosk-max`, `--markise-h`, `--tresen-polster`, `--tresen-min`, `--geld-luecke`, `--zs-schrift`. Eigene Blöcke:
+- `@media (orientation:landscape) and (min-width:601px) and (max-height:900px)`: Markise und Tresen schlanker.
+- `@media (orientation:landscape) and (min-width:900px) and (max-height:880px)`: **zweispaltig** über die Klasse `spiel-k` (Tresen und Felder links, Plitsch, Knöpfe und Ziffernblock rechts), damit der Ziffernblock auf dem iPad quer ohne Scrollen sichtbar ist. Gilt auch für Desktop-Fenster bis 880 px Höhe.
+- Natel im einen Block `@media (max-width:600px)`: `--mm` 2,55 px, `--nm` 0,82 px, `--feld-b` 76 px, kleinere Schrift.
+- Blatt: `.sheet` setzt `--mm` 2,4 px, `--nm` 0,62 px und die Münzfarben auf `--card`/`--druck`; im Druck `--mm` 0,56 mm und `--nm` 0,24 mm.
+- `prefers-reduced-motion`: Zählchips ohne Aufleuchten.
+
+**Tests:** `tests/kiosk.test.ts` (AK-18.1 bis AK-18.18: Generator je Station, Grenzen, Stellschrauben, Eingabe, Vorprüfung, Prüfen, Befund, Hilfen und Kosten, Münzen und Noten, Blatt mit Mischung, Codes mit Fingerabdruck, Speicher, Startseite, Tokens, Wächter der Schnittstelle), dazu angepasst `tests/puzzle.test.ts`, `tests/start.test.ts`, `tests/storage.test.ts`.
+
+## Spielmodul-Schnittstelle (seit Ticket 18)
+
+Neue Spiele hängen sich über zwei getypte Register ein, statt neue Weichen in `logic.ts` und `ui.ts` zu brauchen. Heute läuft nur der Kiosk darüber; Mauer, Reihe und Puzzle bleiben auf den bisherigen Weichen (Liste `ALTE_WEICHEN = ["M", "R", "H"]`).
+
+**`SpielLogik` in `logic.ts`, Register `LOGIK: Partial<Record<TaskType, SpielLogik>>`:** `blattAnzahl`, `erzeuge(rng, station)`, `etiketten(t)`, freiwillig `blattStation(station, nr)`, `maxStellen(t, i)`, `vorpruefung(t)`, `befund(t)`, `hilfe(t)` (Stufe 1), `hilfeKosten(t)`, `werkzeug(t)`. Eingänge in `logic.ts`: `makeTask` (nach dem Zufallsstart; M, R, H verbrauchen den Zufall unverändert), `applyHint` (Stufe 1), `makeSheet` (`blattStation`), dazu die Funktionen `maxStellen` (Standard 3), `vorpruefung`, `befund`, `hilfeKosten`, `werkzeug` (Standard `null`).
+
+**`SpielAnsicht` in `src/spielansicht.ts`, Register `ANSICHT`:** `brett(t, ti, o, z)` (mit `BrettOptionen` `static`, `sol` und `BrettZustand` `aktiv`, `hinweis`), `platz`, `auftrag`, `werkzeugKnopf`, `saetze`, `startSatz(t, k)`, `wechselSatz(t, nach)`, `fensterZeile`, `blattAnleitung(sheet)`, `blattFuss`, `geloest`, `blattWahl`. Alles liefert HTML als Text, ohne DOM, wie `start.ts`.
+
+**Eingänge in `ui.ts`** (je Weiche ein Eingang vor dem bisherigen Zweig, über `ansicht(t.type)`): `platzHtml`, `helpBtnHtml`, `boardHtml`, `instruction`, `saetze`, `blattAnleitung`, Fuss des Blatts, Wahl im Bildschirm «Papierblatt» (`sheetsHtml`), `GELOEST`, Startsatz, Fensterzeile (`S.overlay.zeile`), Satz beim Feldwechsel (`wechsel()` nach `cell`, `next`, `prev`), Aktion `werkzeug` (`doWerkzeug`). `digit()` fragt `ZO.maxStellen`; `doCheck` und `checkAll` rufen `ZO.vorpruefung` vor `checkTask` und nehmen nach «falsch» `ZO.befund`, wenn es einen gibt; der Hilfe-Knopf zeigt ein Schild, wenn `ZO.hilfeKosten` nicht `null` ist. Spiele über die Schnittstelle bekommen am Spielbildschirm die Klasse `spiel-<typ>` (Kiosk `spiel-k`, für das Querformat).
+
+**Wächter-Test** (`tests/kiosk.test.ts`): Jeder Typ in `TYPEN` hat entweder `LOGIK` und `ANSICHT` oder steht in `ALTE_WEICHEN`; in `ui.ts` steht kein `"K"` und kein `K:`; `logic.ts` importiert weder `kiosk-ui`, `spielansicht`, `ui` noch `start`; `kiosk.ts` importiert aus `logic.ts` nur Typen.
+
+**Folgeticket (vorgeschlagen, nicht gebaut):** Mauer, Reihe und Puzzle auf die Schnittstelle umstellen, nach Ticket 19 und zusammen mit dem Typisieren von `ui.ts`. Bis dahin gibt es zwei Wege; der Wächter hält sie auseinander.
+
 ## Erweiterungspunkte
 
-**Neues Spiel (Tickets 18 und 19: Otter-Kiosk, Otter-Uhr; das Hunderter-Puzzle ist das erste Beispiel):**
-1. Eigenes Spielmodul nach Regel 4 (Aufgabe = Typ + Stufe + Seed): Generator, Löser (Eindeutigkeit), Prüfung, Darstellung, Druckblatt. Muster: `src/puzzle.ts` (rein, getypt, importiert aus `logic.ts` nur Typen, Zufall als Argument).
-2. **Ein Eintrag in `SPIELE`** (`src/spiele.ts`) an seinem Platz in der festen Reihenfolge, im selben Pull Request wie das Spiel, mit `seit` = nächster Stand (Kiosk 3, Uhr 4) und `artikel`. Dann sagt Plitsch einmal «Neu: …» ohne weitere Änderung, und `NEUESTER_STAND` steigt von selbst. Bild nach dem Muster oben (Klassen `linie`, `akzent`, `flaeche`, `luecke`, `ziffer`; neue Klassen mit Regel in `style.css`).
-3. Hat das Spiel Stationen (`pfad: true`): Typ-Buchstabe in `TaskType` und `TYPEN` (`logic.ts`), Eintrag in `STATIONS`, Buchstabe in `parseCode`, Zweig in `makeTask`, Anzahl in `BLATT_ANZAHL`. Speicher, Statistik, `S.game`, `eltSel`, Elternseite und Fehlertabelle folgen dann von selbst über `TYPEN` bzw. `PFAD_SPIELE`; ein fehlendes Spiel wird beim Laden leer ergänzt (Version 3 bleibt, Test wie AK-17.5). Ohne Pfad zeigt die Karte nur «Los geht’s».
-4. In `ui.ts` je Typ ergänzen: `BRETT` (Darstellung), `GELOEST` (Kachel der Elternseite) und die Weichen `instruction`, `helpBtnHtml`, `platzHtml`, `saetze`, `blattAnleitung`, Fenster nach dem Lösen, Auswahl im Papierblatt (`sheetsHtml`). Das sind heute noch `if`-Weichen bzw. Tabellen in `ui.ts`, keine Schnittstelle je Modul.
+**Neues Spiel (zum Beispiel Ticket 19, Otter-Uhr; Muster ist der Otter-Kiosk):**
+1. Eigenes Spielmodul nach Regel 4 (Aufgabe = Typ + Stufe + Seed): Generator, Löser (Eindeutigkeit), Prüfung, Darstellung, Druckblatt. Muster: `src/kiosk.ts` (Logik, rein, getypt, importiert aus `logic.ts` nur Typen, Zufall als Argument) und `src/kiosk-ui.ts` (Darstellung als HTML-Text).
+2. **Ein Eintrag in `SPIELE`** (`src/spiele.ts`) an seinem Platz in der festen Reihenfolge, im selben Pull Request wie das Spiel, mit `seit` = nächster Stand (Uhr 4) und `artikel`. Dann sagt Plitsch einmal «Neu: …» ohne weitere Änderung, und `NEUESTER_STAND` steigt von selbst. Bild nach dem Muster oben (Klassen `linie`, `akzent`, `flaeche`, `luecke`, `ziffer`; neue Klassen mit Regel in `style.css`).
+3. Hat das Spiel Stationen (`pfad: true`): Typ-Buchstabe in `TaskType` und `TYPEN` (`logic.ts`), Eintrag in `STATIONS`, Buchstabe in `parseCode`, ein Objekt `SpielLogik` im Register `LOGIK` (ersetzt den Zweig in `makeTask` und die Zahl in `BLATT_ANZAHL`, die aus `blattAnzahl` abgeleitet wird). Speicher, Statistik, `S.game`, `eltSel`, Elternseite und Fehlertabelle folgen dann von selbst über `TYPEN` bzw. `PFAD_SPIELE`; ein fehlendes Spiel wird beim Laden leer ergänzt (Version 3 bleibt, Test wie AK-17.5). Ohne Pfad zeigt die Karte nur «Los geht’s».
+4. Ein Objekt `SpielAnsicht` im Register `ANSICHT` (`src/spielansicht.ts`). `ui.ts` bleibt unverändert, ausser das Spiel braucht einen Eingang, den es noch nicht gibt (dann ein neues, freiwilliges Feld in der Schnittstelle, nie ein `if` auf den Typ). Der Wächter-Test verlangt `LOGIK` und `ANSICHT` für jeden Typ ausserhalb von `ALTE_WEICHEN`. Fehlt der Uhr etwas an `Task` (Zeiger, Stunden und Minuten), kommt es wie beim Kiosk als ein gebündeltes, nicht gespeichertes Feld dazu (`task.kiosk` als Muster); `sol` bleibt eine Liste von Zahlen je Feld.
 5. Start über die bestehende Aktion `data-act="start"` mit `data-type="<id>"`; der Test der Reihenfolge in `tests/start.test.ts` und `PFAD_SPIELE` im Test werden erweitert.
 
-**Offen für Kiosk und Uhr:** Alle Typen teilen `Task` mit `sol: number[]`, `given`, `val`, `st`. Passt der Kiosk (Geld, Auswahl) oder die Uhr (Zeiger, Stunden und Minuten) nicht dazu, entscheide ich im technischen Entwurf von #18, ob ein Spielmodul-Interface (Generator, Löser, Prüfung, Darstellung, Blatt je Modul) die Weichen aus Punkt 4 ersetzt. Vorher wird nichts davon gebaut.
+**Entschieden mit Ticket 18:** Die Spielmodul-Schnittstelle gibt es (Abschnitt oben), zuerst nur für neue Spiele. Mauer, Reihe und Puzzle laufen bis zum Folgeticket über die bisherigen `if`-Weichen und Tabellen in `ui.ts` (`BRETT`, `GELOEST`, `instruction`, `helpBtnHtml`, `platzHtml`, `saetze`, `blattAnleitung`, `sheetsHtml`).
 
 ## Entscheidungen
 
@@ -245,11 +324,14 @@ Je Schritt eine Stellschraube, ausser bei den Klassenwechseln 1b → 2a (Raum un
 | 3. Dezember 2026 | Hunderter-Puzzle: Typ `H`, eigenes reines Modul `src/puzzle.ts`, Liste `TYPEN` statt fester M/R-Listen, Speicher bleibt Version 3 mit Ergänzung beim Laden statt v4, Standard-Station von Stufe 3 für immer 3b (Architekt, Ticket 17). |
 | 4. Dezember 2026 | Satz «Neu: das Hunderter-Puzzle!» einmal auf der Startseite, gilt auch für Kiosk und Uhr (Merker `hinweise.spiele`, Feld `seit` im Register) (Michael, Ticket 17). |
 | 4. Dezember 2026 | Klasse 3 im Puzzle mit zwei Stationen 3a und 3b, der Platz 3c bleibt frei für das Tausenderbuch (Michael, Ticket 17). |
+| 4. Dezember 2026 | Otter-Kiosk: Preisschild in der Form «3 Fr. 70 Rp.», Münzen so gross wie echt, «Genau bezahlen» später (Michael, Ticket 18). |
+| 4. Dezember 2026 | Otter-Kiosk: Typ `K`, Standard-Stationen 1c, 2c, 3d für immer fest; Rp.-Feld 2 Ziffern; Blatt `K3-…` mit 1 bis 4 aus 3b und 5 bis 6 aus 3d; Fehlerarten unverändert (Koordinator, «Klärungen vor dem Bau», Ticket 18). |
+| 4. Dezember 2026 | Spielmodul-Schnittstelle `SpielLogik`/`SpielAnsicht` mit den Registern `LOGIK` und `ANSICHT`, zuerst nur für den Kiosk; Mauer, Reihe und Puzzle später in einem Folgeticket; Speicher bleibt Version 3, `K` additiv ohne Migration (Architekt, Ticket 18). |
 | 4. Dezember 2026 | Puzzle-Kästchen quadratisch mit eigener Grösse `--pz`, auf jedem Gerät mindestens 48 × 48 px, Zellen der Mauer unverändert; Station 1a mit der Zahl in der Mitte; ↑/↓ springen zum nächsten offenen Kästchen der Spalte (Koordinator mit Michael, Ticket 17). |
 
 ## Datenschutz
 
-Nichts wird übertragen, es gibt keine Drittanbieter und kein Konto. Das Datum je Aufgabe ist ein Tag ohne Uhrzeit. Das Hunderter-Puzzle speichert nur, was Mauer und Reihe auch speichern (Station, geschafft, Ergebnisse), und den Merker `hinweise.spiele` (eine kleine Zahl). Die Flussfahrt speichert nur Zahlen, Ja/Nein und kurze Kennungen (kein Zeitstempel, kein Seed, kein Verlauf der Fahrten); sie bringt keine neue Abhängigkeit und keine Bilder oder Schriften von aussen.
+Nichts wird übertragen, es gibt keine Drittanbieter und kein Konto. Das Datum je Aufgabe ist ein Tag ohne Uhrzeit. Das Hunderter-Puzzle und der Otter-Kiosk speichern nur, was Mauer und Reihe auch speichern (Station, geschafft, Ergebnisse), und den Merker `hinweise.spiele` (eine kleine Zahl). Münzen, Noten und Waren des Kiosks sind eigene SVG-Zeichnungen im Code, ohne Bilder, Schriften oder Abhängigkeiten von aussen. Die Flussfahrt speichert nur Zahlen, Ja/Nein und kurze Kennungen (kein Zeitstempel, kein Seed, kein Verlauf der Fahrten); sie bringt keine neue Abhängigkeit und keine Bilder oder Schriften von aussen.
 
 ## Offen
 
@@ -265,3 +347,7 @@ Nichts wird übertragen, es gibt keine Drittanbieter und kein Konto. Das Datum j
 - Hunderter-Puzzle: Eine ältere App (vor Ticket 17) liest den v3-Stand ohne `H` und verwirft beim Speichern den Puzzle-Fortschritt und `hinweise.spiele` (bewusst in Kauf genommen, nur bei einem Rückschritt der App).
 - Hunderter-Puzzle: Kästchen und Pfeil-Schildchen mit dem Finger, Lesbarkeit der kleinen Tafel für das Kind, Fenster auf dem iPad quer und Druck auf A4 (13 mm) sind nur am echten iPad bzw. auf Papier prüfbar.
 - Hunderter-Puzzle: Typcheck, Tests und Build prüft nur die Pipeline (in der Cloud-Sitzung sind keine Pakete installierbar).
+- Otter-Kiosk: Eine ältere App (vor Ticket 18) liest den v3-Stand weiter und verwirft beim Speichern `K` (wie bei `H`, nur bei einem Rückschritt der App).
+- Otter-Kiosk: Lesbarkeit der kleinsten Münzen (Natel 5 Rp. etwa 44 px), Erkennen der Münzen, Vorzählen mit dem Kind, iPad quer ohne Scrollen (zweispaltig) und Druck auf A4 sind nur am echten iPad, mit dem Kind bzw. auf Papier prüfbar. Typcheck, Tests und Build prüft nur die Pipeline.
+- Otter-Kiosk: Die Tasten ↑/↓ gelten in `ui.ts` nur für `H`; Ticket 24 (Pfeiltasten) ist noch nicht auf `main`, sein Teil für den Kiosk kommt mit dem Rebase.
+- Zwei Wege bis zum Folgeticket: Mauer, Reihe und Puzzle über die alten Weichen in `ui.ts`, der Kiosk über `LOGIK`/`ANSICHT`.

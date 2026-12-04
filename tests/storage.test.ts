@@ -17,7 +17,7 @@ describe("AK-1.1 Speicherformat Version 2 und Migration", () => {
     expect(s.M.station).toBe("2c");
     expect(s.R.station).toBe("1c");
     expect(s.fish).toBe(12);
-    expect(s.stats).toEqual({ solved: { M: 14, R: 9, H: 0 }, errors: { zehner: 5, knapp: 1, dreher: 0, andere: 2 }, hints: 6 });
+    expect(s.stats).toEqual({ solved: { M: 14, R: 9, H: 0, K: 0 }, errors: { zehner: 5, knapp: 1, dreher: 0, andere: 2 }, hints: 6 });
     expect(s.baseUrl).toBe("https://goerks.github.io/zahlenotter/");
     expect(s.adaptive).toBe(true);
     expect(s.M.geschafft).toEqual([]);
@@ -216,10 +216,10 @@ describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
   });
   it("AK-13.1: zustandAus(S) enthält version 3, Fische, Korb, alle Felder der Flussfahrt und das Tempo (T-13.1.8)", () => {
     const st = validateV3(JSON.parse(v3()))!;
-    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H }, fluss: st.fluss, hinweise: st.hinweise, screen: "home", tasks: [] };
+    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K }, fluss: st.fluss, hinweise: st.hinweise, screen: "home", tasks: [] };
     const z = Store.zustandAus(S);
     expect(z).toEqual(st);
-    expect(Object.keys(z).sort()).toEqual(["H", "M", "R", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "stats", "version"]);
+    expect(Object.keys(z).sort()).toEqual(["H", "K", "M", "R", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "stats", "version"]);
     expect(Object.keys(z.fluss).sort()).toEqual(["entdeckt", "fahrten", "frueh", "gegessen", "gezaehlt", "gezaehltRichtig", "offen", "tempo"]);
     expect(JSON.stringify(z)).not.toContain("screen");
   });
@@ -364,7 +364,7 @@ describe("AK-13.17 Datenschutz: nur Zahlen und Ja/Nein", () => {
     save(st, m);
     const raw = JSON.parse(m.data[KEY_V3]);
     for (const [k, v] of Object.entries(raw.fluss)) {
-      if (k === "offen") expect(["", "M", "R", "H"]).toContain(v);
+      if (k === "offen") expect(["", "M", "R", "H", "K"]).toContain(v);
       else if (k === "tempo") expect(["", "gemuetlich", "normal", "flott"]).toContain(v);
       else expect(typeof v).toBe("number");
     }

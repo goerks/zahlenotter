@@ -10,6 +10,7 @@ import * as Copy from "./copy";
 import * as Fluss from "./fluss-ui";
 import * as Start from "./start";
 import { esc } from "./start";
+import { ANSICHT } from "./spielansicht";
 import { feldSenkrecht } from "./navigation";
 import { spielName, PFAD_SPIELE, NEUESTER_STAND } from "./spiele";
 import "./style.css";
@@ -36,6 +37,8 @@ import "./style.css";
     futter: 0, fluss: Store.emptyFluss(), hinweise: Store.emptyHinweise(), flussWahl: null, flussSpiel: "M", korbSatz: false,
     // Satz «Neu: das Hunderter-Puzzle!» (Ticket 17): steht gerade auf der Startseite (leer = nein)
     neuSatz: "",
+    // Hilfe oder Werkzeug eben benutzt (Ticket 18, Nachbesserung): gilt nur für das nächste Zeichnen des Bretts
+    brettFrisch: false,
     // Testmodus der Flussfahrt, nur über die Adresse …/#fluss (für Michael, kein Knopf für das Kind): nichts wird gebucht
     flussTest: false, testTempo: null,
   };
@@ -105,6 +108,9 @@ import "./style.css";
   const costBadge = (cost) => `<span class="badge${cost ? " cost" : ""}">${cost ? "1 Hilfepunkt" : "gratis"}</span>`;
 
   // ---------- Bretter ----------
+  // Spiele über die Schnittstelle (Ticket 18, zuerst der Otter-Kiosk): je Weiche ein Eingang vor dem bisherigen Zweig
+  const ansicht = (type) => ANSICHT[type] || null;
+  const brettZustand = (ti) => ({ aktiv: S.active && S.active.t === ti ? S.active.i : null, hinweis: S.hintCell && S.hintCell.t === ti ? S.hintCell.i : null, frisch: S.brettFrisch });
   function cellHtml(t, ti, i, o) {
     let cls = "cell", txt = "", interactive = false;
     if (!o.static && t.eq) { if (t.eq.known.includes(i)) cls += " eqk"; if (t.eq.cell === i) cls += " eqt"; }
@@ -172,6 +178,7 @@ import "./style.css";
   // Freier Platz über dem Brett (Ticket 5, Variante B1): Mauer mit Rechnung, Puzzle mit Legende; der Platz bleibt
   // frei, damit das Brett nicht springt. Die Reihe hat keinen Platz.
   function platzHtml(t) {
+    if (ansicht(t.type)) return ansicht(t.type).platz(t);
     if (t.type === "H") {
       const legende = t.pfeileOn ? '<div class="rechnung legende" role="status" aria-label="Nach rechts plus 1, nach unten plus 10">→ <span class="k">+1</span> ↓ <span class="k">+10</span></div>' : "";
       return `<div class="rechnung-platz">${legende}</div>`;
@@ -185,6 +192,7 @@ import "./style.css";
     return `<div class="rechnung-platz">${inner}</div>`;
   }
   function helpBtnHtml(t) {
+    if (ansicht(t.type)) return ansicht(t.type).werkzeugKnopf(t);
     if (t.type === "H") {
       return t.pfeileOn
         ? `<button class="btn alt on" data-act="pfeile" aria-pressed="true">${pfeilIcon}<span>Pfeile ausblenden</span></button>`
@@ -200,9 +208,10 @@ import "./style.css";
     return `<button class="btn alt" data-act="eq" aria-pressed="false">${eqIcon}<span>Rechnung zeigen</span>${target ? costBadge(ZO.eqCost(t, target.cell)) : ""}</button>`;
   }
   const BRETT = { M: mauerHtml, R: reiheHtml, H: puzzleHtml };
-  const boardHtml = (t, ti, o) => BRETT[t.type](t, ti, o || {});
+  const boardHtml = (t, ti, o) => (ansicht(t.type) ? ansicht(t.type).brett(t, ti, o || {}, brettZustand(ti)) : BRETT[t.type](t, ti, o || {}));
   const instruction = (t) =>
-    t.type === "M"
+    ansicht(t.type) ? ansicht(t.type).auftrag(t)
+    : t.type === "M"
       ? t.level === 1 ? "Zähle die zwei Steine unten zusammen – das ergibt den Stein darüber." : "Jeder Stein ist die Summe der zwei Steine darunter. Manchmal musst du abziehen!"
       : t.type === "H" ? (t.level === 1 ? "Ein Stück aus dem Zwanzigerfeld. Fülle die leeren Kästchen aus." : "Ein Stück aus der Hundertertafel. Fülle die leeren Kästchen aus.")
       : t.text;
@@ -215,7 +224,7 @@ import "./style.css";
     leer: "Fülle erst alle leeren Kästchen aus, dann prüfe ich.", fast: "Fast! Die orangen Kästchen stimmen noch nicht.", knapp: " Ganz knapp daneben. Zähle nochmal nach.",
     tippen: "Trage die Zahlen von deinem Papierblatt ein. Tippe ein leeres Kästchen an.", blatt: "Tippe ein leeres Kästchen an und gib deine Zahl vom Papier ein.",
   };
-  const saetze = (type) => (type === "H" ? SAETZE_KAESTCHEN : SAETZE_FELD);
+  const saetze = (type) => (ansicht(type) ? ansicht(type).saetze : type === "H" ? SAETZE_KAESTCHEN : SAETZE_FELD);
 
   function padHtml(allowNext) {
     let h = `<div class="pad${allowNext ? " sticky" : ""}">`;
@@ -249,6 +258,7 @@ import "./style.css";
         <div class="chip">${fishIcon()} +${o.stars} Fische</div>
         ${o.tafel ? tafelHtml(t) : ""}
         ${o.rule ? `<p>Die Regel war: <b>${esc(o.rule)}</b></p>` : ""}
+        ${o.zeile ? `<p>${o.zeile}</p>` : ""}
         ${o.note ? `<p class="chip" style="background:var(--green-l)">${esc(o.note)}</p>` : ""}
         ${o.gift ? `<p class="chip" style="background:#FFF3CF">Neues Geschenk: ${o.gift}!</p>` : ""}
         <div style="margin-top:14px"><button class="btn orange" data-act="continue">Weiter</button></div></div></div>`;
@@ -258,12 +268,13 @@ import "./style.css";
         <h2>Das war knifflig!</h2><p style="margin:8px 0 14px">Magst du eine leichtere Aufgabe oder eine kleine Pause?</p>
         <div class="stack"><button class="btn" data-act="angebotEasy">Leichtere Aufgabe</button><button class="btn alt" data-act="angebotPause">Pause</button><button class="btn alt" data-act="angebotWeiter">Weiter so</button></div></div></div>`;
     }
-    return `<div class="noprint">
+    // Spiele über die Schnittstelle bekommen eine eigene Klasse (Ticket 18: iPad quer zweispaltig, siehe style.css)
+    return `<div class="noprint${ansicht(t.type) ? " spiel-" + t.type.toLowerCase() : ""}">
       <div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><div class="dots" aria-label="Fortschritt">${dots}</div><span class="chip">${fishIcon()} ${S.fish}</span></div>
       <div class="banner">${esc(instruction(t))}</div>
       <div class="stage">${platzHtml(t)}${boardHtml(t, 0)}</div>
       <div class="coach">${otter(S.mood, stageOf(S.fish), 84)}<div class="bubble msg">${esc(S.msg)}</div></div>
-      <div class="tools">${helpBtnHtml(t)}<button class="btn alt" data-act="hint">${bulb} Hilfe</button><button class="btn orange" data-act="check">Prüfen</button></div>
+      <div class="tools">${helpBtnHtml(t)}<button class="btn alt" data-act="hint">${bulb} Hilfe${ZO.hilfeKosten(t) != null ? costBadge(ZO.hilfeKosten(t)) : ""}</button><button class="btn orange" data-act="check">Prüfen</button></div>
       ${padHtml()}<div class="code-tag"><span>Aufgabe ${t.code} · ${esc(ZO.stationInfo(t.type, t.station).name)}</span>${copyBtn("task", t.code, "Code kopieren")}</div>${ov}</div>`;
   }
 
@@ -349,6 +360,7 @@ import "./style.css";
   }
   // Anleitung auf dem Blatt je Typ; das Puzzle mit der Legende in Worten (keine Tafel, sie verriete die Lösung)
   function blattAnleitung(sheet) {
+    if (ansicht(sheet.type)) return ansicht(sheet.type).blattAnleitung(sheet);
     if (sheet.type === "M") return '<p class="instr">Jeder Stein ist die Summe der zwei Steine darunter. Schreibe die fehlenden Zahlen in die leeren Steine.</p>';
     if (sheet.type === "H") return `<p class="instr">Jedes Teil ist ein Stück aus ${sheet.level === 1 ? "dem Zwanzigerfeld" : "der Hundertertafel"}. Schreibe die fehlenden Zahlen in die leeren Kästchen.</p><div class="blatt-legende"><span>→ 1 mehr</span><span>↓ 10 mehr</span></div>`;
     return '<p class="instr">Fülle die leeren Kästchen aus.</p>';
@@ -362,13 +374,13 @@ import "./style.css";
     return `<section class="sheet"><header><div><h2>Zahlenotter · ${name}</h2><div class="small">Stufe ${sheet.level} · Name: ______________________</div></div><div class="code">${sheet.code}</div></header>
       ${blattAnleitung(sheet)}
       <div class="tasks ${sheet.type.toLowerCase()}">${tasks}</div>
-      <footer>${qr}<div><b>Fertig? Prüfe deine Zahlen!</b><br>Scanne den QR-Code oder gib den Code <b>${sheet.code}</b> in Zahlenotter ein.</div></footer></section>`;
+      <footer>${qr}<div><b>${ansicht(sheet.type) ? ansicht(sheet.type).blattFuss : "Fertig? Prüfe deine Zahlen!"}</b><br>Scanne den QR-Code oder gib den Code <b>${sheet.code}</b> in Zahlenotter ein.</div></footer></section>`;
   }
 
   function sheetsHtml() {
     const seg = (cur, key, vals) => `<div class="seg">${vals.map(([v, l]) => `<button class="pill${cur === v ? " on" : ""}" style="flex:0 0 auto;padding:0 18px" data-act="${key}" data-v="${v}">${l}</button>`).join("")}</div>`;
     return `<div class="noprint"><div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><h2>Papierblatt</h2><span></span></div>
-      <div class="panel"><div class="grid2"><div><b>Übung</b>${seg(S.sheetType, "sheetType", [["M", "Mustermauer (4 Mauern)"], ["R", "Reihenpfad (6 Reihen)"], ["H", "Hunderter-Puzzle (8 Teile)"]])}</div>
+      <div class="panel"><div class="grid2"><div><b>Übung</b>${seg(S.sheetType, "sheetType", [["M", "Mustermauer (4 Mauern)"], ["R", "Reihenpfad (6 Reihen)"], ["H", "Hunderter-Puzzle (8 Teile)"], ...Object.entries(ANSICHT).map(([id, a]) => [id, a.blattWahl])])}</div>
       <div><b>Stufe</b>${seg(S.sheetLevel, "sheetLevel", [[1, "Stufe 1"], [2, "Stufe 2"], [3, "Stufe 3"]])}</div></div>
       <div class="row wrap" style="margin-top:14px"><button class="btn" data-act="genSheet">Neues Blatt erzeugen</button>
       ${S.sheet ? `<button class="btn alt" data-act="print">Drucken</button><button class="btn alt" data-act="toggleSol">${S.showSol ? "Lösung ausblenden" : "Lösung anzeigen (Eltern)"}</button><button class="btn orange" data-act="checkSheet">Am Tablet prüfen</button>` : ""}</div>
@@ -426,6 +438,7 @@ import "./style.css";
     return `<div class="schalter-zeile"><button class="schalter" role="switch" aria-checked="${S.adaptive ? "true" : "false"}" aria-describedby="schalter-regel" data-act="adaptive"><span class="spur" aria-hidden="true"></span><span>Automatisch weiterkommen: <span class="zustand">${S.adaptive ? "an" : "aus"}</span></span></button><span class="small muted" id="schalter-regel">4 von 5 Aufgaben sicher = nächste Station</span></div>`;
   }
   const GELOEST = { M: "Mauern gelöst", R: "Reihen gelöst", H: "Puzzles gelöst" };
+  for (const [id, a] of Object.entries(ANSICHT)) GELOEST[id] = a.geloest;
   function parentsHtml() {
     const e = S.stats.errors, totE = Object.values(e).reduce((a, b) => a + b, 0);
     const top = Object.entries(e).sort((a, b) => b[1] - a[1])[0];
@@ -505,6 +518,7 @@ import "./style.css";
     const y = window.scrollY;
     const map = { home: homeHtml, pfad: pfadHtml, play: playHtml, summary: summaryHtml, sheets: sheetsHtml, code: codeHtml, check: checkHtml, parents: parentsHtml };
     $app.innerHTML = map[S.screen]() + extrasHtml();
+    S.brettFrisch = false; // Zählchips leuchten und das Band «Weg» wird angesagt nur einmal, gleich nach Hilfe oder Werkzeug
     if (S.screen === "home" && S.korbSatz && !S.hinweise.korb) { S.hinweise.korb = true; save(); }
     if (S.screen === "home" && S.neuSatz && S.hinweise.spiele < NEUESTER_STAND) { S.hinweise.spiele = NEUESTER_STAND; save(); }
     window.scrollTo(0, y);
@@ -531,14 +545,15 @@ import "./style.css";
     // Übt das Kind nicht eine bestimmte Station, folgt die Einheit der aktuellen Station (auch nach einem Aufstieg).
     let station = se.practice ? se.station : S.game[type].station;
     if (se.easy) { station = P.leichtereStation(type, station); se.easy = false; }
-    const info = ZO.stationInfo(type, station);
-    const code = ZO.makeCode(type, info.level, station);
-    const t = ZO.makeTask(type, info.level, code.split("-")[1], station);
+    // Keine Aufgabe doppelt in der Einheit (Ticket 18, AK-18.19), auch nach «Leichtere Aufgabe»
+    const { code, task: t } = ZO.ziehAufgabe(type, station, se.schluessel);
+    se.schluessel.push(ZO.aufgabenSchluessel(t));
     t.code = code;
     S.tasks = [t]; S.active = null; step(1); S.hintCell = null; S.overlay = null;
     // Puzzle (Ticket 17, Nachbesserung): am Start ist das Kästchen aktiv, das die Hilfe 1 wählen würde (neben der gegebenen Zahl)
     if (type === "H") { const k = ZO.startKaestchen(t); if (k != null) S.active = { t: 0, i: k }; }
     S.mood = "happy";
+    if (ansicht(type)) { S.msg = ansicht(type).startSatz(t, S.session.stars.length); return; }
     const startSaetze = type === "H"
       ? [`Du schaffst das! Fang bei einem Kästchen neben der ${t.sol[t.given.indexOf(true)]} an.`, "Los geht’s! Tipp ein leeres Kästchen an und gib die Zahl ein.", "Schau zuerst auf die Zahl, die schon dasteht."]
       : ["Du schaffst das! Fang bei einem Feld an, das du kennst.", "Los geht’s! Tipp ein Feld an und gib die Zahl ein.", "Schau erst, wo du schon etwas ausrechnen kannst."];
@@ -546,7 +561,7 @@ import "./style.css";
   }
   function startSession(type, station) {
     const front = S.game[type].station;
-    S.session = { type, total: 5, stars: [], station: station || front, practice: !!station && station !== front, easy: false, offered: false };
+    S.session = { type, total: 5, stars: [], station: station || front, practice: !!station && station !== front, easy: false, offered: false, schluessel: [] };
     S.offerDue = false; S.angebot = false;
     S.screen = "play";
     newTask();
@@ -558,7 +573,7 @@ import "./style.css";
     if (t.st[a.i] === "ok" || t.given[a.i]) return;
     if (t.st[a.i] === "bad") { t.st[a.i] = ""; t.val[a.i] = ""; } // falsche Zahl wird ersetzt, nicht erweitert
     if (t.val[a.i] === "0") t.val[a.i] = d;
-    else if (t.val[a.i].length < 3) t.val[a.i] += d;
+    else if (t.val[a.i].length < ZO.maxStellen(t, a.i)) t.val[a.i] += d;
     S.hintCell = null;
   }
   function backspace() {
@@ -581,11 +596,14 @@ import "./style.css";
   }
   function doCheck() {
     const t = S.tasks[0];
+    // Vorprüfung (Ticket 18): leeres Feld oder Rappen nicht in 5er-Schritten ist kein Fehler, nichts wird orange
+    const vp = ZO.vorpruefung(t);
+    if (vp) { S.msg = saetze(t.type)[vp]; S.mood = "think"; return; }
     const r = ZO.checkTask(t);
     if (r.status === "incomplete") { S.msg = saetze(t.type).leer; S.mood = "think"; return; }
     recordErrors(r.errs);
     t.hintStage = 0; S.hintCell = null;
-    if (r.status === "wrong") { S.msg = errMsg(r.errs, t.type); S.mood = "oops"; S.active = null; const b = blanksList().find(([, i]) => t.st[i] === "bad"); if (b) S.active = { t: b[0], i: b[1] }; save(); return; }
+    if (r.status === "wrong") { const bf = ZO.befund(t); S.msg = bf ? saetze(t.type)[bf] : errMsg(r.errs, t.type); S.mood = "oops"; S.active = null; const b = blanksList().find(([, i]) => t.st[i] === "bad"); if (b) S.active = { t: b[0], i: b[1] }; save(); return; }
     // geloest
     const stars = ZO.starsOf(t), type = t.type;
     verdienen(stars); S.stats.solved[type]++; S.session.stars.push(stars);
@@ -605,13 +623,14 @@ import "./style.css";
     S.offerDue = !S.session.offered && S.session.stars.length < S.session.total && P.angebotFaellig(S.session.stars);
     if (type === "R") t.showSteps.fill(true);
     S.mood = "cheer"; S.msg = OKMSG[stars - 1] || OKMSG[0]; S.active = null;
-    S.overlay = { stars, rule: type === "R" && !t.announced ? t.rule : null, note, gift: nowStage > prevStage ? GIFTS[nowStage - 1] : "", tafel: type === "H" };
+    S.overlay = { stars, rule: type === "R" && !t.announced ? t.rule : null, note, gift: nowStage > prevStage ? GIFTS[nowStage - 1] : "", tafel: type === "H", zeile: ansicht(type) ? ansicht(type).fensterZeile(t) : "" };
     save();
   }
   function doHint() {
     const t = S.tasks[0];
     const r = ZO.applyHint(t);
     S.stats.hints++;
+    S.brettFrisch = true;
     S.msg = r.text; S.mood = "think";
     S.hintCell = r.cell != null ? { t: 0, i: r.cell } : null;
     if (t.hintStage === 0 && r.cell != null) { // Feld wurde aufgedeckt
@@ -637,6 +656,16 @@ import "./style.css";
     S.msg = r.text; S.mood = "think";
     save();
   }
+  // Werkzeugknopf der Spiele über die Schnittstelle (Ticket 18: «Ordnen» bzw. «Weg zeigen», gratis)
+  function doWerkzeug() {
+    const t = S.tasks[0];
+    const r = ZO.werkzeug(t);
+    if (!r) return;
+    if (r.on) S.stats.hints++;
+    S.brettFrisch = true;
+    S.msg = r.text; S.mood = r.on ? "think" : "happy";
+    save();
+  }
   function doEq() {
     const t = S.tasks[0];
     if (t.eq) { ZO.hideEquation(t); S.msg = "Die Rechnung ist weg. Du kannst sie wieder zeigen, wenn du willst."; S.mood = "happy"; return; }
@@ -648,7 +677,11 @@ import "./style.css";
   function checkAll() {
     const sh = S.sheet, res = [];
     let allErrs = [], solvedAll = true;
+    let vorSatz = "";
     sh.tasks.forEach((t) => {
+      // Vorprüfung (Ticket 18): Rappen nicht in 5er-Schritten lässt die Aufgabe offen, ohne Fehler
+      const vp = ZO.vorpruefung(t);
+      if (vp && !vp.startsWith("leer")) { vorSatz = saetze(sh.type)[vp]; res.push("open"); return; }
       const r = ZO.checkTask(t);
       allErrs = allErrs.concat(r.errs);
       res.push(r.status === "incomplete" ? "open" : r.status === "ok" ? "ok" : "bad");
@@ -665,6 +698,7 @@ import "./style.css";
       } else S.msg = "Alles richtig!";
       S.mood = "cheer";
     } else if (res.includes("bad")) { S.msg = errMsg(allErrs, sh.type); S.mood = "oops"; }
+    else if (vorSatz) { S.msg = vorSatz; S.mood = "think"; }
     else { S.msg = "Einige Aufgaben sind noch offen. Trage alle Zahlen ein."; S.mood = "think"; }
     save();
   }
@@ -677,6 +711,13 @@ import "./style.css";
     return true;
   }
 
+  // Satz beim Wechsel des Felds (Ticket 18, Kiosk: «Die Franken hast du. Jetzt die Rappen.»), nur im Spiel
+  function wechsel() {
+    const a = S.active, t = a && S.tasks[a.t];
+    if (S.screen !== "play" || !t || !ansicht(t.type)) return;
+    const m = ansicht(t.type).wechselSatz(t, a.i);
+    if (m) { S.msg = m; S.mood = "happy"; }
+  }
   function act(a, d) {
     switch (a) {
       case "copy": doCopy(d.kind, d.text); break;
@@ -711,15 +752,16 @@ import "./style.css";
       case "flussJa": if (S.fluss.offen && S.futter > 0) { S.flussTest = false; S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
       case "flussSpaeter": S.flussWahl = "spaeter"; break;
       case "tempo": if (Store.TEMPI.includes(d.v)) { S.fluss = { ...S.fluss, tempo: d.v }; save(); } break;
-      case "cell": S.active = { t: +d.t, i: +d.i }; break;
+      case "cell": S.active = { t: +d.t, i: +d.i }; wechsel(); break;
       case "key": digit(d.d); break;
       case "back": backspace(); break;
-      case "next": step(1); break;
-      case "prev": step(-1); break;
+      case "next": step(1); wechsel(); break;
+      case "prev": step(-1); wechsel(); break;
       case "hint": doHint(); break;
       case "arcs": doArcs(); break;
       case "pfeile": doPfeile(); break;
       case "eq": doEq(); break;
+      case "werkzeug": doWerkzeug(); break;
       case "check": doCheck(); break;
       case "continue":
         S.overlay = null;

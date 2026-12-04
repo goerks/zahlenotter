@@ -261,7 +261,7 @@ describe("AK-17.5 Speicher", () => {
     expect(s.fluss).toEqual(roh.fluss);
     expect(s.fish).toBe(23);
     expect(s.futter).toBe(7);
-    expect(s.stats.solved).toEqual({ M: 14, R: 9, H: 0 });
+    expect(s.stats.solved).toEqual({ M: 14, R: 9, H: 0, K: 0 }); // K ab Ticket 18
     expect(s.H).toEqual(Store.emptyGame("H"));
     expect(s.hinweise).toEqual({ korb: true, ersteFahrt: true, spiele: 1 });
     expect(m.data[Store.KEY_V3]).toBe(altV3); // Laden schreibt nichts
@@ -559,7 +559,7 @@ describe("AK-17.10 Fenster nach dem Lösen", () => {
     expect(ZO.tafelLabel(kreuz47())).toBe("Hundertertafel: dein Teil liegt bei 37, 46, 47, 48, 57");
     expect(ZO.tafelLabel(task("1a", seedOf(1)))).toMatch(/^Zwanzigerfeld: dein Teil liegt bei \d+, \d+, \d+$/);
     expect(ui).toContain('<p class="tafel-satz">So liegt dein Teil ${t.tafel.raum === 20 ? "im Zwanzigerfeld" : "in der Hundertertafel"}.</p>');
-    expect(ui).toContain('tafel: type === "H" };');
+    expect(ui).toContain('tafel: type === "H", zeile: ansicht(type) ? ansicht(type).fensterZeile(t) : "" };'); // Zeile ab Ticket 18
     expect(ui).toContain('${o.tafel ? tafelHtml(t) : ""}');
     expect(ui).toContain('if (S.overlay) { if (e.key === "Enter") act("continue", {}); return; }');
   });
@@ -597,7 +597,8 @@ describe("AK-17.11 Bedienung und Tastatur", () => {
     expect(ui).toContain('else if (e.key === "ArrowUp" || e.key === "ArrowDown") {');
     expect(ui).toContain('const j = ZO.nachbarPuzzle(t, a.i, richtung);');
     expect(ui).toContain('if (j != null) { act("cell", { t: a.t, i: j }); feldZeigen(); return; }');
-    expect(ui).toContain("else if (t.val[a.i].length < 3) t.val[a.i] += d;");
+    expect(ui).toContain("else if (t.val[a.i].length < ZO.maxStellen(t, a.i)) t.val[a.i] += d;"); // Ticket 18: Standard 3
+    expect(ZO.maxStellen(ZO.makeTask("H", 2, "K7P2Q"), 0)).toBe(3);
     expect(ui).toContain('else if (e.key === "ArrowRight" || e.key === "Tab") { e.preventDefault(); act("next", {}); }');
   });
 });
@@ -684,7 +685,7 @@ describe("AK-17.14 Papierblatt und QR", () => {
     for (const t of a.tasks) { expect(t.given.filter(Boolean)).toHaveLength(1); expect(ZO.loesePuzzle(t)).toEqual(t.sol); }
     expect(ZO.makeSheet("M2-K7P2Q")!.tasks).toHaveLength(4);
     expect(ZO.makeSheet("R2-K7P2Q")!.tasks).toHaveLength(6);
-    expect(ZO.BLATT_ANZAHL).toEqual({ M: 4, R: 6, H: 8 });
+    expect(ZO.BLATT_ANZAHL).toEqual({ M: 4, R: 6, H: 8, K: 6 });
   });
   it("AK-17.14: QR mit Adresse und Code; der Code der Adresse ergibt dieselben 8 Teile (T-17.14.2)", () => {
     const sh = ZO.makeSheet("H3-K7P2Q")!;
@@ -738,12 +739,13 @@ describe("AK-17.15 Startseite", () => {
     expect(css).toContain(".ico .ziffer{fill:var(--ink)}");
   });
   it("AK-17.15: Satz «Neu: das Hunderter-Puzzle!» einmal; neues Kind und Zurücksetzen sehen ihn nicht", () => {
-    expect(SPIELE.map((s) => s.seit)).toEqual([1, 1, 2]);
-    expect(NEUESTER_STAND).toBe(2);
-    expect(neuSatz(1)).toBe("Neu: das Hunderter-Puzzle!");
-    expect(neuSatz(2)).toBe("");
+    // Ticket 18: der Otter-Kiosk kam mit Stand 3 dazu; der Satz zum Puzzle allein gilt für das Register bis Ticket 17
+    expect(SPIELE.map((s) => s.seit)).toEqual([1, 1, 2, 3]);
+    expect(NEUESTER_STAND).toBe(3);
+    expect(neuSatz(1, SPIELE.slice(0, 3))).toBe("Neu: das Hunderter-Puzzle!");
+    expect(neuSatz(2, SPIELE.slice(0, 3))).toBe("");
     expect(neuSatz(5)).toBe("");
-    const mehr = [...SPIELE, { ...SPIELE[2], id: "K", name: "Otter-Kiosk", seit: 3, artikel: "der" as const }, { ...SPIELE[2], id: "U", name: "Otter-Uhr", seit: 4, artikel: "die" as const }];
+    const mehr = [...SPIELE, { ...SPIELE[2], id: "U", name: "Otter-Uhr", seit: 4, artikel: "die" as const }];
     expect(neuSatz(1, mehr)).toBe("Neu: das Hunderter-Puzzle, der Otter-Kiosk und die Otter-Uhr!");
     expect(neuSatz(3, mehr)).toBe("Neu: die Otter-Uhr!");
     // Speicher: alter Stand ohne Merker = 1 (Satz kommt), neues Kind und Zurücksetzen = neuester Stand (kein Satz)
@@ -765,7 +767,7 @@ describe("AK-17.15 Startseite", () => {
 
 describe("AK-17.16 Elternseite", () => {
   it("AK-17.16: Kachel «Puzzles gelöst», Pfad und Fehlertabelle über die Register-Liste (T-17.16.1)", () => {
-    expect(PFAD_SPIELE).toEqual(["M", "R", "H"]);
+    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K"]);
     expect(ui).toContain('const GELOEST = { M: "Mauern gelöst", R: "Reihen gelöst", H: "Puzzles gelöst" };');
     expect(ui).toContain("${PFAD_SPIELE.map((id) => `<div class=\"stat\"><b>${S.stats.solved[id]}</b>${GELOEST[id]}</div>`).join(\"\")}");
     expect(ui).toContain("${PFAD_SPIELE.map(pfadZeile).join(\"\")}");
@@ -773,7 +775,7 @@ describe("AK-17.16 Elternseite", () => {
     expect(ui).toContain("<td>${spielName(type)} ${k + 1}</td>");
     expect(ui).toContain("verdienen(stars); S.stats.solved[type]++;");
     expect(spielName("H")).toBe("Hunderter-Puzzle");
-    expect(Store.emptyStats().solved).toEqual({ M: 0, R: 0, H: 0 });
+    expect(Store.emptyStats().solved).toEqual({ M: 0, R: 0, H: 0, K: 0 });
   });
   it("AK-17.16: Station festlegen gilt auch für das Puzzle (Auswahl station-H)", () => {
     expect(ui).toContain('const typ = b && b.startsWith("station-") ? b.slice(8) : "";');
@@ -783,7 +785,7 @@ describe("AK-17.16 Elternseite", () => {
 
 describe("AK-17.17 Bestehendes bleibt", () => {
   it("AK-17.17: keine feste Liste der Spiele mehr in ui.ts (TYPEN bzw. Register)", () => {
-    expect(ZO.TYPEN).toEqual(["M", "R", "H"]);
+    expect(ZO.TYPEN).toEqual(["M", "R", "H", "K"]);
     expect(ui).not.toMatch(/\[\s*"M",\s*"R"\s*\]/);
     for (const m of ui.matchAll(/\{ M: [^{}]*\}/g)) expect(m[0], m[0]).toContain("H:");
   });

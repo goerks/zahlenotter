@@ -2,7 +2,9 @@
    Alles bleibt nur auf dem Gerät. Die alten Schlüssel (v2, v1) werden nie verändert oder gelöscht,
    damit eine ältere Fassung der App ihren Stand weiter findet.
    Ticket 17: das Hunderter-Puzzle (H) kommt additiv in Version 3 dazu, ohne neuen Schlüssel. Fehlt H (jeder
-   ältere Stand) oder ist es kaputt, wird es beim Laden leer ergänzt; Mauer und Reihe bleiben unberührt. */
+   ältere Stand) oder ist es kaputt, wird es beim Laden leer ergänzt; Mauer und Reihe bleiben unberührt.
+   Ticket 18: der Otter-Kiosk (K) kommt genauso additiv dazu (Version 3 bleibt, keine Migration nötig). Bekannte Grenze wie
+   bei H: Eine ältere Fassung der App liest den Stand weiter, verwirft aber beim Speichern K. */
 import type { ErrorKind, Level, TaskType } from "./logic";
 import { STATIONS, TYPEN, standardStation, stationIndex } from "./logic";
 import { NEUESTER_STAND } from "./spiele";
@@ -37,6 +39,8 @@ export interface StateV2 {
   R: GameProgress;
   /** Hunderter-Puzzle (Ticket 17); in echten v2-Ständen fehlt es und wird leer ergänzt */
   H: GameProgress;
+  /** Otter-Kiosk (Ticket 18); in älteren Ständen fehlt er und wird leer ergänzt */
+  K: GameProgress;
 }
 /** Tempo der Flussfahrt (Elternseite). Leer = von den Eltern noch nicht gewählt. */
 export type Tempo = "gemuetlich" | "normal" | "flott";
