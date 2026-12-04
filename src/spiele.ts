@@ -38,10 +38,19 @@ const BILD_PUZZLE =
   '<rect class="luecke" x="72" y="4" width="18" height="18" rx="4" stroke-width="3" stroke-dasharray="4 3"/>' +
   '<g class="ziffer" font-weight="800" font-size="10" text-anchor="middle"><text x="39" y="17">34</text><text x="60" y="17">35</text><text x="60" y="37">45</text><text x="60" y="57">55</text></g></svg>';
 
+// Kiosk (Ticket 18): Markise oben, darunter drei Münzen verschiedener Grösse (eine mit Punktkranz wie die Franken)
+const BILD_KIOSK =
+  '<svg class="spiel-bild" width="120" height="64" viewBox="0 0 120 64" aria-hidden="true">' +
+  '<path class="akzent" stroke-width="3" stroke-linecap="round" d="M8 10 H112 M8 10 Q15 20 22 10 Q29 20 36 10 Q43 20 50 10 Q57 20 64 10 Q71 20 78 10 Q85 20 92 10 Q99 20 106 10"/>' +
+  '<g class="flaeche linie" stroke-width="3"><circle cx="34" cy="42" r="16"/><circle cx="66" cy="45" r="12"/><circle cx="91" cy="47" r="9"/></g>' +
+  '<g class="linie" fill="none" stroke-width="2" stroke-dasharray="1.5 4" stroke-linecap="round"><circle cx="34" cy="42" r="11"/></g>' +
+  '<g class="linie" fill="none" stroke-width="2"><circle cx="66" cy="45" r="8"/><circle cx="91" cy="47" r="5.5"/></g></svg>';
+
 export const SPIELE: readonly Spiel[] = [
   { id: "M", name: "Mustermauer", satz: "Oben steht die Summe von unten.", bild: BILD_MAUER, pfad: true, seit: 1, artikel: "die" },
   { id: "R", name: "Reihenpfad", satz: "Finde den nächsten Schritt.", bild: BILD_REIHE, pfad: true, seit: 1, artikel: "der" },
   { id: "H", name: "Hunderter-Puzzle", satz: "Rechts 1 mehr, unten 10 mehr.", bild: BILD_PUZZLE, pfad: true, seit: 2, artikel: "das" },
+  { id: "K", name: "Otter-Kiosk", satz: "Zähle Franken und Rappen.", bild: BILD_KIOSK, pfad: true, seit: 3, artikel: "der" },
 ];
 /** Höchster Stand im Register: ein neues Kind kennt alle Spiele (kein Satz «Neu: …») */
 export const NEUESTER_STAND: number = Math.max(...SPIELE.map((s) => s.seit));
