@@ -591,9 +591,12 @@ describe("AK-17.11 Bedienung und Tastatur", () => {
     t.st[0] = "bad";
     expect(ZO.nachbarSenkrecht(t, 4, "auf")).toBe(0); // orange ist noch offen
   });
-  it("AK-17.11: Tasten im Spiel: ↑/↓ nur im Puzzle und preventDefault nur beim Springen; höchstens 3 Ziffern; Tab, ← und → wie bisher", () => {
-    expect(ui).toContain('else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && S.active && S.tasks[S.active.t] && S.tasks[S.active.t].type === "H") {');
-    expect(ui).toContain('if (j != null) { e.preventDefault(); act("cell", { t: S.active.t, i: j }); }');
+  // Ticket 24 (AK-24.4 geändert, AK-24.7): ↑/↓ gelten jetzt in allen Aufgaben und scrollen die Seite nie; im Puzzle zuerst
+  // dieselbe Spalte (nachbarSenkrecht), sonst die nächste Zeile im selben Puzzle (nachbarPuzzle, Wunsch von Michael).
+  it("AK-17.11: Tasten im Spiel: ↑/↓ im Puzzle über nachbarPuzzle (zuerst Spalte, dann nächste Zeile); höchstens 3 Ziffern; Tab, ← und → wie bisher", () => {
+    expect(ui).toContain('else if (e.key === "ArrowUp" || e.key === "ArrowDown") {');
+    expect(ui).toContain('const j = ZO.nachbarPuzzle(t, a.i, richtung);');
+    expect(ui).toContain('if (j != null) { act("cell", { t: a.t, i: j }); feldZeigen(); return; }');
     expect(ui).toContain("else if (t.val[a.i].length < ZO.maxStellen(t, a.i)) t.val[a.i] += d;"); // Ticket 18: Standard 3
     expect(ZO.maxStellen(ZO.makeTask("H", 2, "K7P2Q"), 0)).toBe(3);
     expect(ui).toContain('else if (e.key === "ArrowRight" || e.key === "Tab") { e.preventDefault(); act("next", {}); }');

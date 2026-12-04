@@ -11,6 +11,7 @@ import * as Fluss from "./fluss-ui";
 import * as Start from "./start";
 import { esc } from "./start";
 import { ANSICHT } from "./spielansicht";
+import { feldSenkrecht } from "./navigation";
 import { spielName, PFAD_SPIELE, NEUESTER_STAND } from "./spiele";
 import "./style.css";
 
@@ -830,6 +831,7 @@ import "./style.css";
   });
   document.addEventListener("keydown", (e) => {
     if (S.copyFail) { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); act("copyClose", {}); } return; }
+    if (e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT" || e.target.isContentEditable) return;
     if (e.target.tagName === "INPUT") { if (e.key === "Enter" && S.screen === "code") act("loadCode", {}); return; }
     if (S.screen !== "play" && S.screen !== "check") return;
     if (S.overlay) { if (e.key === "Enter") act("continue", {}); return; }
@@ -837,13 +839,37 @@ import "./style.css";
     else if (e.key === "Backspace") act("back", {});
     else if (e.key === "ArrowRight" || e.key === "Tab") { e.preventDefault(); act("next", {}); }
     else if (e.key === "ArrowLeft") act("prev", {});
-    else if ((e.key === "ArrowUp" || e.key === "ArrowDown") && S.active && S.tasks[S.active.t] && S.tasks[S.active.t].type === "H") {
-      // Puzzle (Ticket 17): zum nächsten offenen Kästchen darüber bzw. darunter; gibt es keins, bleibt der Fokus
-      const j = ZO.nachbarSenkrecht(S.tasks[S.active.t], S.active.i, e.key === "ArrowUp" ? "auf" : "ab");
-      if (j != null) { e.preventDefault(); act("cell", { t: S.active.t, i: j }); }
+    else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      // Ticket 24: die Seite scrollt nicht mit (AK-24.7); kein Fenster offen (AK-24.6)
+      e.preventDefault();
+      if (!S.angebot) pfeilSenkrecht(e.key === "ArrowUp" ? "auf" : "ab");
     }
     else if (e.key === "Enter") act(S.screen === "play" ? "check" : "checkAll", {});
   });
+  // Pfeiltasten ↑ ↓ (Ticket 24): zum nächsten offenen Feld darüber bzw. darunter, nach Lage auf dem Bildschirm (AK-24.1).
+  function pfeilSenkrecht(richtung) {
+    const a = S.active, t = a && S.tasks[a.t];
+    if (!t) return;
+    // Puzzle (AK-24.4, Nachbesserung): zuerst dieselbe Spalte, sonst die nächste Zeile im selben Puzzle (nachbarPuzzle)
+    if (t.type === "H") {
+      const j = ZO.nachbarPuzzle(t, a.i, richtung);
+      if (j != null) { act("cell", { t: a.t, i: j }); feldZeigen(); return; }
+    }
+    const felder = [...$app.querySelectorAll('[data-act="cell"]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { key: el.dataset.t + ":" + el.dataset.i, t: +el.dataset.t, i: +el.dataset.i, x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height };
+    });
+    const aktiv = felder.find((f) => f.t === a.t && f.i === a.i);
+    if (!aktiv) return;
+    // Hat das Puzzle in der Richtung kein offenes Kästchen mehr, führt ↑ ↓ zur Aufgabe darüber bzw. darunter (AK-24.5)
+    const ziel = feldSenkrecht(t.type === "H" ? felder.filter((f) => f.t !== a.t || f === aktiv) : felder, aktiv, richtung);
+    if (ziel) { act("cell", { t: ziel.t, i: ziel.i }); feldZeigen(); }
+  }
+  // Das neue aktive Feld bleibt sichtbar (AK-24.7): gescrollt wird nur, wenn es nicht ganz im Bild ist.
+  function feldZeigen() {
+    const el = $app.querySelector(".cell.active");
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
   // Gibt true zurück, wenn die Adresse einen Bildschirm geöffnet hat (Blatt-Code oder #fluss für den Testmodus).
   function fromHash() {
     const h = decodeURIComponent(location.hash.replace(/^#/, ""));

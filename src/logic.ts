@@ -3,7 +3,7 @@
  Typ: M = Zahlenmauer, R = Zahlenreihe, H = Hunderter-Puzzle, K = Otter-Kiosk.  Stufen 1-3 (Klasse 1-3). */
 import { KIOSK_LOGIK, type KioskAufgabe } from "./kiosk";
 import { genPuzzle, tagsOfPuzzle, PUZZLE_DIMS, puzzleHinweis, hinweisText, type Zelle } from "./puzzle";
-export { PUZZLE_DIMS, pfeileCost, togglePfeile, kanten, nachbarSenkrecht, zellLabel, tafelFelder, tafelLabel, tafelName, loesePuzzle, startKaestchen } from "./puzzle";
+export { PUZZLE_DIMS, pfeileCost, togglePfeile, kanten, nachbarSenkrecht, nachbarPuzzle, zellLabel, tafelFelder, tafelLabel, tafelName, loesePuzzle, startKaestchen } from "./puzzle";
 export type TaskType = "M" | "R" | "H" | "K";
 /** Alle Aufgabentypen; ersetzt jede feste Liste der Spiele (Speicher, Statistik, Oberfläche). */
 export const TYPEN: readonly TaskType[] = ["M", "R", "H", "K"];
