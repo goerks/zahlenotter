@@ -4,7 +4,8 @@
    Ticket 17: das Hunderter-Puzzle (H) kommt additiv in Version 3 dazu, ohne neuen Schlüssel. Fehlt H (jeder
    ältere Stand) oder ist es kaputt, wird es beim Laden leer ergänzt; Mauer und Reihe bleiben unberührt.
    Ticket 18: der Otter-Kiosk (K) kommt genauso additiv dazu (Version 3 bleibt, keine Migration nötig). Bekannte Grenze wie
-   bei H: Eine ältere Fassung der App liest den Stand weiter, verwirft aber beim Speichern K. */
+   bei H: Eine ältere Fassung der App liest den Stand weiter, verwirft aber beim Speichern K.
+   Ticket 19: die Otter-Uhr (U) kommt ebenso additiv dazu (Version 3, keine Migration); gleiche bekannte Grenze. */
 import type { ErrorKind, Level, TaskType } from "./logic";
 import { STATIONS, TYPEN, standardStation, stationIndex } from "./logic";
 import { NEUESTER_STAND } from "./spiele";
@@ -41,6 +42,8 @@ export interface StateV2 {
   H: GameProgress;
   /** Otter-Kiosk (Ticket 18); in älteren Ständen fehlt er und wird leer ergänzt */
   K: GameProgress;
+  /** Otter-Uhr (Ticket 19); in älteren Ständen fehlt sie und wird leer ergänzt */
+  U: GameProgress;
 }
 /** Tempo der Flussfahrt (Elternseite). Leer = von den Eltern noch nicht gewählt. */
 export type Tempo = "gemuetlich" | "normal" | "flott";

@@ -225,6 +225,8 @@ import "./style.css";
     tippen: "Trage die Zahlen von deinem Papierblatt ein. Tippe ein leeres Kästchen an.", blatt: "Tippe ein leeres Kästchen an und gib deine Zahl vom Papier ein.",
   };
   const saetze = (type) => (ansicht(type) ? ansicht(type).saetze : type === "H" ? SAETZE_KAESTCHEN : SAETZE_FELD);
+  // Satz zu einem Schlüssel aus Vorprüfung oder Befund; Spiele über die Schnittstelle dürfen Zahlen der Aufgabe einsetzen (Ticket 19)
+  const satzFuer = (t, key) => (ansicht(t.type) && ansicht(t.type).satz && ansicht(t.type).satz(t, key)) || saetze(t.type)[key];
 
   function padHtml(allowNext) {
     let h = `<div class="pad${allowNext ? " sticky" : ""}">`;
@@ -598,12 +600,12 @@ import "./style.css";
     const t = S.tasks[0];
     // Vorprüfung (Ticket 18): leeres Feld oder Rappen nicht in 5er-Schritten ist kein Fehler, nichts wird orange
     const vp = ZO.vorpruefung(t);
-    if (vp) { S.msg = saetze(t.type)[vp]; S.mood = "think"; return; }
+    if (vp) { S.msg = satzFuer(t, vp); S.mood = "think"; return; }
     const r = ZO.checkTask(t);
     if (r.status === "incomplete") { S.msg = saetze(t.type).leer; S.mood = "think"; return; }
     recordErrors(r.errs);
     t.hintStage = 0; S.hintCell = null;
-    if (r.status === "wrong") { const bf = ZO.befund(t); S.msg = bf ? saetze(t.type)[bf] : errMsg(r.errs, t.type); S.mood = "oops"; S.active = null; const b = blanksList().find(([, i]) => t.st[i] === "bad"); if (b) S.active = { t: b[0], i: b[1] }; save(); return; }
+    if (r.status === "wrong") { const bf = ZO.befund(t); S.msg = bf ? satzFuer(t, bf) : errMsg(r.errs, t.type); S.mood = "oops"; S.active = null; const b = blanksList().find(([, i]) => t.st[i] === "bad"); if (b) S.active = { t: b[0], i: b[1] }; save(); return; }
     // geloest
     const stars = ZO.starsOf(t), type = t.type;
     verdienen(stars); S.stats.solved[type]++; S.session.stars.push(stars);
@@ -681,7 +683,7 @@ import "./style.css";
     sh.tasks.forEach((t) => {
       // Vorprüfung (Ticket 18): Rappen nicht in 5er-Schritten lässt die Aufgabe offen, ohne Fehler
       const vp = ZO.vorpruefung(t);
-      if (vp && !vp.startsWith("leer")) { vorSatz = saetze(sh.type)[vp]; res.push("open"); return; }
+      if (vp && !vp.startsWith("leer")) { vorSatz = satzFuer(t, vp); res.push("open"); return; }
       const r = ZO.checkTask(t);
       allErrs = allErrs.concat(r.errs);
       res.push(r.status === "incomplete" ? "open" : r.status === "ok" ? "ok" : "bad");
@@ -836,6 +838,7 @@ import "./style.css";
     if (S.screen !== "play" && S.screen !== "check") return;
     if (S.overlay) { if (e.key === "Enter") act("continue", {}); return; }
     if (/^[0-9]$/.test(e.key)) act("key", { d: e.key });
+    else if (trennTaste(e.key)) { e.preventDefault(); trennen(); }
     else if (e.key === "Backspace") act("back", {});
     else if (e.key === "ArrowRight" || e.key === "Tab") { e.preventDefault(); act("next", {}); }
     else if (e.key === "ArrowLeft") act("prev", {});
@@ -846,6 +849,16 @@ import "./style.css";
     }
     else if (e.key === "Enter") act(S.screen === "play" ? "check" : "checkAll", {});
   });
+  // Trenntasten (Ticket 19, Otter-Uhr «:» und «.»): ins nächste offene Feld derselben Aufgabe, im letzten ohne Wirkung
+  function trennTaste(key) {
+    const a = S.active, t = a && S.tasks[a.t];
+    return !!(t && ansicht(t.type) && ansicht(t.type).trennTasten && ansicht(t.type).trennTasten.includes(key));
+  }
+  function trennen() {
+    const a = S.active, t = S.tasks[a.t];
+    const j = t.sol.findIndex((_, i) => i > a.i && !t.given[i] && t.st[i] !== "ok");
+    if (j >= 0) act("cell", { t: a.t, i: j });
+  }
   // Pfeiltasten ↑ ↓ (Ticket 24): zum nächsten offenen Feld darüber bzw. darunter, nach Lage auf dem Bildschirm (AK-24.1).
   function pfeilSenkrecht(richtung) {
     const a = S.active, t = a && S.tasks[a.t];
