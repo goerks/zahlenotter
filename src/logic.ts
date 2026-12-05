@@ -482,14 +482,14 @@ export function makeTask(type: TaskType, level: Level, seed: string, station?: s
 /** Aufgaben je Papierblatt */
 export const BLATT_ANZAHL: Record<TaskType, number> = { M: 4, R: 6, H: 8, K: KIOSK_LOGIK.blattAnzahl };
 /** Schlüssel der sichtbaren Aufgabe (Ticket 18, AK-18.19): zwei Aufgaben mit gleichem Schlüssel sind für das Kind dieselbe.
-    Mauer und Reihe: Zahlen mit Lage und welche gegeben sind; Puzzle: Tafel und die Kästchen (Zahl, gegeben) ohne Reihenfolge;
+    Gleiche Zahlen gelten als gleiche Aufgabe, auch wenn andere Felder gegeben sind (Entscheid von Michael, Ticket 28):
+    Mauer und Reihe: die Zahlen mit ihrer Lage; Puzzle: Tafel und die Zahlen der Kästchen ohne Reihenfolge (welche gegeben ist, zählt nicht);
     neue Spiele über ihre Logik (Kiosk: gleiche Stücke als Multimenge bzw. gleicher Kauf). */
 export function aufgabenSchluessel(t: Task): string {
   const eigen = LOGIK[t.type]?.schluessel;
   if (eigen) return t.type + ":" + eigen(t);
-  const felder = t.sol.map((v, i) => (t.given[i] ? "" : "_") + v);
-  if (t.type === "H") return "H:" + (t.tafel ? t.tafel.raum : "") + ":" + felder.slice().sort().join(",");
-  return t.type + ":" + felder.join(",");
+  if (t.type === "H") return "H:" + (t.tafel ? t.tafel.raum : "") + ":" + t.sol.slice().sort((a, b) => a - b).join(",");
+  return t.type + ":" + t.sol.join(",");
 }
 /** Höchstzahl Versuche, eine noch nicht gezeigte Aufgabe zu ziehen; danach gilt die letzte (nie eine Endlosschleife) */
 export const DOPPEL_VERSUCHE = 30;
@@ -505,7 +505,8 @@ export function ziehAufgabe(type: TaskType, station: string, bisher: readonly st
   }
   return { code, task: task! };
 }
-/** Unter-Seeds eines Blatts: Aufgabe nr hat den Zufallsstart «Code/nr», bei einem Doppel «Code/nr/2», «Code/nr/3» … */
+/** Unter-Seeds eines Blatts (alle Spiele, Ticket 28): Aufgabe nr hat den Zufallsstart «Code/nr», bei einem Doppel «Code/nr/2»,
+    «Code/nr/3» … (höchstens BLATT_VERSUCHE). Blätter ohne Doppel ergeben damit genau dieselben Aufgaben wie vorher. */
 const BLATT_VERSUCHE = 50;
 export const makeSheet = (code: string): Sheet | null => {
   const c = parseCode(code);
@@ -517,9 +518,8 @@ export const makeSheet = (code: string): Sheet | null => {
   const schluessel: string[] = [];
   for (let nr = 1; nr <= count; nr++) {
     let t = makeTask(c.type, c.level, c.code + "/" + nr, station(nr));
-    // Neue Spiele (über SpielLogik, ab Kiosk): keine Aufgabe doppelt auf dem Blatt (AK-18.19). Mauer, Reihe und Puzzle bleiben
-    // unverändert, damit ihre alten Blatt-Codes dieselben Aufgaben ergeben.
-    if (logik) for (let k = 2; k <= BLATT_VERSUCHE && schluessel.includes(aufgabenSchluessel(t)); k++) t = makeTask(c.type, c.level, c.code + "/" + nr + "/" + k, station(nr));
+    // Keine Aufgabe doppelt auf dem Blatt (AK-18.19 Kiosk, AK-28.1 Mauer, Reihe, Puzzle)
+    for (let k = 2; k <= BLATT_VERSUCHE && schluessel.includes(aufgabenSchluessel(t)); k++) t = makeTask(c.type, c.level, c.code + "/" + nr + "/" + k, station(nr));
     schluessel.push(aufgabenSchluessel(t));
     tasks.push(t);
   }
