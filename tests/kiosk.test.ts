@@ -964,12 +964,14 @@ describe("AK-18.19 Keine doppelten Aufgaben", () => {
     u.kiosk!.preis! += 5;
     expect(ZO.aufgabenSchluessel(u)).not.toBe(ZO.aufgabenSchluessel(t));
   });
-  it("AK-18.19: Schlüssel Mauer, Reihe, Puzzle: dieselben Zahlen an denselben Stellen und dieselben gegebenen; Puzzle ohne Reihenfolge", () => {
+  it("AK-18.19: Schlüssel Mauer, Reihe, Puzzle: dieselben Zahlen an denselben Stellen, gegebene Felder egal (Entscheid Ticket 28); Puzzle ohne Reihenfolge", () => {
     for (const ty of ["M", "R", "H"] as const) {
       const t = ZO.makeTask(ty, 2, "K7P2Q"), u = ZO.makeTask(ty, 2, "K7P2Q");
       expect(ZO.aufgabenSchluessel(u)).toBe(ZO.aufgabenSchluessel(t));
       const i = t.given.indexOf(false);
       u.given[i] = true;
+      expect(ZO.aufgabenSchluessel(u), ty).toBe(ZO.aufgabenSchluessel(t));
+      u.sol = u.sol.slice(); u.sol[i] += 1;
       expect(ZO.aufgabenSchluessel(u), ty).not.toBe(ZO.aufgabenSchluessel(t));
     }
     const h = ZO.makeTask("H", 2, "K7P2Q"), g = ZO.makeTask("H", 2, "K7P2Q");

@@ -14,11 +14,36 @@ const N = 300;
 const unveraendert = (sh: ZO.Sheet) => sh.tasks.every((t, i) => t.seed === sh.code + "/" + (i + 1));
 
 // Auf main 70ad5ae (vor Ticket 28) berechnet: Fingerabdruck der Blätter OHNE Doppel unter den Codes «bl0» … «bl299» je Station,
-// und wie viele dieser 300 Blätter ein Doppel hatten (genau diese ändern sich bewusst).
-const SOLL_OHNE_DOPPEL: Record<string, string> = { M1a: "166848b8", M1b: "9e366d52", M2a: "abd4cd41", M2b: "e6987e93", M2c: "819ec2ff", M2d: "d0eec8bc", M3a: "f46a5e91", M3b: "8df9dcee", M3c: "2f8f8609", R1a: "2b746e73", R1b: "fbab2a14", R1c: "b448de1f", R2a: "cd2af1ad", R2b: "50cde4b9", R2c: "a69ca16a", R3a: "b4b4912b", R3b: "91ddd4c5", R3c: "f0aa3512", R3d: "bec14c03", H1a: "3924f77a", H1b: "3f710dde", H2a: "317e6407", H2b: "c0517bb5", H2c: "3b5ff3df", H2d: "6dfeee03", H3a: "ad6fba4f", H3b: "1f68a1a2" };
-const SOLL_MIT_DOPPEL: Record<string, number> = { M1a: 28, M1b: 4, M2a: 2, M2b: 3, M2c: 0, M2d: 0, M3a: 0, M3b: 0, M3c: 0, R1a: 78, R1b: 159, R1c: 68, R2a: 6, R2b: 7, R2c: 3, R3a: 6, R3b: 6, R3c: 5, R3d: 1, H1a: 263, H1b: 168, H2a: 118, H2b: 5, H2c: 2, H2d: 1, H3a: 1, H3b: 3 };
+// und wie viele dieser 300 Blätter ein Doppel hatten (genau diese ändern sich bewusst). Doppel heisst seit dem Entscheid von Michael
+// (Ticket 28): gleiche Zahlen, auch wenn andere Felder gegeben sind (Schlüssel nur aus den Zahlen).
+const SOLL_OHNE_DOPPEL: Record<string, string> = { M1a: "e9d771ab", M1b: "7d98c758", M2a: "abd4cd41", M2b: "97e127dc", M2c: "819ec2ff", M2d: "d0eec8bc", M3a: "f46a5e91", M3b: "8df9dcee", M3c: "2f8f8609", R1a: "19075882", R1b: "d8ca6e87", R1c: "3d4b4f66", R2a: "fd2108e5", R2b: "5d38773a", R2c: "f14237b0", R3a: "9f115db4", R3b: "cb0a4629", R3c: "4ad8741e", R3d: "7a7b06b1", H1a: "3924f77a", H1b: "3f710dde", H2a: "317e6407", H2b: "4c87a7ec", H2c: "62f1cfc0", H2d: "2d9a4636", H3a: "c6f7c1b6", H3b: "1eca60b7" };
+const SOLL_MIT_DOPPEL: Record<string, number> = { M1a: 82, M1b: 7, M2a: 2, M2b: 8, M2c: 0, M2d: 0, M3a: 0, M3b: 0, M3c: 0, R1a: 174, R1b: 280, R1c: 174, R2a: 29, R2b: 16, R2c: 9, R3a: 17, R3b: 25, R3c: 9, R3d: 2, H1a: 263, H1b: 168, H2a: 118, H2b: 9, H2c: 6, H2d: 10, H3a: 3, H3b: 5 };
 
 describe("AK-28.1 Keine doppelten Aufgaben auf dem Blatt", () => {
+  it("AK-28.1: gleiche Zahlen sind dieselbe Aufgabe, auch mit anderen gegebenen Feldern (Mauer, Reihe, Puzzle); andere Zahl nicht", () => {
+    for (const ty of ["M", "R", "H"] as const) for (const lvl of [1, 2, 3] as const) {
+      const t = ZO.makeTask(ty, lvl, "K7P2Q"), u = ZO.makeTask(ty, lvl, "K7P2Q");
+      u.given = u.given.map((g) => !g);
+      expect(ZO.aufgabenSchluessel(u), ty + lvl).toBe(ZO.aufgabenSchluessel(t));
+      u.sol = u.sol.slice(); u.sol[u.sol.length - 1] += 1;
+      expect(ZO.aufgabenSchluessel(u), ty + lvl).not.toBe(ZO.aufgabenSchluessel(t));
+    }
+    // Mauer und Reihe: die Lage der Zahlen zählt; Puzzle: Tafel und Zahlen der Kästchen ohne Reihenfolge
+    const r = ZO.makeTask("R", 2, "K7P2Q"), q = ZO.makeTask("R", 2, "K7P2Q");
+    q.sol = q.sol.slice().reverse();
+    expect(ZO.aufgabenSchluessel(q)).not.toBe(ZO.aufgabenSchluessel(r));
+    expect(ZO.aufgabenSchluessel(r)).toBe("R:" + r.sol.join(","));
+    const h = ZO.makeTask("H", 2, "K7P2Q"), g = ZO.makeTask("H", 2, "K7P2Q");
+    g.sol = g.sol.slice().reverse(); g.given = g.given.slice().reverse().map((x, i) => (i === 0 ? !x : x));
+    expect(ZO.aufgabenSchluessel(g)).toBe(ZO.aufgabenSchluessel(h));
+    expect(ZO.aufgabenSchluessel(h)).toBe("H:100:" + h.sol.slice().sort((a, b) => a - b).join(","));
+  });
+  it("AK-28.1: auch in den Stationen mit den wenigsten Zahlenfolgen ist jedes Blatt voll verschieden (Reihe 1b: 8 Folgen für 6 Aufgaben)", () => {
+    for (const [ty, id] of [["R", "1b"], ["R", "1a"], ["H", "1a"], ["M", "1a"]] as const) for (let k = 0; k < 2000; k++) {
+      const sh = ZO.makeSheet(codeOf(ty, ZO.stationInfo(ty, id)!, k))!;
+      expect(new Set(sh.tasks.map(ZO.aufgabenSchluessel)).size, sh.code).toBe(ZO.BLATT_ANZAHL[ty]);
+    }
+  });
   it("AK-28.1: kein Blatt von Mauer, Reihe, Puzzle (und Kiosk) enthält zwei gleiche Aufgaben, über 300 Codes je Station", () => {
     for (const ty of ZO.TYPEN) for (const s of ZO.STATIONS[ty]) for (let k = 0; k < N; k++) {
       const code = codeOf(ty, s, k);
@@ -74,7 +99,19 @@ describe("AK-28.2 Blätter ohne Doppel bleiben gleich", () => {
     const sh = ZO.makeSheet("H1-K7P2Q")!;
     expect(sh.tasks.map((t) => t.seed)).toEqual(["H1-K7P2Q/1", "H1-K7P2Q/2", "H1-K7P2Q/3", "H1-K7P2Q/4/3", "H1-K7P2Q/5", "H1-K7P2Q/6/2", "H1-K7P2Q/7", "H1-K7P2Q/8"]);
     expect(ZO.aufgabenSchluessel(ZO.makeTask("H", 1, "H1-K7P2Q/4", "1b"))).toBe(ZO.aufgabenSchluessel(sh.tasks[2]));
-    expect(sh.tasks.map(ZO.aufgabenSchluessel)).toEqual(["H:20:18,_19,_8", "H:20:14,_15,_4", "H:20:9,_19,_8", "H:20:19,_20,_9", "H:20:7,_17,_8", "H:20:6,_16,_5", "H:20:11,_1,_12", "H:20:20,_10,_19"]);
+    expect(sh.tasks.map(ZO.aufgabenSchluessel)).toEqual(["H:20:8,18,19", "H:20:4,14,15", "H:20:8,9,19", "H:20:9,19,20", "H:20:7,8,17", "H:20:5,6,16", "H:20:1,11,12", "H:20:10,19,20"]);
+  });
+  it("AK-28.2: bewusst geändert seit dem Entscheid «gleiche Zahlen»: R1B-K7P2Q hatte in Teil 3 und 6 eine frühere Reihe mit anderen Lücken", () => {
+    const sh = ZO.makeSheet("R1B-K7P2Q")!;
+    expect(sh.tasks.map((t) => t.seed)).toEqual(["R1B-K7P2Q/1", "R1B-K7P2Q/2", "R1B-K7P2Q/3/2", "R1B-K7P2Q/4", "R1B-K7P2Q/5/2", "R1B-K7P2Q/6/3"]);
+    const roh = sh.tasks.map((_, i) => ZO.makeTask("R", 1, sh.code + "/" + (i + 1), "1b"));
+    for (const i of [2, 5]) {
+      // die bisherige Aufgabe hätte dieselben Zahlen wie eine frühere des Blatts, aber andere gegebene Felder
+      const frueher = sh.tasks.slice(0, i).find((t) => t.sol.join() === roh[i].sol.join());
+      expect(frueher, "Teil " + (i + 1)).toBeDefined();
+      expect(frueher!.given, "Teil " + (i + 1)).not.toEqual(roh[i].given);
+    }
+    expect(new Set(sh.tasks.map(ZO.aufgabenSchluessel)).size).toBe(6);
   });
 });
 

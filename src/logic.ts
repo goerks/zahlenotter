@@ -482,14 +482,14 @@ export function makeTask(type: TaskType, level: Level, seed: string, station?: s
 /** Aufgaben je Papierblatt */
 export const BLATT_ANZAHL: Record<TaskType, number> = { M: 4, R: 6, H: 8, K: KIOSK_LOGIK.blattAnzahl };
 /** Schlüssel der sichtbaren Aufgabe (Ticket 18, AK-18.19): zwei Aufgaben mit gleichem Schlüssel sind für das Kind dieselbe.
-    Mauer und Reihe: Zahlen mit Lage und welche gegeben sind; Puzzle: Tafel und die Kästchen (Zahl, gegeben) ohne Reihenfolge;
+    Gleiche Zahlen gelten als gleiche Aufgabe, auch wenn andere Felder gegeben sind (Entscheid von Michael, Ticket 28):
+    Mauer und Reihe: die Zahlen mit ihrer Lage; Puzzle: Tafel und die Zahlen der Kästchen ohne Reihenfolge (welche gegeben ist, zählt nicht);
     neue Spiele über ihre Logik (Kiosk: gleiche Stücke als Multimenge bzw. gleicher Kauf). */
 export function aufgabenSchluessel(t: Task): string {
   const eigen = LOGIK[t.type]?.schluessel;
   if (eigen) return t.type + ":" + eigen(t);
-  const felder = t.sol.map((v, i) => (t.given[i] ? "" : "_") + v);
-  if (t.type === "H") return "H:" + (t.tafel ? t.tafel.raum : "") + ":" + felder.slice().sort().join(",");
-  return t.type + ":" + felder.join(",");
+  if (t.type === "H") return "H:" + (t.tafel ? t.tafel.raum : "") + ":" + t.sol.slice().sort((a, b) => a - b).join(",");
+  return t.type + ":" + t.sol.join(",");
 }
 /** Höchstzahl Versuche, eine noch nicht gezeigte Aufgabe zu ziehen; danach gilt die letzte (nie eine Endlosschleife) */
 export const DOPPEL_VERSUCHE = 30;
