@@ -261,7 +261,7 @@ describe("AK-17.5 Speicher", () => {
     expect(s.fluss).toEqual(roh.fluss);
     expect(s.fish).toBe(23);
     expect(s.futter).toBe(7);
-    expect(s.stats.solved).toEqual({ M: 14, R: 9, H: 0, K: 0 }); // K ab Ticket 18
+    expect(s.stats.solved).toEqual({ M: 14, R: 9, H: 0, K: 0, U: 0 }); // K ab Ticket 18, U ab Ticket 19
     expect(s.H).toEqual(Store.emptyGame("H"));
     expect(s.hinweise).toEqual({ korb: true, ersteFahrt: true, spiele: 1 });
     expect(m.data[Store.KEY_V3]).toBe(altV3); // Laden schreibt nichts
@@ -685,7 +685,7 @@ describe("AK-17.14 Papierblatt und QR", () => {
     for (const t of a.tasks) { expect(t.given.filter(Boolean)).toHaveLength(1); expect(ZO.loesePuzzle(t)).toEqual(t.sol); }
     expect(ZO.makeSheet("M2-K7P2Q")!.tasks).toHaveLength(4);
     expect(ZO.makeSheet("R2-K7P2Q")!.tasks).toHaveLength(6);
-    expect(ZO.BLATT_ANZAHL).toEqual({ M: 4, R: 6, H: 8, K: 6 });
+    expect(ZO.BLATT_ANZAHL).toEqual({ M: 4, R: 6, H: 8, K: 6, U: 6 });
   });
   it("AK-17.14: QR mit Adresse und Code; der Code der Adresse ergibt dieselben 8 Teile (T-17.14.2)", () => {
     const sh = ZO.makeSheet("H3-K7P2Q")!;
@@ -739,13 +739,13 @@ describe("AK-17.15 Startseite", () => {
     expect(css).toContain(".ico .ziffer{fill:var(--ink)}");
   });
   it("AK-17.15: Satz «Neu: das Hunderter-Puzzle!» einmal; neues Kind und Zurücksetzen sehen ihn nicht", () => {
-    // Ticket 18: der Otter-Kiosk kam mit Stand 3 dazu; der Satz zum Puzzle allein gilt für das Register bis Ticket 17
-    expect(SPIELE.map((s) => s.seit)).toEqual([1, 1, 2, 3]);
-    expect(NEUESTER_STAND).toBe(3);
+    // Ticket 18: der Otter-Kiosk kam mit Stand 3 dazu, Ticket 19 die Otter-Uhr mit Stand 4; der Satz zum Puzzle allein gilt für das Register bis Ticket 17
+    expect(SPIELE.map((s) => s.seit)).toEqual([1, 1, 2, 3, 4]);
+    expect(NEUESTER_STAND).toBe(4);
     expect(neuSatz(1, SPIELE.slice(0, 3))).toBe("Neu: das Hunderter-Puzzle!");
     expect(neuSatz(2, SPIELE.slice(0, 3))).toBe("");
     expect(neuSatz(5)).toBe("");
-    const mehr = [...SPIELE, { ...SPIELE[2], id: "U", name: "Otter-Uhr", seit: 4, artikel: "die" as const }];
+    const mehr = SPIELE;
     expect(neuSatz(1, mehr)).toBe("Neu: das Hunderter-Puzzle, der Otter-Kiosk und die Otter-Uhr!");
     expect(neuSatz(3, mehr)).toBe("Neu: die Otter-Uhr!");
     // Speicher: alter Stand ohne Merker = 1 (Satz kommt), neues Kind und Zurücksetzen = neuester Stand (kein Satz)
@@ -767,7 +767,7 @@ describe("AK-17.15 Startseite", () => {
 
 describe("AK-17.16 Elternseite", () => {
   it("AK-17.16: Kachel «Puzzles gelöst», Pfad und Fehlertabelle über die Register-Liste (T-17.16.1)", () => {
-    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K"]);
+    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U"]);
     expect(ui).toContain('const GELOEST = { M: "Mauern gelöst", R: "Reihen gelöst", H: "Puzzles gelöst" };');
     expect(ui).toContain("${PFAD_SPIELE.map((id) => `<div class=\"stat\"><b>${S.stats.solved[id]}</b>${GELOEST[id]}</div>`).join(\"\")}");
     expect(ui).toContain("${PFAD_SPIELE.map(pfadZeile).join(\"\")}");
@@ -775,7 +775,7 @@ describe("AK-17.16 Elternseite", () => {
     expect(ui).toContain("<td>${spielName(type)} ${k + 1}</td>");
     expect(ui).toContain("verdienen(stars); S.stats.solved[type]++;");
     expect(spielName("H")).toBe("Hunderter-Puzzle");
-    expect(Store.emptyStats().solved).toEqual({ M: 0, R: 0, H: 0, K: 0 });
+    expect(Store.emptyStats().solved).toEqual({ M: 0, R: 0, H: 0, K: 0, U: 0 });
   });
   it("AK-17.16: Station festlegen gilt auch für das Puzzle (Auswahl station-H)", () => {
     expect(ui).toContain('const typ = b && b.startsWith("station-") ? b.slice(8) : "";');
@@ -785,7 +785,7 @@ describe("AK-17.16 Elternseite", () => {
 
 describe("AK-17.17 Bestehendes bleibt", () => {
   it("AK-17.17: keine feste Liste der Spiele mehr in ui.ts (TYPEN bzw. Register)", () => {
-    expect(ZO.TYPEN).toEqual(["M", "R", "H", "K"]);
+    expect(ZO.TYPEN).toEqual(["M", "R", "H", "K", "U"]);
     expect(ui).not.toMatch(/\[\s*"M",\s*"R"\s*\]/);
     for (const m of ui.matchAll(/\{ M: [^{}]*\}/g)) expect(m[0], m[0]).toContain("H:");
   });

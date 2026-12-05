@@ -240,7 +240,7 @@ describe("AK-18.5 Eingaberegeln ohne Fehler", () => {
     // doCheck fragt die Vorprüfung vor checkTask: kein Fehler, nichts orange
     const dc = ui.slice(ui.indexOf("  function doCheck() {"), ui.indexOf("  function doHint() {"));
     expect(dc.indexOf("ZO.vorpruefung(t)")).toBeLessThan(dc.indexOf("ZO.checkTask(t)"));
-    expect(dc).toContain('if (vp) { S.msg = saetze(t.type)[vp]; S.mood = "think"; return; }');
+    expect(dc).toContain('if (vp) { S.msg = satzFuer(t, vp); S.mood = "think"; return; }'); // Ticket 19: satzFuer nimmt sonst saetze(t.type)[vp]
   });
   it("AK-18.5: genau ein leeres Feld hat einen eigenen Satz; nur Rp. leer: «Keine Rappen? Dann tippe 0.» (Nachbesserung UX L3)", () => {
     // Klasse 1: ein einziges Feld
@@ -348,7 +348,7 @@ describe("AK-18.7 Fehlerarten und Sätze", () => {
     expect(KU.KIOSK_SAETZE.bezahlt).toBe("So viel habe ich bezahlt. Wie viel ist übrig?");
     expect(KU.KIOSK_SAETZE.vertauscht).toBe("Schau nochmals: Die Franken kommen ins erste Feld, die Rappen ins zweite.");
     // doCheck nimmt den Befund nach «falsch»
-    expect(ui).toContain("const bf = ZO.befund(t); S.msg = bf ? saetze(t.type)[bf] : errMsg(r.errs, t.type);");
+    expect(ui).toContain("const bf = ZO.befund(t); S.msg = bf ? satzFuer(t, bf) : errMsg(r.errs, t.type);");
   });
   it("AK-18.7: überall «nochmals», nie «nochmal» in den Sätzen des Kiosks (Nachbesserung UX L4)", () => {
     for (const [k, v] of Object.entries(KU.KIOSK_SAETZE)) expect(v, k).not.toMatch(/nochmal(?!s)/);
@@ -669,14 +669,14 @@ describe("AK-18.13 Speicher", () => {
     const e = Store.emptyState();
     expect(e.K).toEqual({ station: "1a", geschafft: [], results: [] });
     expect(e.stats.solved.K).toBe(0);
-    expect(e.hinweise.spiele).toBe(3);
+    expect(e.hinweise.spiele).toBe(NEUESTER_STAND); // Ticket 19: 4
     expect(e.version).toBe(3);
   });
   it("AK-18.13: v3-Stand mit H ohne K lädt ohne Verlust, K wird leer ergänzt (T-18.13.2)", () => {
     const st = Store.load(mem({ [Store.KEY_V3]: V3_H }));
     const roh = JSON.parse(V3_H);
     for (const k of ["M", "R", "H", "fluss", "fish", "futter", "adaptive", "hinweise"]) expect(st[k as keyof Store.State], k).toEqual(roh[k]);
-    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, K: 0 } });
+    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, K: 0, U: 0 } });
     expect(st.K).toEqual(Store.emptyGame("K"));
   });
   it("AK-18.13: v3 ohne H und K, v2 und v1 laden wie bisher, dazu H und K leer; alte Schlüssel unverändert (T-18.13.3)", () => {
@@ -747,16 +747,17 @@ describe("AK-18.13 Speicher", () => {
 describe("AK-18.14 Startseite und Satz «Neu»", () => {
   it("AK-18.14: Otter-Kiosk an vierter Stelle, Artikel «der», seit 3, mit Pfad; neuester Stand 3 (T-18.14.1)", () => {
     expect(SPIELE[3]).toMatchObject({ id: "K", name: "Otter-Kiosk", satz: "Zähle Franken und Rappen.", pfad: true, seit: 3, artikel: "der" });
-    expect(NEUESTER_STAND).toBe(3);
-    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K"]);
+    expect(NEUESTER_STAND).toBe(4); // Ticket 19: Otter-Uhr mit Stand 4
+    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U"]);
     expect(spielName("K")).toBe("Otter-Kiosk");
   });
   it("AK-18.14: Satz «Neu» je nach bekanntem Stand (T-18.14.2, T-18.14.4)", () => {
-    expect(neuSatz(2)).toBe("Neu: der Otter-Kiosk!");
-    expect(neuSatz(1)).toBe("Neu: das Hunderter-Puzzle und der Otter-Kiosk!");
-    expect(neuSatz(3)).toBe("");
-    expect(Store.emptyState().hinweise.spiele).toBe(3);
-    expect(Store.zuruecksetzen({ ...Store.emptyState(), hinweise: { korb: true, ersteFahrt: true, spiele: 2 } }).hinweise.spiele).toBe(3);
+    // Ticket 19: die Otter-Uhr kommt mit Stand 4 dazu
+    expect(neuSatz(2, SPIELE.slice(0, 4))).toBe("Neu: der Otter-Kiosk!");
+    expect(neuSatz(1, SPIELE.slice(0, 4))).toBe("Neu: das Hunderter-Puzzle und der Otter-Kiosk!");
+    expect(neuSatz(3, SPIELE.slice(0, 4))).toBe("");
+    expect(Store.emptyState().hinweise.spiele).toBe(NEUESTER_STAND);
+    expect(Store.zuruecksetzen({ ...Store.emptyState(), hinweise: { korb: true, ersteFahrt: true, spiele: 2 } }).hinweise.spiele).toBe(NEUESTER_STAND);
   });
   it("AK-18.14: gemerkt erst, wenn der Satz dasteht; der Korb-Satz hat Vorrang (T-18.14.3, T-18.14.5)", () => {
     const r = ui.slice(ui.indexOf("  function render() {"), ui.indexOf("// ---------- Aktionen"));
@@ -855,7 +856,7 @@ describe("AK-18.16 Papierblatt und QR", () => {
     expect(sh.tasks[1].st).toEqual(["ok", "bad"]);
     expect(sh.tasks[2].errors).toBe(0);
     const ca = ui.slice(ui.indexOf("  function checkAll() {"), ui.indexOf("  function openCheck("));
-    expect(ca).toContain('if (vp && !vp.startsWith("leer")) { vorSatz = saetze(sh.type)[vp]; res.push("open"); return; }');
+    expect(ca).toContain('if (vp && !vp.startsWith("leer")) { vorSatz = satzFuer(t, vp); res.push("open"); return; }');
   });
 });
 

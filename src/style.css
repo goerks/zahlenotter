@@ -41,6 +41,12 @@
   --kauf-luecke:18px; --schild-polster:6px 14px; --kauf-lbl-schrift:16px; --pfeilk-schrift:34px;
   --weg-polster:var(--abstand-s) 14px; --weg-halt-schrift:22px; --weg-halt-polster:4px 10px; --weg-halt-rund:10px; --weg-sprung-schrift:18px; --weg-pfeil-schrift:26px;
   --betrag-luecke:10px; --coach-quer-min:152px; --tools-quer-zeile:64px; --blatt-rund:6px; --blatt-polster:8px 10px; --blatt-luecke:12px; --blatt-schild-schrift:20px; --blatt-antwort-schrift:19px; --blatt-ware-b:44px; --blatt-ware-h:58px; --blatt-kauf-ware-b:32px; --blatt-kauf-ware-h:40px;
+  /* Otter-Uhr (Ticket 19): Zifferblatt, Zeiger, Minutenband, Hilfe in Gelb (kein Orange an der Uhr), Felder, Papierblatt */
+  --uhr:clamp(240px,min(88vw,44vh),400px); --uhr-blatt:var(--card); --uhr-rand:var(--teal-d); --uhr-strich:var(--ink); --uhr-strich-fein:var(--muted);
+  --uhr-zahl:var(--ink); --uhr-stunde:var(--ink); --uhr-minute:var(--teal); --uhr-ring:var(--teal-l); --uhr-ring-ink:var(--teal-d);
+  --uhr-hilfe:var(--gold); --uhr-hilfe-l:#FFF3CF; --uhr-hilfe-ink:#7A5200;
+  --uhr-paar:.8; --uhr-paar-luecke:16px; --uhr-coach-min:112px; --uhr-polster:18px; --uhr-klein:220px; --uhr-lbl-schrift:16px; --uhr-dp-schrift:44px; --uhr-zeit-schrift:34px; --uhr-cap-schrift:22px;
+  --uhr-druck:55mm; --uhr-druck-paar:36mm; --blatt-loesung:#1F6FB8; --blatt-linie-b:46px; --blatt-linie-h:28px; --blatt-uhr:170px; --blatt-uhr-paar:130px; --blatt-uhr-schrift:22px; --blatt-lbl-schrift:12px;
   font-family:"Trebuchet MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -374,14 +380,72 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .spiel-k>.stage{grid-column:1;grid-row:3 / span 3}
   .spiel-k>.coach,.spiel-k>.tools,.spiel-k>.pad{grid-column:2}
   /* Plitsch hat Platz für fünf Zeilen, damit Knöpfe und Ziffernblock nicht rutschen, wenn sein Satz länger wird */
-  .spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);align-items:flex-start}
+  .spiel-u>.coach,.spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);align-items:flex-start}
   /* Knopfzeile fest: oben Werkzeug und «Hilfe» je halb breit (ohne Werkzeug «Hilfe» allein), darunter «Prüfen» über die ganze Spalte */
   .spiel-k>.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:var(--tools-quer-zeile) var(--touch);gap:var(--abstand-s)}
-  .spiel-k>.tools>.btn{min-width:0;padding:var(--abstand-xs) var(--abstand-s);gap:var(--abstand-xs);flex-wrap:wrap;line-height:1.15}
+  .spiel-u>.tools>.btn,.spiel-k>.tools>.btn{min-width:0;padding:var(--abstand-xs) var(--abstand-s);gap:var(--abstand-xs);flex-wrap:wrap;line-height:1.15}
   .spiel-k>.tools>[data-act="check"],.spiel-k>.tools>[data-act="hint"]:first-child{grid-column:1 / -1}
   .spiel-k .weg{flex-wrap:nowrap}
-  .spiel-k>.pad{width:100%;margin-top:var(--abstand-m)}
+  .spiel-u>.pad,.spiel-k>.pad{width:100%;margin-top:var(--abstand-m)}
+  /* Otter-Uhr (Ticket 19): Uhr links, rechts Plitsch, Felder, Knöpfe und Ziffernblock; die Bühne gibt ihre Teile ans Raster weiter */
+  :root{--uhr:clamp(260px,calc(100vh - 290px),440px);--uhr-paar-luecke:var(--abstand-s)}
+  .spiel-u{--coach-quer-min:var(--uhr-coach-min);display:grid;grid-template-columns:calc(var(--uhr) + 2 * var(--uhr-polster)) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr auto;column-gap:var(--abstand-l);align-items:start}
+  .spiel-u>.topbar,.spiel-u>.banner,.spiel-u>.code-tag{grid-column:1 / -1}
+  .spiel-u>.stage{display:contents}
+  .spiel-u .uhr-buehne{grid-column:1;grid-row:3 / span 4;align-self:stretch;align-items:center;background:var(--card);border-radius:var(--rund-karte);padding:var(--uhr-polster) 0;box-shadow:var(--schatten-karte)}
+  .spiel-u>.coach{grid-column:2;grid-row:3}
+  .spiel-u .uhr-antwort{grid-column:2;grid-row:4;background:var(--card);border-radius:var(--rund-karte);padding:var(--abstand-m) var(--abstand-s);box-shadow:var(--schatten-karte);margin-top:var(--abstand-m)}
+  /* Knopfzeile in einer Reihe (Detail-Design erlaubt es, wenn die Knöpfe mindestens 48 px hoch bleiben) */
+  .spiel-u>.tools{grid-column:2;grid-row:5;display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:var(--tools-quer-zeile);gap:var(--abstand-s)}
+  /* Zeitspanne: zwei Uhren nebeneinander brauchen eine breitere linke Spalte */
+  .spiel-u>.tools>.btn{font-size:var(--schrift-klein)}
+  .spiel-u:has(.uhr-paar){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);--uhr-paar:.56}
+  .spiel-u>.pad{grid-column:2;grid-row:6}
 }
+
+/* Otter-Uhr (Ticket 19): Zifferblatt als SVG, Antwortfelder «Stunde : Minuten», zwei Uhren der Zeitspanne.
+   Nur Variablen aus :root, keine festen Farben. Natel-Werte stehen im Natel-Block, das Querformat im eigenen Block. */
+.uhr-buehne{display:flex;justify-content:center;width:100%}
+.uhr-rahmen{display:flex;justify-content:center}
+.uhr{display:block;width:var(--uhr);height:var(--uhr);font-family:inherit}
+.uhr .u-band{fill:none;stroke:var(--uhr-ring);stroke-width:23}
+.uhr .u-spur{fill:none;stroke:var(--uhr-hilfe-l);stroke-width:23}
+.uhr .u-blatt{fill:var(--uhr-blatt);stroke:var(--uhr-rand);stroke-width:6}
+.uhr .u-feld{fill:var(--uhr-hilfe-l)}
+.uhr .u-ring{fill:var(--uhr-hilfe-l);stroke:var(--uhr-hilfe);stroke-width:3.5}
+.uhr .u-strich{stroke:var(--uhr-strich);stroke-width:3.4;stroke-linecap:round}
+.uhr .u-strich-fein{stroke:var(--uhr-strich-fein);stroke-width:1.5;stroke-linecap:round}
+.uhr text{text-anchor:middle;dominant-baseline:central;font-weight:800}
+.uhr .u-zahl{fill:var(--uhr-zahl);font-size:22px}
+.uhr .u-band-zahl{fill:var(--uhr-ring-ink);font-size:12.5px}
+.uhr .u-punkt circle{fill:var(--uhr-hilfe);stroke:var(--uhr-hilfe-ink);stroke-width:1.5}
+.uhr .u-punkt text{fill:var(--ink);font-size:12.5px}
+.uhr .u-punkt.zaehl{transform-box:fill-box;transform-origin:center;animation:zaehl .3s ease-out both;animation-delay:calc(var(--i) * .6s)}
+@keyframes zaehl{from{opacity:0;transform:scale(.6)}}
+.uhr .u-zh{fill:var(--uhr-stunde)}
+.uhr .u-zh.hilfe{fill:var(--uhr-hilfe);stroke:var(--uhr-stunde);stroke-width:2.5}
+.uhr .u-zm{fill:var(--uhr-minute)}
+.uhr .u-zm.alt{fill:none;stroke:var(--uhr-minute);stroke-width:2;stroke-dasharray:5 4}
+.uhr .u-achse{fill:var(--uhr-stunde)}
+.uhr .u-achse-innen{fill:var(--uhr-blatt)}
+.zeiger-icon .u-zh{fill:var(--uhr-stunde)}
+.zeiger-icon .u-zm{fill:var(--uhr-minute)}
+.uhr-paar{display:flex;gap:var(--uhr-paar-luecke);justify-content:center;flex-wrap:nowrap}
+.uhr-paar figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:var(--abstand-xs)}
+.uhr-paar .uhr{width:calc(var(--uhr) * var(--uhr-paar));height:calc(var(--uhr) * var(--uhr-paar))}
+.uhr-paar figcaption{font-weight:800;font-size:var(--uhr-cap-schrift);display:flex;gap:var(--abstand-s);align-items:baseline}
+.uhr-paar figcaption span{font-size:var(--uhr-lbl-schrift);color:var(--muted);font-weight:700}
+.uhr-antwort{display:flex;align-items:flex-start;justify-content:center;gap:var(--betrag-luecke)}
+.uhr-feld{display:flex;flex-direction:column;align-items:center;gap:var(--abstand-bild)}
+.uhr-antwort .cell{width:var(--feld-b);height:max(var(--touch),calc(var(--feld-b) * .62));font-size:calc(var(--feld-b) * .36)}
+.uhr-dp{font-size:var(--uhr-dp-schrift);font-weight:800;line-height:max(var(--touch),calc(var(--feld-b) * .62))}
+.uhr-einheit{font-size:var(--einheit-schrift);font-weight:800;line-height:max(var(--touch),calc(var(--feld-b) * .62))}
+.uhr-lbl{display:flex;align-items:center;gap:var(--abstand-bild);font-size:var(--uhr-lbl-schrift);font-weight:700;color:var(--muted)}
+.uhr-zeit{display:block;font-size:var(--uhr-zeit-schrift)}
+/* Prüfmodus des Papierblatts: je Aufgabe eine kleine Uhr */
+.panel .uhr-buehne .uhr{width:var(--uhr-klein);height:var(--uhr-klein)}
+.panel .uhr-paar .uhr{width:calc(var(--uhr-klein) * var(--uhr-paar));height:calc(var(--uhr-klein) * var(--uhr-paar))}
+@media (prefers-reduced-motion:reduce){.uhr .u-punkt.zaehl{animation:none}}
 
 /* Natel (schmaler als 600 px). Reihenfolge der Prioritäten: Tablet, Desktop, Natel.
    Alles hier gilt nur für schmale Bildschirme, Tablet und Desktop bleiben unverändert. */
@@ -426,6 +490,10 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   /* Hunderter-Puzzle (Ticket 17): kleinerer Abstand und kleinere Tafel, Kästchen bleiben mindestens 48 px */
   :root{--pz-gap:24px;--pfeil-schrift:12px;--tafel:26px;--tafel-schrift:11px;--legende-schrift:20px}
   /* Otter-Kiosk (Ticket 18): Münzen 2,55 px je mm (5 Rp. etwa 44 px), Münzen umbrechen, kleinere Felder und Schrift */
+  /* Otter-Uhr (Ticket 19): Uhr bis 360 px, zwei Uhren der Zeitspanne je 46 % der Breite, Ziffernblock klebt unten */
+  :root{--uhr:clamp(240px,min(88vw,42vh),360px);--uhr-paar-luecke:var(--abstand-s);--uhr-lbl-schrift:14px;--uhr-dp-schrift:34px;--uhr-cap-schrift:18px;--uhr-klein:180px}
+  .uhr-paar .uhr{width:calc(46vw - var(--abstand-s));height:calc(46vw - var(--abstand-s))}
+  .spiel-u .pad{position:sticky;bottom:var(--abstand-s);z-index:5;background:var(--bg);padding:var(--abstand-s);border-radius:var(--rund-ico)}
   :root{--mm:2.55px;--nm:.82px;--feld-b:76px;--einheit-schrift:24px;--schild-schrift:24px;--markise-h:24px;--tresen-polster:22px 8px 12px;--geld-luecke:10px 10px;--zs-schrift:12px;--kauf-luecke:10px;--weg-halt-schrift:17px;--weg-halt-polster:3px 6px}
 }
 
@@ -475,6 +543,25 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .sheet .kauf .preis:last-child .lbl{order:-1}
 .sheet .antwort{font-size:var(--blatt-antwort-schrift);font-weight:700;white-space:nowrap}
 .sheet .antwort .sol{color:var(--teal-d)}
+/* Otter-Uhr auf dem Blatt (Ticket 19): schwarz-weiss, ohne Band, Minutenzeiger weiss mit schwarzem Umriss und obenauf;
+   6 Uhren in 3 Spalten, Zeitspannen als Paar über eineinhalb Spalten (Raster mit 6 Teilen) */
+.sheet .tasks.u{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--blatt-luecke)}
+.sheet .tasks.u>div{grid-column:span 2;display:flex;gap:var(--abstand-xs);align-items:flex-start}
+.sheet .tasks.u>div:has(.paar){grid-column:span 3}
+.sheet .tasks.u>div:not(:has(.paar))+div:has(.paar){grid-column:1 / span 3}
+.sheet .tasks.u .tasknum{margin:0}
+.sheet .tasks.u .stage{background:none;box-shadow:none;padding:0;flex:1;min-width:0;align-items:center}
+.sheet .uhr-blatt{display:flex;flex-direction:column;align-items:center;gap:var(--abstand-xs)}
+.sheet .uhr{width:var(--blatt-uhr);height:var(--blatt-uhr);--uhr-stunde:var(--druck);--uhr-rand:var(--druck);--uhr-strich:var(--druck);--uhr-strich-fein:var(--druck);--uhr-zahl:var(--druck);--uhr-blatt:var(--card)}
+.sheet .uhr .u-zm{fill:var(--card);stroke:var(--druck);stroke-width:2}
+.sheet .uhr-paar{gap:var(--abstand-s)}
+.sheet .uhr-paar .uhr{width:var(--blatt-uhr-paar);height:var(--blatt-uhr-paar)}
+.sheet .uhr-paar figcaption{font-size:var(--blatt-lbl-schrift)}
+.sheet .uhr-paar figcaption span{color:var(--druck);font-size:var(--blatt-lbl-schrift)}
+.sheet .ulinie{font-size:var(--blatt-uhr-schrift);font-weight:700;display:flex;align-items:flex-end;gap:var(--abstand-bild)}
+.sheet .ulinie i{display:inline-block;width:var(--blatt-linie-b);height:var(--blatt-linie-h);border-bottom:2px solid var(--druck);font-style:normal;text-align:center}
+.sheet .ulinie .sol{color:var(--blatt-loesung)}
+.sheet .ulbl{font-size:var(--blatt-lbl-schrift);display:flex;gap:var(--abstand-l)}
 @media print{
   @page{size:A4;margin:12mm}
   body{background:#fff}
@@ -495,4 +582,8 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .sheet .tasks.k{gap:2mm 4mm}
   .sheet .tasks.k>div{padding:var(--abstand-bild) var(--abstand-s)}
   .sheet .kiosk.blatt,.sheet .kiosk .tresen{gap:var(--abstand-bild)}
+  /* Otter-Uhr: Uhren etwa 55 mm, Zeitspannen-Paare je 40 mm (Druckmass ist offene Handprüfung) */
+  .sheet .uhr{width:var(--uhr-druck);height:var(--uhr-druck)}
+  .sheet .uhr-paar .uhr{width:var(--uhr-druck-paar);height:var(--uhr-druck-paar)}
+  .sheet .tasks.u{gap:3mm 2mm}
 }
