@@ -95,6 +95,8 @@ export interface SpielLogik {
   richtig?(t: Task, i: number, v: number): boolean;
   /** Fehlerart für den falschen Wert v im Feld i; `standard` ist classifyError (Otter-Uhr: Stunde zuerst auf 1 bis 12) */
   fehlerArt?(t: Task, i: number, v: number, standard: (ans: number, sol: number) => ErrorKind): ErrorKind;
+  /** Wann zwei falsche Werte im Feld i als derselbe Fehler zählen (Standard: gleicher Wert; Otter-Uhr: 4 und 16 sind eins) */
+  fehlerSchluessel?(t: Task, i: number, v: number): string;
   /** Aufgaben auf einem Blatt der Station `station`, wenn sie von blattAnzahl abweicht (Otter-Uhr: 3 Paare Zeitspannen) */
   blattAnzahlFuer?(station: string): number;
   /** Kosten des Hilfe-Knopfs jetzt (Schild am Knopf) */
@@ -211,7 +213,7 @@ export const STATIONS: Record<TaskType, StationInfo[]> = {
     ["2a", "Fünfer bis 30 Minuten"],
     ["2b", "Fünfer 35 bis 55 Minuten"],
     ["2c", "Alle Fünfer", true],
-    ["3a", "Fünfer, Minuten kosten"],
+    ["3a", "Fünfer ohne Band"],
     ["3b", "Jede Minute"],
     ["3c", "Wie lange? Gleiche Stunde"],
     ["3d", "Wie lange? Über die volle Stunde", true],
@@ -582,7 +584,7 @@ export function checkTask(t: Task): { status: "incomplete" | "wrong" | "ok"; err
     if (logik?.richtig ? logik.richtig(t, i, v) : v === t.sol[i]) t.st[i] = "ok";
     else {
       t.st[i] = "bad"; bad++;
-      const key = i + ":" + v;
+      const key = logik?.fehlerSchluessel ? logik.fehlerSchluessel(t, i, v) : i + ":" + v;
       if (!t.seen[key]) { t.seen[key] = 1; t.errors++; const k = logik?.fehlerArt ? logik.fehlerArt(t, i, v, classifyError) : classifyError(v, t.sol[i]); errs.push(k); t.errLog.push(k); }
     }
   }

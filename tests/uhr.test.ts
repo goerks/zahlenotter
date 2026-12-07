@@ -136,6 +136,12 @@ describe("AK-19.2 Stationen und Raster", () => {
     for (const s of ST) { expect(s.name.trim().length).toBeGreaterThan(3); expect(s.name).not.toMatch(/Viertel (ab|vor)|halb |\bvor\b|\bab\b/); }
     expect(ST.slice(0, 4).map((s) => s.name)).toEqual(["Volle Stunden", "Halbe Stunden", "Volle und halbe", "Alle Viertel"]);
   });
+  it("AK-19.2: Station 3a heisst «Fünfer ohne Band»; ID, Standard und Raster bleiben (Entscheid 7. Dezember 2026)", () => {
+    const a = ZO.stationInfo("U", "3a")!;
+    expect(a.name).toBe("Fünfer ohne Band");
+    expect(a.standard).toBe(false); expect(a.level).toBe(3);
+    expect(ST.map((s) => s.name)).not.toContain("Fünfer, Minuten kosten");
+  });
   it("AK-19.2: je Station nur das Raster der Tabelle, Art Ablesen bzw. Zeitspanne (T-19.2.2)", () => {
     for (const s of ST) {
       const e = ERWARTET[s.id];
@@ -215,6 +221,24 @@ describe("AK-19.3 Zeiger eindeutig", () => {
   });
   it("AK-19.3: Löser: aus den Winkeln ergibt sich genau die Lösung (eindeutig ablesbar)", () => {
     for (const s of ST.filter((x) => ERWARTET[x.id].art === "ablesen")) for (const t of aufgaben(s.id)) expect(UH.leseUhr(UH.zeigerWinkel(uh(t).h, uh(t).m))).toEqual({ h: t.sol[0], m: t.sol[1] });
+  });
+  it("AK-19.3: Minutenzeiger im Bereich der Zahlen eine dünne Nadel (Breite 2), aussen die Spitze; gleich auf dem Papier (Nachbesserung 7. Dezember 2026)", () => {
+    const pts = [...UU.ZEIGER_MINUTE.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+    // Zahlen stehen bei r = 64 (Schrift 22): die Nadel deckt r = 50 bis 78 ganz ab
+    const breite = (r: number) => { // Breite des Umrisses auf Höhe y = -r (rechte Seite, linear zwischen den Ecken)
+      const rechts = pts.filter(([x]) => x >= 0).sort((a, b) => b[1] - a[1]);
+      for (let k = 0; k < rechts.length - 1; k++) { const [x0, y0] = rechts[k], [x1, y1] = rechts[k + 1]; if (-r <= y0 && -r >= y1) return 2 * (x0 + ((-r - y0) / (y1 - y0)) * (x1 - x0)); }
+      return 0;
+    };
+    for (let r = UU.NADEL_VON; r <= UU.NADEL_BIS; r += 1) expect(breite(r), "r=" + r).toBeLessThanOrEqual(2);
+    expect(UU.NADEL_VON).toBeLessThanOrEqual(64 - 11); expect(UU.NADEL_BIS).toBeGreaterThanOrEqual(64 + 11);
+    expect(breite(20)).toBeGreaterThan(5); expect(breite(80)).toBeGreaterThan(5); // innen und aussen wie vorher
+    expect(Math.min(...pts.map(([, y]) => y))).toBe(-86);
+    // links und rechts gleich
+    for (const [x, y] of pts) expect(pts.some(([a, b]) => a === -x && b === y)).toBe(true);
+    // Bildschirm und Papier benutzen denselben Umriss
+    expect(UU.uhrSvg(3, 45, { druck: true })).toContain(`d="${UU.ZEIGER_MINUTE}"`);
+    expect(UU.uhrSvg(3, 45)).toContain(`d="${UU.ZEIGER_MINUTE}"`);
   });
   it("AK-19.3: Darstellung: Stundenzeiger kürzer und breiter, Minutenzeiger zuoberst, Zahlen 1 bis 12, 60 Striche, davon 12 dick (T-19.3.5)", () => {
     expect(UU.ZEIGER_STUNDE).toContain("-47"); expect(UU.ZEIGER_MINUTE).toContain("-86");
@@ -378,12 +402,29 @@ describe("AK-19.7 Prüfen je Feld", () => {
     tippen(t, "9", "15"); ZO.checkTask(t);
     expect(t.st).toEqual(["bad", "bad"]); expect(t.errors).toBe(2);
   });
-  it("AK-19.7: gleiche falsche Zahl nicht doppelt; 4 und 16 sind zwei Werte (je Feld und Wert einmal, TE) (T-19.7.4)", () => {
+  it("AK-19.7: gleiche falsche Zahl nicht doppelt; 4 und 16 sind dieselbe falsche Stunde, ein Fehler (Entscheid 7. Dezember 2026) (T-19.7.4)", () => {
     const t = zeit("1d", 3, 45);
     tippen(t, "4", "45"); ZO.checkTask(t); tippen(t, "4"); ZO.checkTask(t);
     expect(t.errors).toBe(1);
-    tippen(t, "16"); ZO.checkTask(t);
-    expect(t.errors).toBe(2);
+    tippen(t, "16"); expect(ZO.checkTask(t).errs).toEqual([]);
+    expect(t.errors).toBe(1); expect(t.errLog).toHaveLength(1); expect(t.st[0]).toBe("bad");
+    // eine andere falsche Stunde zählt neu; bei den Minuten gilt weiter: je Wert einmal
+    tippen(t, "5"); ZO.checkTask(t); expect(t.errors).toBe(2);
+    tippen(t, "17"); ZO.checkTask(t); expect(t.errors).toBe(2);
+    const z = zeit("1d", 6, 0);
+    tippen(z, "0", "0"); ZO.checkTask(z); tippen(z, "24"); ZO.checkTask(z); tippen(z, "12"); ZO.checkTask(z);
+    expect(z.errors).toBe(1);
+    const m = zeit("1d", 3, 45);
+    tippen(m, "3", "40"); ZO.checkTask(m); tippen(m, "3", "50"); ZO.checkTask(m);
+    expect(m.errors).toBe(2);
+    // Zeitspanne: nur genau, jeder falsche Wert einmal
+    const s = mit("3c", () => true);
+    tippen(s, String(s.sol[0] + 5)); ZO.checkTask(s); tippen(s, String(s.sol[0] + 10)); ZO.checkTask(s);
+    expect(s.errors).toBe(2);
+  });
+  it("AK-19.7: die Regel «gleiche falsche Stunde» hängt an der Uhr, Mauer, Reihe, Puzzle und Kiosk zählen wie bisher je Wert", () => {
+    expect(ZO.LOGIK.U!.fehlerSchluessel).toBe(UH.fehlerSchluessel);
+    expect(ZO.LOGIK.K!.fehlerSchluessel).toBeUndefined();
   });
   it("AK-19.7: Stunde grün, Minuten danach leer: Vorprüfung, keine Änderung (T-19.7.5)", () => {
     const t = zeit("1d", 3, 45);
@@ -392,13 +433,26 @@ describe("AK-19.7 Prüfen je Feld", () => {
     expect(ZO.vorpruefung(t)).toBe("leer1");
     expect(t.st).toEqual(["ok", "bad"]);
   });
-  it("AK-19.7: Minuten über 59 oder Stunde über 24: Vorprüfung ohne Fehler und ohne Orange; 24 ist ein Fehler (Klärung 5. Dezember 2026)", () => {
+  it("AK-19.7: Minuten über 59 oder Stunde über 24: Vorprüfung ohne Fehler und ohne Orange; 24 bei 3 Uhr ist ein Fehler (Klärung 5. Dezember 2026)", () => {
     const t = zeit("1d", 3, 45);
     tippen(t, "3", "65"); expect(ZO.vorpruefung(t)).toBe("minutenZuGross");
     tippen(t, "25", "45"); expect(ZO.vorpruefung(t)).toBe("stundeZuGross");
     expect(t.errors).toBe(0); expect(t.st).toEqual(["", ""]);
     tippen(t, "24", "45"); expect(ZO.vorpruefung(t)).toBeNull();
     expect(ZO.checkTask(t).status).toBe("wrong");
+  });
+  it("AK-19.7: Stunde 24 bei 12 Uhr: kein Fehler, nichts orange, eigener Satz von Plitsch (Entscheid 7. Dezember 2026)", () => {
+    for (const [h, m] of [[12, 30], [12, 0], [12, 45]]) {
+      const t = zeit("1d", h, m);
+      tippen(t, "24", String(m)); expect(ZO.vorpruefung(t)).toBe("stunde24");
+      expect(t.errors).toBe(0); expect(t.st).toEqual(["", ""]); expect(t.seen).toEqual({});
+      expect(UU.satz(t, "stunde24")).toBe("Nach 23 Uhr kommt 0 Uhr. Schreib 12 oder 0.");
+      tippen(t, "0"); expect(ZO.vorpruefung(t)).toBeNull(); expect(ZO.checkTask(t).status).toBe("ok");
+    }
+    // auch auf dem Papierblatt (Prüfmodus): die Aufgabe bleibt offen, ohne Fehler
+    expect(ui).toContain('if (vp && !vp.startsWith("leer")) { vorSatz = satzFuer(t, vp); res.push("open"); return; }');
+    // 24 bei anderen Stunden bleibt ein Fehler
+    const d = zeit("1d", 11, 30); tippen(d, "24", "30"); expect(ZO.vorpruefung(d)).toBeNull(); expect(ZO.checkTask(d).status).toBe("wrong");
   });
   it("AK-19.7: falsch ist orange, nie rot (Klasse bad, Farbe --orange)", () => {
     expect(css).toContain(".cell.bad{");
@@ -430,9 +484,17 @@ describe("AK-19.8 Sätze nach «falsch»", () => {
     expect(UU.satz(t, "zahlStattMinuten")).toBe("Der lange Zeiger zeigt auf die 3. Das sind 3 Fünfer. Wie viele Minuten sind das?");
     const u = zeit("1d", 6, 0); expect(nach(u, "6", "12")).toBe("sonst"); // nur bei Minuten > 0
   });
+  it("AK-19.8: Zahl statt Minuten bei 5 Minuten in der Einzahl: «Das ist ein Fünfer.» (Entscheid 7. Dezember 2026)", () => {
+    const t = mit("2a", (x) => uh(x).m === 5);
+    expect(nach(t, String(uh(t).h), "1")).toBe("zahlStattMinuten");
+    expect(UU.satz(t, "zahlStattMinuten")).toBe("Der lange Zeiger zeigt auf die 1. Das ist ein Fünfer. Wie viele Minuten sind das?");
+    const z = mit("2a", (x) => uh(x).m === 10);
+    expect(UU.satz(z, "zahlStattMinuten")).toBe("Der lange Zeiger zeigt auf die 2. Das sind 2 Fünfer. Wie viele Minuten sind das?");
+  });
   it("AK-19.8: Minuten über 59 und Stunde über 24 mit eigenem Satz (T-19.8.4)", () => {
     expect(UU.UHR_SAETZE.minutenZuGross).toBe("Eine Stunde hat nur 60 Minuten.");
     expect(UU.UHR_SAETZE.stundeZuGross).toBe("So viele Stunden hat ein Tag nicht.");
+    expect(UU.UHR_SAETZE.stunde24).toBe("Nach 23 Uhr kommt 0 Uhr. Schreib 12 oder 0.");
   });
   it("AK-19.8: sonst und Zeitspanne (T-19.8.5)", () => {
     const t = zeit("1d", 3, 45);
@@ -890,6 +952,20 @@ describe("AK-19.18 Papierblatt und QR", () => {
     expect(h).toContain('<b class="sol">4</b>'); expect(h).toContain('<b class="sol">05</b>');
     expect(css).toContain(".sheet .ulinie .sol{color:var(--blatt-loesung)}");
   });
+  it("AK-19.18: Blatt Stufe 3: Uhren 1 bis 4 in zwei Zeilen zu je zwei, engere Abstände im Druck für Reserve zur A4-Höhe; Lösung über das Token (Nachbesserung 7. Dezember 2026)", () => {
+    expect(css).toContain(".sheet .tasks.u:has(.paar)>div:not(:has(.paar)){grid-column:span 3}");
+    const druck = css.slice(css.indexOf("@media print{"));
+    expect(druck).toContain(".sheet .tasks.u:has(.paar){row-gap:var(--blatt-uhr-zeile)}");
+    expect(druck).toContain(".sheet .tasks.u:has(.paar) .uhr-blatt{gap:var(--rand-fein)}");
+    // Uhren und Paare behalten ihre Druckgrösse
+    expect(druck).toContain(".sheet .uhr{width:var(--uhr-druck);height:var(--uhr-druck)}");
+    expect(css).toContain("--uhr-druck:55mm;"); expect(css).toContain("--uhr-druck-paar:36mm;");
+    expect(css).toContain(".sheet .cell.sol{color:var(--blatt-loesung);");
+    expect(css).not.toMatch(/\.sheet \.cell\.sol\{color:#/);
+    // Stufe 3: vier Uhren und zwei Paare (Reihenfolge der Zellen im Raster)
+    const s3 = ZO.makeSheet("U3-K7P2Q")!;
+    expect(s3.tasks.map((t) => UU.brettHtml(t, 0, { static: true }, { aktiv: null, hinweis: null }).includes("uhr-blatt paar"))).toEqual([false, false, false, false, true, true]);
+  });
   it("AK-19.18: Code der Adresse ergibt dasselbe Blatt (T-19.18.4)", () => {
     const a = ZO.makeSheet("U2-K7P2Q")!;
     const adr = "https://goerks.github.io/zahlenotter/#" + encodeURIComponent(a.code);
@@ -957,7 +1033,7 @@ describe("AK-19.20 Darstellung (Stilregeln; gemessen im Browser in der Sitzung)"
     expect(UH.zeigerBeschreibung(4, 38)).toBe("Der kurze Zeiger steht zwischen 4 und 5, nahe bei der 5. Der lange Zeiger steht 3 kleine Striche nach der 7.");
     expect(UH.zeigerBeschreibung(4, 0)).toBe("Der kurze Zeiger zeigt auf die 4. Der lange Zeiger zeigt auf die 12.");
   });
-  it("AK-19.20: Grösse der Uhr: iPad hoch 400 px, Querformat 440 px links, Natel bis 360 px nur im Natel-Block; zwei Uhren der Spanne im Natel je 46 %", () => {
+  it("AK-19.20: Grösse der Uhr: iPad hoch 400 px, Querformat 440 px links, Natel bis 300 px nur im Natel-Block (Nachbesserung 7. Dezember 2026); zwei Uhren der Spanne im Natel je 46 %", () => {
     expect(root).toContain("--uhr:clamp(240px,min(88vw,44vh),400px);");
     const querStart = css.indexOf("@media (orientation:landscape) and (min-width:900px) and (max-height:1000px){");
     const quer = css.slice(querStart, natelStart);
@@ -965,7 +1041,8 @@ describe("AK-19.20 Darstellung (Stilregeln; gemessen im Browser in der Sitzung)"
     expect(quer).toContain(".spiel-u>.stage{display:contents}");
     expect(quer).toContain(".spiel-u .uhr-buehne{grid-column:1;grid-row:3 / span 4;");
     const natel = css.slice(natelStart);
-    expect(natel).toContain(":root{--uhr:clamp(240px,min(88vw,42vh),360px);");
+    expect(natel).toContain(":root{--uhr:clamp(240px,min(88vw,42vh),300px);");
+    expect(css.slice(0, natelStart)).not.toContain("300px);");
     expect(natel).toContain(".uhr-paar .uhr{width:calc(46vw - var(--abstand-s));");
     expect(natel).toContain(".spiel-u .pad{position:sticky;");
     expect(css.slice(0, natelStart)).not.toContain("46vw");
@@ -975,6 +1052,14 @@ describe("AK-19.20 Darstellung (Stilregeln; gemessen im Browser in der Sitzung)"
     expect(css).toContain(".spiel-u>.pad,.spiel-k>.pad{width:100%;");
     expect(css).toContain(".spiel-u>.tools>.btn,.spiel-k>.tools>.btn{");
     expect(ui).toContain('${ansicht(t.type) ? " spiel-" + t.type.toLowerCase() : ""}');
+  });
+  it("AK-19.20: Querformat und Desktop: Plitsch hat Platz für fünf Zeilen wie im Kiosk, damit die Uhr nicht springt (Nachbesserung 7. Dezember 2026)", () => {
+    const querStart = css.indexOf("@media (orientation:landscape) and (min-width:900px) and (max-height:1000px){");
+    const quer = css.slice(querStart, natelStart);
+    expect(css).toContain("--coach-quer-min:152px;");
+    expect(quer).toContain(".spiel-u>.coach,.spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);");
+    expect(css).not.toContain("--uhr-coach-min");
+    expect(quer).toContain(".spiel-u{display:grid;");
   });
   it("AK-19.20: Felder als Knöpfe .cell (mindestens 48 px), weniger Bewegung ohne Animation der Punkte", () => {
     expect(css).toContain("button.cell{min-height:48px}");

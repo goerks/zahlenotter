@@ -45,8 +45,8 @@
   --uhr:clamp(240px,min(88vw,44vh),400px); --uhr-blatt:var(--card); --uhr-rand:var(--teal-d); --uhr-strich:var(--ink); --uhr-strich-fein:var(--muted);
   --uhr-zahl:var(--ink); --uhr-stunde:var(--ink); --uhr-minute:var(--teal); --uhr-ring:var(--teal-l); --uhr-ring-ink:var(--teal-d);
   --uhr-hilfe:var(--gold); --uhr-hilfe-l:#FFF3CF; --uhr-hilfe-ink:#7A5200;
-  --uhr-paar:.8; --uhr-paar-luecke:16px; --uhr-coach-min:112px; --uhr-polster:18px; --uhr-klein:220px; --uhr-lbl-schrift:16px; --uhr-dp-schrift:44px; --uhr-zeit-schrift:34px; --uhr-cap-schrift:22px;
-  --uhr-druck:55mm; --uhr-druck-paar:36mm; --blatt-loesung:#1F6FB8; --blatt-linie-b:46px; --blatt-linie-h:28px; --blatt-uhr:170px; --blatt-uhr-paar:130px; --blatt-uhr-schrift:22px; --blatt-lbl-schrift:12px;
+  --uhr-paar:.8; --uhr-paar-luecke:16px; --uhr-polster:18px; --uhr-klein:220px; --uhr-lbl-schrift:16px; --uhr-dp-schrift:44px; --uhr-zeit-schrift:34px; --uhr-cap-schrift:22px;
+  --uhr-druck:55mm; --uhr-druck-paar:36mm; --blatt-loesung:#1F6FB8; --blatt-linie-b:46px; --blatt-linie-h:28px; --blatt-uhr:170px; --blatt-uhr-paar:130px; --blatt-uhr-schrift:22px; --blatt-uhr-zeile:1mm; --blatt-lbl-schrift:12px;
   font-family:"Trebuchet MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -379,7 +379,8 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .spiel-k>.topbar,.spiel-k>.banner,.spiel-k>.code-tag{grid-column:1 / -1}
   .spiel-k>.stage{grid-column:1;grid-row:3 / span 3}
   .spiel-k>.coach,.spiel-k>.tools,.spiel-k>.pad{grid-column:2}
-  /* Plitsch hat Platz für fünf Zeilen, damit Knöpfe und Ziffernblock nicht rutschen, wenn sein Satz länger wird */
+  /* Plitsch hat Platz für fünf Zeilen, damit Knöpfe und Ziffernblock nicht rutschen und die Uhr (Mitte der linken Spalte)
+     nicht springt, wenn sein Satz länger wird (Otter-Uhr: längster Satz vier Zeilen, eine Zeile Reserve) */
   .spiel-u>.coach,.spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);align-items:flex-start}
   /* Knopfzeile fest: oben Werkzeug und «Hilfe» je halb breit (ohne Werkzeug «Hilfe» allein), darunter «Prüfen» über die ganze Spalte */
   .spiel-k>.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:var(--tools-quer-zeile) var(--touch);gap:var(--abstand-s)}
@@ -389,7 +390,7 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .spiel-u>.pad,.spiel-k>.pad{width:100%;margin-top:var(--abstand-m)}
   /* Otter-Uhr (Ticket 19): Uhr links, rechts Plitsch, Felder, Knöpfe und Ziffernblock; die Bühne gibt ihre Teile ans Raster weiter */
   :root{--uhr:clamp(260px,calc(100vh - 290px),440px);--uhr-paar-luecke:var(--abstand-s)}
-  .spiel-u{--coach-quer-min:var(--uhr-coach-min);display:grid;grid-template-columns:calc(var(--uhr) + 2 * var(--uhr-polster)) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr auto;column-gap:var(--abstand-l);align-items:start}
+  .spiel-u{display:grid;grid-template-columns:calc(var(--uhr) + 2 * var(--uhr-polster)) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr auto;column-gap:var(--abstand-l);align-items:start}
   .spiel-u>.topbar,.spiel-u>.banner,.spiel-u>.code-tag{grid-column:1 / -1}
   .spiel-u>.stage{display:contents}
   .spiel-u .uhr-buehne{grid-column:1;grid-row:3 / span 4;align-self:stretch;align-items:center;background:var(--card);border-radius:var(--rund-karte);padding:var(--uhr-polster) 0;box-shadow:var(--schatten-karte)}
@@ -490,8 +491,9 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   /* Hunderter-Puzzle (Ticket 17): kleinerer Abstand und kleinere Tafel, Kästchen bleiben mindestens 48 px */
   :root{--pz-gap:24px;--pfeil-schrift:12px;--tafel:26px;--tafel-schrift:11px;--legende-schrift:20px}
   /* Otter-Kiosk (Ticket 18): Münzen 2,55 px je mm (5 Rp. etwa 44 px), Münzen umbrechen, kleinere Felder und Schrift */
-  /* Otter-Uhr (Ticket 19): Uhr bis 360 px, zwei Uhren der Zeitspanne je 46 % der Breite, Ziffernblock klebt unten */
-  :root{--uhr:clamp(240px,min(88vw,42vh),360px);--uhr-paar-luecke:var(--abstand-s);--uhr-lbl-schrift:14px;--uhr-dp-schrift:34px;--uhr-cap-schrift:18px;--uhr-klein:180px}
+  /* Otter-Uhr (Ticket 19): Uhr bis 300 px (Nachbesserung: Plitschs Satz beim Start über dem Ziffernblock), zwei Uhren der
+     Zeitspanne je 46 % der Breite, Ziffernblock klebt unten */
+  :root{--uhr:clamp(240px,min(88vw,42vh),300px);--uhr-paar-luecke:var(--abstand-s);--uhr-lbl-schrift:14px;--uhr-dp-schrift:34px;--uhr-cap-schrift:18px;--uhr-klein:180px}
   .uhr-paar .uhr{width:calc(46vw - var(--abstand-s));height:calc(46vw - var(--abstand-s))}
   .spiel-u .pad{position:sticky;bottom:var(--abstand-s);z-index:5;background:var(--bg);padding:var(--abstand-s);border-radius:var(--rund-ico)}
   :root{--mm:2.55px;--nm:.82px;--feld-b:76px;--einheit-schrift:24px;--schild-schrift:24px;--markise-h:24px;--tresen-polster:22px 8px 12px;--geld-luecke:10px 10px;--zs-schrift:12px;--kauf-luecke:10px;--weg-halt-schrift:17px;--weg-halt-polster:3px 6px}
@@ -515,7 +517,7 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .sheet .cell{border:2px solid #000;background:#fff;border-radius:3px;color:#000;font-weight:600;--cw:clamp(40px,8vw,64px)}
 .sheet .cell.given{background:#fff;border-color:#000}
 .sheet .cell.blank{border:2px solid #000}
-.sheet .cell.sol{color:#1F6FB8;font-weight:700}
+.sheet .cell.sol{color:var(--blatt-loesung);font-weight:700}
 .sheet .tasks.r .rrow{max-width:none}
 .sheet .instr{font-size:15px;margin-bottom:4px}
 .sheet footer{display:flex;gap:14px;align-items:center;border-top:2px solid #222;margin-top:14px;padding-top:10px;font-size:14px}
@@ -549,6 +551,9 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .sheet .tasks.u>div{grid-column:span 2;display:flex;gap:var(--abstand-xs);align-items:flex-start}
 .sheet .tasks.u>div:has(.paar){grid-column:span 3}
 .sheet .tasks.u>div:not(:has(.paar))+div:has(.paar){grid-column:1 / span 3}
+/* Blatt mit Uhren und Paaren (Stufe 3): die Uhren 1 bis 4 in zwei Zeilen zu je zwei, damit neben Uhr 4 nichts leer bleibt
+   (Nachbesserung nach Review, 7. Dezember 2026) */
+.sheet .tasks.u:has(.paar)>div:not(:has(.paar)){grid-column:span 3}
 .sheet .tasks.u .tasknum{margin:0}
 .sheet .tasks.u .stage{background:none;box-shadow:none;padding:0;flex:1;min-width:0;align-items:center}
 .sheet .uhr-blatt{display:flex;flex-direction:column;align-items:center;gap:var(--abstand-xs)}
@@ -586,4 +591,7 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .sheet .uhr{width:var(--uhr-druck);height:var(--uhr-druck)}
   .sheet .uhr-paar .uhr{width:var(--uhr-druck-paar);height:var(--uhr-druck-paar)}
   .sheet .tasks.u{gap:3mm 2mm}
+  /* Stufe 3 (vier Uhren und zwei Paare) mit Reserve zur A4-Höhe: engere Abstände nur auf diesem Blatt (Nachbesserung) */
+  .sheet .tasks.u:has(.paar){row-gap:var(--blatt-uhr-zeile)}
+  .sheet .tasks.u:has(.paar) .uhr-blatt{gap:var(--rand-fein)}
 }

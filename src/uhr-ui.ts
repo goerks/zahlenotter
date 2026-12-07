@@ -23,9 +23,12 @@ const bogen = (r: number, a0: number, a1: number): string => {
 };
 const sektor = (r: number, a0: number, a1: number): string => `M0 0 L${bogen(r, a0, a1).slice(1)} Z`;
 export const BAND_R = 112.5;
-/** Pfade der Zeiger (nach oben gezeichnet, gedreht mit rotate): kurz, breit, rund bzw. lang, schmal, spitz */
+/** Pfade der Zeiger (nach oben gezeichnet, gedreht mit rotate): kurz, breit, rund bzw. lang, schmal, spitz.
+    Der Minutenzeiger wird dort, wo die Zahlen stehen (r = 50 bis 78), zur dünnen Nadel (Breite 2), damit die Zahl
+    darunter lesbar bleibt (Nachbesserung nach Review, 7. Dezember 2026); aussen kommt wieder die Spitze. */
 export const ZEIGER_STUNDE = "M-6.5 12 L-6.5 -33 Q-6.5 -44 0 -47 Q6.5 -44 6.5 -33 L6.5 12 Z";
-export const ZEIGER_MINUTE = "M-3.4 14 L-2.6 -70 L0 -86 L2.6 -70 L3.4 14 Z";
+export const NADEL_VON = 50, NADEL_BIS = 78, NADEL_HALB = 1;
+export const ZEIGER_MINUTE = `M-3.4 14 L-2.9 -46 L-${NADEL_HALB} -${NADEL_VON} L-${NADEL_HALB} -${NADEL_BIS} L-2.6 -80 L0 -86 L2.6 -80 L${NADEL_HALB} -${NADEL_BIS} L${NADEL_HALB} -${NADEL_VON} L2.9 -46 L3.4 14 Z`;
 
 export interface UhrOptionen {
   /** Papierblatt: ohne Band, schwarz-weiss, Minutenzeiger weiss mit Umriss (über Stile) */
@@ -168,6 +171,7 @@ export const UHR_SAETZE: Record<string, string> = {
   leerSpanne: "Schreib zuerst die Minuten ins Feld.",
   minutenZuGross: "Eine Stunde hat nur 60 Minuten.",
   stundeZuGross: "So viele Stunden hat ein Tag nicht.",
+  stunde24: "Nach 23 Uhr kommt 0 Uhr. Schreib 12 oder 0.",
   fast: "Fast! Die orangen Felder stimmen noch nicht.",
   knapp: " Ganz knapp daneben. Schau den Zeiger nochmals genau an.",
   tippen: "Trage die Zeiten von deinem Papierblatt ein. Tippe ein leeres Feld an.",
@@ -183,7 +187,7 @@ export const UHR_SAETZE: Record<string, string> = {
 export function satz(t: Task, key: string): string | null {
   const u = U(t);
   if (key === "stundeZuWeit") return `Die Minuten stimmen! Der kurze Zeiger ist noch nicht bei der ${naechsteZahl(u.h)}. Welche Zahl hat er schon geschafft?`;
-  if (key === "zahlStattMinuten") { const z = u.m / 5; return `Der lange Zeiger zeigt auf die ${z}. Das sind ${z} Fünfer. Wie viele Minuten sind das?`; }
+  if (key === "zahlStattMinuten") { const z = u.m / 5; return `Der lange Zeiger zeigt auf die ${z}. ${z === 1 ? "Das ist ein Fünfer." : `Das sind ${z} Fünfer.`} Wie viele Minuten sind das?`; }
   return UHR_SAETZE[key] ?? null;
 }
 

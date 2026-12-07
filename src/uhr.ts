@@ -151,15 +151,22 @@ export function fehlerArt(t: Task, i: number, v: number, standard: (ans: number,
   return standard(U(t).art === "ablesen" && i === 0 ? stunde12(v) : v, t.sol[i]);
 }
 
+/** Gleiche falsche Stunde zählt nur einmal (Entscheid von Michael, 7. Dezember 2026): 4 und 16 sind derselbe Fehler */
+export function fehlerSchluessel(t: Task, i: number, v: number): string {
+  return i + ":" + (U(t).art === "ablesen" && i === 0 ? stunde12(v) : v);
+}
+
 /** Vor dem Prüfen (kein Fehler, nichts wird orange; «leer…» zählt im Prüfmodus als offen):
     «leer2» beide Felder leer, «leer1» ein Feld leer, «leerSpanne» Zeitspanne leer,
-    «stundeZuGross» Stunde über 24, «minutenZuGross» Minuten über 59 */
+    «stundeZuGross» Stunde über 24, «stunde24» 24 bei 12 Uhr (Entscheid von Michael, 7. Dezember 2026: kein Fehler, eigener
+    Satz), «minutenZuGross» Minuten über 59 */
 export function vorpruefung(t: Task): string | null {
   const u = U(t);
   const leer = t.sol.map((_, i) => i).filter((i) => offen(t, i) && t.val[i] === "");
   if (u.art === "spanne") return leer.length ? "leerSpanne" : null;
   if (leer.length) return leer.length > 1 ? "leer2" : "leer1";
   if (offen(t, 0) && Number(t.val[0]) > 24) return "stundeZuGross";
+  if (offen(t, 0) && Number(t.val[0]) === 24 && t.sol[0] === 12) return "stunde24";
   if (offen(t, 1) && Number(t.val[1]) > 59) return "minutenZuGross";
   return null;
 }
@@ -266,6 +273,7 @@ export const UHR_LOGIK: SpielLogik = {
   maxStellen,
   richtig,
   fehlerArt,
+  fehlerSchluessel,
   vorpruefung,
   befund,
   hilfe: uhrHilfe,
