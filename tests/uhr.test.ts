@@ -319,9 +319,9 @@ describe("AK-19.5 Antwortregeln", () => {
     const u = zeit("1d", 6, 0);
     tippen(u, "6", "0"); expect(ZO.checkTask(u).status).toBe("ok");
     expect(UU.feldText(u, 1)).toBe("00");
-    // digit() in ui.ts ersetzt eine führende Null: «0», «0» ergibt «0»
+    // seit 7. Dezember 2026 (Wunsch von Michael) behält die Uhr eine führende Null: «0», «0» ergibt «00» (AK-19.6)
     const d = ui.slice(ui.indexOf("  function digit(d) {"), ui.indexOf("  function backspace() {"));
-    expect(d).toContain('if (t.val[a.i] === "0") t.val[a.i] = d;');
+    expect(d).toContain("t.val[a.i] = ZO.tippeZiffer(t, a.i, d);");
     expect(Number("00")).toBe(0);
   });
   it("AK-19.5: 3 und 15 erzeugen keinen Fehler und keinen Eintrag in seen; die Stunde bleibt wie eingetippt (T-19.5.5)", () => {
@@ -343,7 +343,47 @@ describe("AK-19.6 Eingabe", () => {
     const t = zeit("1d", 3, 45);
     expect(ZO.maxStellen(t, 0)).toBe(2); expect(ZO.maxStellen(t, 1)).toBe(2);
     expect(ZO.maxStellen(mit("3c", () => true), 0)).toBe(2);
-    expect(ui).toContain("else if (t.val[a.i].length < ZO.maxStellen(t, a.i)) t.val[a.i] += d;");
+    expect(ui).toContain("t.val[a.i] = ZO.tippeZiffer(t, a.i, d);");
+  });
+  // Wunsch von Michael (7. Dezember 2026, Ticket 19): «Bei den minuten sollen zwei 00 als eingabe möglich sein, also bei stdunden und minuten je zwei zahlen»
+  const tipp = (t: ZO.Task, i: number, ...ziffern: string[]) => { for (const z of ziffern) t.val[i] = ZO.tippeZiffer(t, i, z); return t.val[i]; };
+  it("AK-19.6: Minuten «00», «03», «05» und Stunde «03» lassen sich tippen; die Anzeige behält, was das Kind tippt", () => {
+    const t = zeit("1d", 6, 0);
+    expect(tipp(t, 1, "0", "0")).toBe("00");
+    expect(UU.feldText(t, 1)).toBe("00");
+    expect(UU.brettHtml(t, 0, {}, { aktiv: null, hinweis: null })).toContain(">00<");
+    t.val[1] = ""; expect(tipp(t, 1, "0", "3")).toBe("03");
+    t.val[1] = ""; expect(tipp(t, 1, "0", "5")).toBe("05");
+    expect(tipp(t, 0, "0", "3")).toBe("03");
+    expect(UU.feldText(t, 0)).toBe("03");
+  });
+  it("AK-19.6: ein drittes Zeichen geht nicht, auch nicht nach «00» oder «05»; Rücktaste lässt «0» stehen", () => {
+    const t = zeit("2a", 4, 5);
+    expect(tipp(t, 1, "0", "0", "7")).toBe("00");
+    t.val[1] = ""; expect(tipp(t, 1, "0", "5", "5")).toBe("05");
+    expect(tipp(t, 0, "1", "2", "3")).toBe("12");
+    t.val[1] = "05"; t.val[1] = t.val[1].slice(0, -1); expect(t.val[1]).toBe("0"); expect(tipp(t, 1, "0")).toBe("00");
+  });
+  it("AK-19.6: auch die Zeitspanne nimmt zwei Ziffern mit führender Null; Mauer, Reihe, Puzzle und Kiosk ersetzen die «0» wie bisher", () => {
+    const sp = mit("3c", () => true);
+    const i = ZO.blanksOf(sp)[0];
+    expect(tipp(sp, i, "0", "5")).toBe("05");
+    sp.val[i] = ""; expect(tipp(sp, i, "0", "0", "1")).toBe("00");
+    for (const ty of ["M", "R", "H"] as const) {
+      const a = ZO.makeTask(ty, 2, "K7P2Q"); const j = ZO.blanksOf(a)[0];
+      expect(tipp(a, j, "0", "3"), ty).toBe("3");
+      expect(ZO.LOGIK[ty]?.fuehrendeNull).toBeUndefined();
+    }
+    const k = ZO.makeTask("K", 2, "K7P2Q", "2c");
+    expect(tipp(k, 1, "0", "5")).toBe("5");
+  });
+  it("AK-19.5: «00» bei voller Stunde ist richtig, «0» weiter auch; «05» bei 5 Minuten richtig; «03» als Stunde wie 3", () => {
+    for (const m of ["00", "0"]) { const t = zeit("1d", 6, 0); t.val[0] = "6"; t.val[1] = m; expect(ZO.vorpruefung(t)).toBeNull(); expect(ZO.checkTask(t).status, m).toBe("ok"); expect(t.errors).toBe(0); }
+    const f = zeit("2a", 4, 5); f.val[0] = "04"; f.val[1] = "05";
+    expect(ZO.vorpruefung(f)).toBeNull(); expect(ZO.checkTask(f).status).toBe("ok");
+    expect(UU.feldText(f, 0)).toBe("04"); expect(UU.feldText(f, 1)).toBe("05");
+    const g = zeit("1d", 3, 15); g.val[0] = "03"; g.val[1] = "00";
+    expect(ZO.checkTask(g).status).toBe("wrong"); expect(g.st).toEqual(["ok", "bad"]);
   });
   it("AK-19.6: Start mit Feld «Stunde» (Zeitspanne «Minuten»): erstes offenes Feld (T-19.6.3)", () => {
     expect(ui).toContain("S.tasks = [t]; S.active = null; step(1);");

@@ -597,7 +597,8 @@ describe("AK-17.11 Bedienung und Tastatur", () => {
     expect(ui).toContain('else if (e.key === "ArrowUp" || e.key === "ArrowDown") {');
     expect(ui).toContain('const j = ZO.nachbarPuzzle(t, a.i, richtung);');
     expect(ui).toContain('if (j != null) { act("cell", { t: a.t, i: j }); feldZeigen(); return; }');
-    expect(ui).toContain("else if (t.val[a.i].length < ZO.maxStellen(t, a.i)) t.val[a.i] += d;"); // Ticket 18: Standard 3
+    expect(ui).toContain("t.val[a.i] = ZO.tippeZiffer(t, a.i, d);"); // Ticket 18: Standard 3 (Ticket 19: über tippeZiffer)
+    { const p = ZO.makeTask("H", 2, "K7P2Q"); const i = ZO.blanksOf(p)[0]; p.val[i] = "12"; expect(ZO.tippeZiffer(p, i, "3")).toBe("123"); p.val[i] = "123"; expect(ZO.tippeZiffer(p, i, "4")).toBe("123"); p.val[i] = "0"; expect(ZO.tippeZiffer(p, i, "5")).toBe("5"); }
     expect(ZO.maxStellen(ZO.makeTask("H", 2, "K7P2Q"), 0)).toBe(3);
     expect(ui).toContain('else if (e.key === "ArrowRight" || e.key === "Tab") { e.preventDefault(); act("next", {}); }');
   });

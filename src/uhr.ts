@@ -136,6 +136,8 @@ export function tagsOfUhr(u: UhrAufgabe): string[] {
 const U = (t: Task): UhrAufgabe => t.uhr as UhrAufgabe;
 /** Jedes Feld höchstens 2 Ziffern; eine dritte wird nicht angenommen (kein Springen) */
 export const maxStellen = (): number => 2;
+/** Stunde und Minuten (auch Zeitspanne) nehmen je zwei Ziffern mit führender Null: «00», «03», «05» (Wunsch von Michael, 7. Dezember 2026) */
+export const fuehrendeNull = (): boolean => true;
 const offen = (t: Task, i: number): boolean => !t.given[i] && t.st[i] !== "ok";
 
 /** Stunde richtig bei h oder h + 12 (3 oder 15), bei 12 auch 0, nie 24; Minuten und Zeitspanne nur genau */
@@ -271,6 +273,7 @@ export const UHR_LOGIK: SpielLogik = {
   schluessel: (t) => schluesselUhr(U(t)),
   blattStation,
   maxStellen,
+  fuehrendeNull,
   richtig,
   fehlerArt,
   fehlerSchluessel,

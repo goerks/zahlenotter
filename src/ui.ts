@@ -574,8 +574,7 @@ import "./style.css";
     const t = S.tasks[a.t];
     if (t.st[a.i] === "ok" || t.given[a.i]) return;
     if (t.st[a.i] === "bad") { t.st[a.i] = ""; t.val[a.i] = ""; } // falsche Zahl wird ersetzt, nicht erweitert
-    if (t.val[a.i] === "0") t.val[a.i] = d;
-    else if (t.val[a.i].length < ZO.maxStellen(t, a.i)) t.val[a.i] += d;
+    t.val[a.i] = ZO.tippeZiffer(t, a.i, d); // «0» ersetzen oder anhängen bis maxStellen; Uhr behält «00», «03»
     S.hintCell = null;
   }
   function backspace() {

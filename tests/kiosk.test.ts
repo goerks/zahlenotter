@@ -207,11 +207,16 @@ describe("AK-18.4 Eingabe", () => {
     expect(ZO.maxStellen(t, 0)).toBe(3);
     expect(ZO.maxStellen(t, 1)).toBe(2);
     expect(ZO.maxStellen(ZO.makeTask("M", 2, "K7P2Q"), 1)).toBe(3);
-    expect(ui).toContain("else if (t.val[a.i].length < ZO.maxStellen(t, a.i)) t.val[a.i] += d;");
+    expect(ui).toContain("t.val[a.i] = ZO.tippeZiffer(t, a.i, d);");
+    const w = ZO.makeTask("K", t.level, t.seed, t.station); // frische Kopie, der Cache bleibt leer
+    w.val[0] = "12"; expect(ZO.tippeZiffer(w, 0, "3")).toBe("123"); w.val[0] = "123"; expect(ZO.tippeZiffer(w, 0, "4")).toBe("123");
+    w.val[1] = "5"; expect(ZO.tippeZiffer(w, 1, "0")).toBe("50"); w.val[1] = "50"; expect(ZO.tippeZiffer(w, 1, "1")).toBe("50");
   });
   it("AK-18.4: führende Null wird ersetzt, falsches Feld ersetzt, Rücktaste, kein automatischer Sprung (T-18.4.3 bis T-18.4.6)", () => {
     const d = ui.slice(ui.indexOf("  function digit(d) {"), ui.indexOf("  function backspace() {"));
-    expect(d).toContain('if (t.val[a.i] === "0") t.val[a.i] = d;');
+    expect(d).toContain("t.val[a.i] = ZO.tippeZiffer(t, a.i, d);");
+    { const c = aufgaben("2c")[0], k = ZO.makeTask("K", c.level, c.seed, c.station); k.val[0] = "0"; expect(ZO.tippeZiffer(k, 0, "4")).toBe("4"); k.val[1] = "0"; expect(ZO.tippeZiffer(k, 1, "0")).toBe("0"); }
+    expect(ZO.LOGIK.K?.fuehrendeNull).toBeUndefined();
     expect(d).toContain('if (t.st[a.i] === "bad") { t.st[a.i] = ""; t.val[a.i] = ""; }');
     expect(d).not.toMatch(/step\(/); // kein Sprung ins nächste Feld
     expect(ui).toContain("t.val[a.i] = t.val[a.i].slice(0, -1);");

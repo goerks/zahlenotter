@@ -82,6 +82,8 @@ export interface SpielLogik {
   blattStation?(station: string, nr: number): string;
   /** Höchstzahl Ziffern im Feld i (Standard 3) */
   maxStellen?(t: Task, i: number): number;
+  /** Darf im Feld i eine führende Null stehen bleiben («00», «05»)? Standard nein: eine getippte Ziffer ersetzt die «0» */
+  fuehrendeNull?(t: Task, i: number): boolean;
   /** Schlüssel eines Satzes vor dem Prüfen; kein Fehler, nichts wird orange */
   vorpruefung?(t: Task): string | null;
   /** Schlüssel eines Satzes nach «falsch» */
@@ -556,6 +558,13 @@ export const makeSheet = (code: string): Sheet | null => {
 };
 /** Eingabe und Prüfen über die Spiel-Logik, mit Standard für Mauer, Reihe und Puzzle */
 export const maxStellen = (t: Task, i: number): number => LOGIK[t.type]?.maxStellen?.(t, i) ?? 3;
+/** Neuer Text im Feld i, wenn das Kind die Ziffer d tippt: Mauer, Reihe, Puzzle und Kiosk ersetzen eine «0» (wie bisher),
+    die Otter-Uhr behält sie («00», «03», Wunsch von Michael, 7. Dezember 2026); mehr als maxStellen Ziffern gehen nie. */
+export function tippeZiffer(t: Task, i: number, d: string): string {
+  const v = t.val[i];
+  if (v === "0" && !LOGIK[t.type]?.fuehrendeNull?.(t, i)) return d;
+  return v.length < maxStellen(t, i) ? v + d : v;
+}
 export const vorpruefung = (t: Task): string | null => LOGIK[t.type]?.vorpruefung?.(t) ?? null;
 export const befund = (t: Task): string | null => LOGIK[t.type]?.befund?.(t) ?? null;
 /** Schild am Hilfe-Knopf; null = kein Schild (Mauer, Reihe, Puzzle wie bisher) */
