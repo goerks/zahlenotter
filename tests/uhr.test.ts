@@ -706,12 +706,12 @@ describe("AK-19.13 Keine Doppel", () => {
   });
 });
 
-// Fingerabdrücke auf main 70ad5ae VOR dem Bau der Otter-Uhr (Ticket 19), ausführlicher als AK-18.12: alle Felder der Aufgaben,
+// Fingerabdrücke auf main bd16445 (nach Ticket 28, ohne Otter-Uhr; unabhängig dort berechnet), ausführlicher als AK-18.12: alle Felder der Aufgaben,
 // Verhalten beim Prüfen und bei der Hilfe (Kern-Änderung in checkTask und applyHint), Blätter jeder Station.
 const VORHER: Record<string, string> = {
-  aufgabenM: "9600358b", verhaltenM: "f9a8af3e", blaetterM: "b5e983ea",
-  aufgabenR: "8f087f62", verhaltenR: "9039698e", blaetterR: "6fd993c9",
-  aufgabenH: "1294fdf7", verhaltenH: "95824b69", blaetterH: "7c8309d2",
+  aufgabenM: "9600358b", verhaltenM: "f9a8af3e", blaetterM: "4e4f7897",
+  aufgabenR: "8f087f62", verhaltenR: "9039698e", blaetterR: "55aa792f",
+  aufgabenH: "1294fdf7", verhaltenH: "95824b69", blaetterH: "5ffd1828",
   aufgabenK: "6c93a6e8", verhaltenK: "9797ee97", blaetterK: "a431e95d",
 };
 function fingerabdruecke(typen: readonly ZO.TaskType[]): Record<string, string> {
@@ -767,7 +767,7 @@ describe("AK-19.14 Codes", () => {
     expect(ZO.parseCode("u1d-k7p2q")?.code).toBe("U1-K7P2Q");
     for (const bad of ["U4-K7P2Q", "U1E-K7P2Q", "U2D-K7P2Q", "U2-ABCD", "U2-ABCDI", "K1D-K7P2Q", "M1D-K7P2Q", "H1D-K7P2Q"]) expect(ZO.parseCode(bad), bad).toBeNull();
   });
-  it("AK-19.14: alle bisherigen M-, R-, H- und K-Codes, ihr Verhalten und ihre Blätter genau wie auf main 70ad5ae vor dem Bau (T-19.14.3)", () => {
+  it("AK-19.14: alle bisherigen M-, R-, H- und K-Codes, ihr Verhalten und ihre Blätter genau wie auf main bd16445 ohne Otter-Uhr (T-19.14.3)", () => {
     expect(fingerabdruecke(["M", "R", "H", "K"])).toEqual(VORHER);
   });
   it("AK-19.14: Fingerabdruck der U-Codes und U-Blätter festgehalten (schützt künftige Änderungen)", () => {

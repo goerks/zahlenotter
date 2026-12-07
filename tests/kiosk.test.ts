@@ -621,15 +621,17 @@ describe("AK-18.12 Codes", () => {
   });
   it("AK-18.12: alte M-, R- und H-Codes ergeben genau dieselbe Aufgabe (Fingerabdruck auf main 0e41259 vor dem Umbau) (T-18.12.3)", () => {
     const fnv = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, "0"); };
-    const soll: Record<string, string> = { M1a: "7ed29325", M1b: "b4f6a5ec", M2a: "19a9850b", M2b: "baceb7c0", M2c: "39038f83", M2d: "827b06dc", M3a: "321893c2", M3b: "010c99f6", M3c: "3acaaddc", R1a: "24eddee3", R1b: "ad57443e", R1c: "80052fa6", R2a: "caa15e71", R2b: "0456dde1", R2c: "9449165f", R3a: "ade4351f", R3b: "cb78dba9", R3c: "ed740d8b", R3d: "5e500819", H1a: "3f3989c7", H1b: "6d867f4c", H2a: "6dabe235", H2b: "3e09948b", H2c: "80368fda", H2d: "ba92dceb", H3a: "c78009ee", H3b: "0fb3e045", blaetter: "890a791a" };
+    const soll: Record<string, string> = { M1a: "7ed29325", M1b: "b4f6a5ec", M2a: "19a9850b", M2b: "baceb7c0", M2c: "39038f83", M2d: "827b06dc", M3a: "321893c2", M3b: "010c99f6", M3c: "3acaaddc", R1a: "24eddee3", R1b: "ad57443e", R1c: "80052fa6", R2a: "caa15e71", R2b: "0456dde1", R2c: "9449165f", R3a: "ade4351f", R3b: "cb78dba9", R3c: "ed740d8b", R3d: "5e500819", H1a: "3f3989c7", H1b: "6d867f4c", H2a: "6dabe235", H2b: "3e09948b", H2c: "80368fda", H2d: "ba92dceb", H3a: "c78009ee", H3b: "0fb3e045", blaetter: "24ebc6ba" };
     const ist: Record<string, string> = {};
     for (const type of ["M", "R", "H"] as const) for (const st of ZO.STATIONS[type]) {
       let s = "";
       for (let k = 0; k < 200; k++) { const t = ZO.makeTask(type, st.level, "S" + k, st.id); s += t.sol.join(",") + "|" + t.given.map((x) => (x ? 1 : 0)).join("") + (type === "H" ? "|" + JSON.stringify(t.zellen) + JSON.stringify(t.tafel) + t.form + t.tags.join(",") : "") + ";"; }
       ist[type + st.id] = fnv(s);
     }
+    // Blätter ohne Doppel (Fingerabdruck auf main 70ad5ae ohne H1-K7P2Q). H1-K7P2Q hatte zweimal «9, 19, 8» und ist seit
+    // Ticket 28 bewusst geändert (Aufgabe 4 aus «H1-K7P2Q/4/2»); das prüft tests/blatt.test.ts (AK-28.2).
     let b = "";
-    for (const c of ["H1-K7P2Q", "H2-K7P2Q", "H3-K7P2Q", "H2A-ABCDE", "M2-K7P2Q", "R3-23456"]) { const sh = ZO.makeSheet(c)!; b += sh.code + ":" + sh.tasks.map((t) => t.sol.join(",") + "|" + t.given.map((x) => (x ? 1 : 0)).join("")).join("/") + ";"; }
+    for (const c of ["H2-K7P2Q", "H3-K7P2Q", "H2A-ABCDE", "M2-K7P2Q", "R3-23456"]) { const sh = ZO.makeSheet(c)!; b += sh.code + ":" + sh.tasks.map((t) => t.sol.join(",") + "|" + t.given.map((x) => (x ? 1 : 0)).join("")).join("/") + ";"; }
     ist.blaetter = fnv(b);
     expect(ist).toEqual(soll);
   });
@@ -963,12 +965,14 @@ describe("AK-18.19 Keine doppelten Aufgaben", () => {
     u.kiosk!.preis! += 5;
     expect(ZO.aufgabenSchluessel(u)).not.toBe(ZO.aufgabenSchluessel(t));
   });
-  it("AK-18.19: Schlüssel Mauer, Reihe, Puzzle: dieselben Zahlen an denselben Stellen und dieselben gegebenen; Puzzle ohne Reihenfolge", () => {
+  it("AK-18.19: Schlüssel Mauer, Reihe, Puzzle: dieselben Zahlen an denselben Stellen, gegebene Felder egal (Entscheid Ticket 28); Puzzle ohne Reihenfolge", () => {
     for (const ty of ["M", "R", "H"] as const) {
       const t = ZO.makeTask(ty, 2, "K7P2Q"), u = ZO.makeTask(ty, 2, "K7P2Q");
       expect(ZO.aufgabenSchluessel(u)).toBe(ZO.aufgabenSchluessel(t));
       const i = t.given.indexOf(false);
       u.given[i] = true;
+      expect(ZO.aufgabenSchluessel(u), ty).toBe(ZO.aufgabenSchluessel(t));
+      u.sol = u.sol.slice(); u.sol[i] += 1;
       expect(ZO.aufgabenSchluessel(u), ty).not.toBe(ZO.aufgabenSchluessel(t));
     }
     const h = ZO.makeTask("H", 2, "K7P2Q"), g = ZO.makeTask("H", 2, "K7P2Q");
@@ -1033,11 +1037,17 @@ describe("AK-18.19 Keine doppelten Aufgaben", () => {
     for (const c of ["K1-K7P2Q", "K2-K7P2Q", "K3-K7P2Q", "K2A-ABCDE", "K1A-23456"]) { const sh = ZO.makeSheet(c)!; b += sh.code + ":" + sh.tasks.map((t) => t.sol.join(",") + JSON.stringify(t.kiosk!.stuecke) + t.kiosk!.preis).join("/") + ";"; }
     expect(fnv(b)).toBe(K_BLATT_FINGERABDRUCK);
   });
-  it("AK-18.19: Blätter von Mauer, Reihe und Puzzle unverändert (alte Codes): Aufgabe nr kommt weiter aus «Code/nr»", () => {
+  it("AK-18.19: Blätter von Mauer, Reihe und Puzzle: Aufgabe nr kommt aus «Code/nr», ausser sie wäre ein Doppel (seit Ticket 28)", () => {
     for (const ty of ["M", "R", "H"] as const) for (const s of ZO.STATIONS[ty]) for (let k = 0; k < 20; k++) {
       const code = ZO.makeCode(ty, s.level, s.id).replace(/-.*/, "-" + seedOf(k));
       const sh = ZO.makeSheet(code)!;
-      sh.tasks.forEach((t, i) => { expect(t.seed).toBe(sh.code + "/" + (i + 1)); expect(t.sol).toEqual(ZO.makeTask(ty, sh.level, sh.code + "/" + (i + 1), t.station).sol); });
+      const vorher: string[] = [];
+      sh.tasks.forEach((t, i) => {
+        const roh = ZO.makeTask(ty, sh.level, sh.code + "/" + (i + 1), t.station);
+        if (t.seed === sh.code + "/" + (i + 1)) expect(t.sol).toEqual(roh.sol);
+        else expect(vorher).toContain(ZO.aufgabenSchluessel(roh));
+        vorher.push(ZO.aufgabenSchluessel(t));
+      });
     }
   });
   it("AK-18.19: mehr Vielfalt im Kiosk: jede gültige Menge kommt vor, gemischte Mengen überwiegen, «20 Rp. + 20 Rp.» ist selten", () => {
