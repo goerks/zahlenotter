@@ -846,14 +846,14 @@ describe("AK-19.15 Speicher", () => {
     const e = Store.emptyState();
     expect(e.U).toEqual({ station: "1a", geschafft: [], results: [] });
     expect(e.stats.solved.U).toBe(0);
-    expect(e.hinweise.spiele).toBe(4);
+    expect(e.hinweise.spiele).toBe(5); // Ticket 31: Zauberquadrat mit Stand 5
     expect(e.version).toBe(3);
   });
   it("AK-19.15: v3-Stand mit K ohne U lädt ohne Verlust, U wird leer ergänzt (T-19.15.2)", () => {
     const st = Store.load(mem({ [Store.KEY_V3]: V3_K }));
     const roh = JSON.parse(V3_K);
     for (const k of ["M", "R", "H", "K", "fluss", "fish", "futter", "adaptive", "hinweise"]) expect(st[k as keyof Store.State], k).toEqual(roh[k]);
-    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, U: 0 } });
+    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, U: 0, Z: 0 } });
     expect(st.U).toEqual(Store.emptyGame("U"));
   });
   it("AK-19.15: v3 ohne H, K und U, v2 und v1 laden wie bisher, dazu U leer; alte Schlüssel unverändert (T-19.15.3)", () => {
@@ -908,25 +908,27 @@ describe("AK-19.15 Speicher", () => {
 
 describe("AK-19.16 Startseite und Satz «Neu»", () => {
   it("AK-19.16: Otter-Uhr an fünfter Stelle, Artikel «die», seit 4, mit Pfad; neuester Stand 4 (T-19.16.1)", () => {
-    expect(SPIELE.map((s) => s.name)).toEqual(["Mustermauer", "Reihenpfad", "Hunderter-Puzzle", "Otter-Kiosk", "Otter-Uhr"]);
+    expect(SPIELE.map((s) => s.name)).toEqual(["Mustermauer", "Reihenpfad", "Hunderter-Puzzle", "Otter-Kiosk", "Otter-Uhr", "Zauberquadrat"]); // Ticket 31
     expect(SPIELE[4]).toMatchObject({ id: "U", name: "Otter-Uhr", pfad: true, seit: 4, artikel: "die" });
-    expect(NEUESTER_STAND).toBe(4);
-    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U"]);
-    expect(ZO.TYPEN).toEqual(["M", "R", "H", "K", "U"]);
+    expect(NEUESTER_STAND).toBe(5);
+    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U", "Z"]);
+    expect(ZO.TYPEN).toEqual(["M", "R", "H", "K", "U", "Z"]);
     expect(spielName("U")).toBe("Otter-Uhr");
   });
   it("AK-19.16: Satz «Neu» je nach bekanntem Stand (T-19.16.2)", () => {
-    expect(neuSatz(3)).toBe("Neu: die Otter-Uhr!");
-    expect(neuSatz(2)).toBe("Neu: der Otter-Kiosk und die Otter-Uhr!");
-    expect(neuSatz(1)).toBe("Neu: das Hunderter-Puzzle, der Otter-Kiosk und die Otter-Uhr!");
-    expect(neuSatz(4)).toBe("");
+    // Ticket 31: das Register bis zur Otter-Uhr (das Zauberquadrat kam danach mit Stand 5)
+    const bisUhr = SPIELE.slice(0, 5);
+    expect(neuSatz(3, bisUhr)).toBe("Neu: die Otter-Uhr!");
+    expect(neuSatz(2, bisUhr)).toBe("Neu: der Otter-Kiosk und die Otter-Uhr!");
+    expect(neuSatz(1, bisUhr)).toBe("Neu: das Hunderter-Puzzle, der Otter-Kiosk und die Otter-Uhr!");
+    expect(neuSatz(4, bisUhr)).toBe("");
   });
   it("AK-19.16: einmal, nur gemerkt, wenn angezeigt; Korb-Satz hat Vorrang; neues Kind und Zurücksetzen ohne Satz (T-19.16.3)", () => {
     const r = ui.slice(ui.indexOf("  function render() {"), ui.indexOf("// ---------- Aktionen"));
     expect(r).toContain('if (S.screen === "home" && !S.korbSatz && !S.neuSatz && S.hinweise.spiele < NEUESTER_STAND) S.neuSatz = Start.neuSatz(S.hinweise.spiele);');
     expect(r.indexOf("S.hinweise.spiele = NEUESTER_STAND; save();")).toBeGreaterThan(r.indexOf("$app.innerHTML = map[S.screen]()"));
-    expect(Store.emptyState().hinweise.spiele).toBe(4);
-    expect(Store.zuruecksetzen({ ...Store.emptyState(), hinweise: { korb: true, ersteFahrt: true, spiele: 3 } }).hinweise.spiele).toBe(4);
+    expect(Store.emptyState().hinweise.spiele).toBe(NEUESTER_STAND); // Ticket 31: 5
+    expect(Store.zuruecksetzen({ ...Store.emptyState(), hinweise: { korb: true, ersteFahrt: true, spiele: 3 } }).hinweise.spiele).toBe(NEUESTER_STAND);
   });
   it("AK-19.16: Karte mit Bild (Schmuck, nur Klassen linie, akzent, flaeche), Name, Satz, Station k von 11, Knöpfe (T-19.16.4)", () => {
     const k = SPIELE[4];

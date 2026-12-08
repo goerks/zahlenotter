@@ -312,7 +312,9 @@ describe("AK-18.6 Prüfen je Feld", () => {
     t = t390(); tippen(t, "4", "80"); ZO.checkTask(t);
     expect(t.st).toEqual(["bad", "bad"]); expect(t.errors).toBe(2);
     // nach falschem Prüfen ist das erste falsche Feld aktiv (doCheck, wie bei allen Spielen)
-    expect(ui).toContain('const b = blanksList().find(([, i]) => t.st[i] === "bad"); if (b) S.active = { t: b[0], i: b[1] };');
+    // Ticket 31: Fokus über ZO.fokusNachFehler; null (Kiosk) = erstes oranges Feld wie bisher
+    expect(ui).toContain('const f = ZO.fokusNachFehler(t); const b = f != null ? [0, f] : blanksList().find(([, i]) => t.st[i] === "bad"); if (b) S.active = { t: b[0], i: b[1] };');
+    expect(ZO.fokusNachFehler(t)).toBeNull();
   });
   it("AK-18.6: gleiche falsche Zahl nicht doppelt, andere falsche Zahl nochmals; grünes Feld gesperrt (T-18.6.5, T-18.6.6)", () => {
     const t = t390(); tippen(t, "3", "80"); ZO.checkTask(t);
@@ -676,14 +678,14 @@ describe("AK-18.13 Speicher", () => {
     const e = Store.emptyState();
     expect(e.K).toEqual({ station: "1a", geschafft: [], results: [] });
     expect(e.stats.solved.K).toBe(0);
-    expect(e.hinweise.spiele).toBe(NEUESTER_STAND); // Ticket 19: 4
+    expect(e.hinweise.spiele).toBe(NEUESTER_STAND); // Ticket 19: 4, Ticket 31: 5
     expect(e.version).toBe(3);
   });
   it("AK-18.13: v3-Stand mit H ohne K lädt ohne Verlust, K wird leer ergänzt (T-18.13.2)", () => {
     const st = Store.load(mem({ [Store.KEY_V3]: V3_H }));
     const roh = JSON.parse(V3_H);
     for (const k of ["M", "R", "H", "fluss", "fish", "futter", "adaptive", "hinweise"]) expect(st[k as keyof Store.State], k).toEqual(roh[k]);
-    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, K: 0, U: 0 } });
+    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, K: 0, U: 0, Z: 0 } });
     expect(st.K).toEqual(Store.emptyGame("K"));
   });
   it("AK-18.13: v3 ohne H und K, v2 und v1 laden wie bisher, dazu H und K leer; alte Schlüssel unverändert (T-18.13.3)", () => {
@@ -754,8 +756,8 @@ describe("AK-18.13 Speicher", () => {
 describe("AK-18.14 Startseite und Satz «Neu»", () => {
   it("AK-18.14: Otter-Kiosk an vierter Stelle, Artikel «der», seit 3, mit Pfad; neuester Stand 3 (T-18.14.1)", () => {
     expect(SPIELE[3]).toMatchObject({ id: "K", name: "Otter-Kiosk", satz: "Zähle Franken und Rappen.", pfad: true, seit: 3, artikel: "der" });
-    expect(NEUESTER_STAND).toBe(4); // Ticket 19: Otter-Uhr mit Stand 4
-    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U"]);
+    expect(NEUESTER_STAND).toBe(5); // Ticket 19: Otter-Uhr mit Stand 4, Ticket 31: Zauberquadrat mit Stand 5
+    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U", "Z"]);
     expect(spielName("K")).toBe("Otter-Kiosk");
   });
   it("AK-18.14: Satz «Neu» je nach bekanntem Stand (T-18.14.2, T-18.14.4)", () => {

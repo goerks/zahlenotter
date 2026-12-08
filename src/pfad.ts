@@ -40,9 +40,10 @@ export function plaetze(type: TaskType): Platz[] {
   return out;
 }
 
-/** Fluss als Pfad im Koordinatensystem 0 bis 100 (Breite) mal Brettthöhe in Pixeln */
+/** Fluss als Pfad im Koordinatensystem 0 bis 100 (Breite) mal Brettthöhe in Pixeln. Leere Zeilen (Zauberquadrat Klasse 1,
+    Ticket 31) überspringt der Fluss: er beginnt bei der ersten Station. */
 export function flussPfad(type: TaskType): string {
-  const rows = zeilen(type);
+  const rows = zeilen(type).filter((z) => z.length > 0);
   const pos = plaetze(type);
   let d = "";
   let prev: Platz | null = null;
@@ -56,6 +57,18 @@ export function flussPfad(type: TaskType): string {
     prev = last;
   });
   return d;
+}
+
+/** Lage des Klassen-Schilds je Zeile (Ticket 31): wie bisher über dem ersten Platz der Zeile; eine leere Zeile
+    (`leer`) nennt die nächste Klasse mit Stationen (`ab`), dort zeichnet die Oberfläche die Pille «ab Klasse 2». */
+export interface KlassenLage { klasse: number; x: number; y: number; leer: boolean; ab: number | null }
+export function klassenLage(type: TaskType): KlassenLage[] {
+  const rows = zeilen(type);
+  return rows.map((z, r) => {
+    const leer = z.length === 0;
+    const naechste = rows.findIndex((y, k) => k > r && y.length > 0);
+    return { klasse: r + 1, x: SLOT_X[0], y: ZEILE_Y[r], leer, ab: leer && naechste >= 0 ? naechste + 1 : null };
+  });
 }
 
 /** Hinweis beim Tippen auf eine Station */

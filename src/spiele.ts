@@ -1,7 +1,7 @@
 /* Zahlenotter – Register der Spiele (Ticket 20): eine Quelle für Name, Satz und Bild jedes Spiels.
    Nur Daten, kein DOM. Es stehen nur gebaute Spiele darin (Entscheid von Michael, 3. Dezember 2026);
    ein neues Spiel trägt seinen Eintrag an seinem Platz in der festen Reihenfolge ein:
-   Mustermauer, Reihenpfad, Hunderter-Puzzle, Otter-Kiosk, Otter-Uhr. */
+   Mustermauer, Reihenpfad, Hunderter-Puzzle, Otter-Kiosk, Otter-Uhr, Zauberquadrat. */
 
 export interface Spiel {
   /** Kürzel; bei Spielen mit Pfad der Aufgabentyp (TaskType) mit Stationen in STATIONS */
@@ -54,12 +54,24 @@ const BILD_UHR =
   '<g class="akzent" stroke-width="3.5" stroke-linecap="round"><path d="M60 32 L76 39"/></g>' +
   '<g class="linie" stroke-width="2.5" stroke-linecap="round"><path d="M60 32 H40"/></g></svg>';
 
+// Zauberquadrat (Ticket 31): 3 × 3 Kästchen 8 1 6 / 3 5 · / 4 9 2, ein gesuchtes Kästchen (orange gestrichelt), drei Funkelsterne
+const BILD_ZAUBER =
+  '<svg class="spiel-bild" width="120" height="64" viewBox="0 0 120 64" aria-hidden="true"><g class="flaeche linie" stroke-width="3">' +
+  '<rect x="31" y="2" width="18" height="18" rx="4"/><rect x="51" y="2" width="18" height="18" rx="4"/><rect x="71" y="2" width="18" height="18" rx="4"/>' +
+  '<rect x="31" y="22" width="18" height="18" rx="4"/><rect x="51" y="22" width="18" height="18" rx="4"/>' +
+  '<rect x="31" y="42" width="18" height="18" rx="4"/><rect x="51" y="42" width="18" height="18" rx="4"/><rect x="71" y="42" width="18" height="18" rx="4"/></g>' +
+  '<rect class="luecke" x="71" y="22" width="18" height="18" rx="4" stroke-width="3" stroke-dasharray="4 3"/>' +
+  '<g class="ziffer" font-weight="800" font-size="10" text-anchor="middle"><text x="40" y="15">8</text><text x="60" y="15">1</text><text x="80" y="15">6</text>' +
+  '<text x="40" y="35">3</text><text x="60" y="35">5</text><text x="40" y="55">4</text><text x="60" y="55">9</text><text x="80" y="55">2</text></g>' +
+  '<path class="akzent" stroke-width="1.6" stroke-linejoin="round" d="M104 6 Q104 14 112 14 Q104 14 104 22 Q104 14 96 14 Q104 14 104 6Z M102 41 Q102 46 107 46 Q102 46 102 51 Q102 46 97 46 Q102 46 102 41Z M16 45 Q16 50 21 50 Q16 50 16 55 Q16 50 11 50 Q16 50 16 45Z"/></svg>';
+
 export const SPIELE: readonly Spiel[] = [
   { id: "M", name: "Mustermauer", satz: "Oben steht die Summe von unten.", bild: BILD_MAUER, pfad: true, seit: 1, artikel: "die" },
   { id: "R", name: "Reihenpfad", satz: "Finde den nächsten Schritt.", bild: BILD_REIHE, pfad: true, seit: 1, artikel: "der" },
   { id: "H", name: "Hunderter-Puzzle", satz: "Rechts 1 mehr, unten 10 mehr.", bild: BILD_PUZZLE, pfad: true, seit: 2, artikel: "das" },
   { id: "K", name: "Otter-Kiosk", satz: "Zähle Franken und Rappen.", bild: BILD_KIOSK, pfad: true, seit: 3, artikel: "der" },
   { id: "U", name: "Otter-Uhr", satz: "Lies die Zeit auf der Uhr.", bild: BILD_UHR, pfad: true, seit: 4, artikel: "die" },
+  { id: "Z", name: "Zauberquadrat", satz: "Jede Linie gibt gleich viel.", bild: BILD_ZAUBER, pfad: true, seit: 5, artikel: "das" },
 ];
 /** Höchster Stand im Register: ein neues Kind kennt alle Spiele (kein Satz «Neu: …») */
 export const NEUESTER_STAND: number = Math.max(...SPIELE.map((s) => s.seit));

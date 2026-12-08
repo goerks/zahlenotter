@@ -41,6 +41,8 @@ import "./style.css";
     brettFrisch: false,
     // Testmodus der Flussfahrt, nur über die Adresse …/#fluss (für Michael, kein Knopf für das Kind): nichts wird gebucht
     flussTest: false, testTempo: null,
+    // Nach dem Lösen, bevor das Fenster kommt (Ticket 31, Zauberquadrat: die Linien leuchten); null = nein. Hält das Fenster bereit.
+    leuchten: null,
   };
 
   function load() {
@@ -110,7 +112,7 @@ import "./style.css";
   // ---------- Bretter ----------
   // Spiele über die Schnittstelle (Ticket 18, zuerst der Otter-Kiosk): je Weiche ein Eingang vor dem bisherigen Zweig
   const ansicht = (type) => ANSICHT[type] || null;
-  const brettZustand = (ti) => ({ aktiv: S.active && S.active.t === ti ? S.active.i : null, hinweis: S.hintCell && S.hintCell.t === ti ? S.hintCell.i : null, frisch: S.brettFrisch });
+  const brettZustand = (ti) => ({ aktiv: S.active && S.active.t === ti ? S.active.i : null, hinweis: S.hintCell && S.hintCell.t === ti ? S.hintCell.i : null, leuchten: !!S.leuchten, frisch: S.brettFrisch });
   function cellHtml(t, ti, i, o) {
     let cls = "cell", txt = "", interactive = false;
     if (!o.static && t.eq) { if (t.eq.known.includes(i)) cls += " eqk"; if (t.eq.cell === i) cls += " eqt"; }
@@ -274,7 +276,7 @@ import "./style.css";
     return `<div class="noprint${ansicht(t.type) ? " spiel-" + t.type.toLowerCase() : ""}">
       <div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><div class="dots" aria-label="Fortschritt">${dots}</div><span class="chip">${fishIcon()} ${S.fish}</span></div>
       <div class="banner">${esc(instruction(t))}</div>
-      <div class="stage">${platzHtml(t)}${boardHtml(t, 0)}</div>
+      <div class="stage${S.leuchten ? " leuchtet" : ""}">${platzHtml(t)}${boardHtml(t, 0)}${S.leuchten ? '<button class="leuchten-weiter" data-act="leuchtenWeiter" aria-label="Weiter"></button>' : ""}</div>
       <div class="coach">${otter(S.mood, stageOf(S.fish), 84)}<div class="bubble msg">${esc(S.msg)}</div></div>
       <div class="tools">${helpBtnHtml(t)}<button class="btn alt" data-act="hint">${bulb} Hilfe${ZO.hilfeKosten(t) != null ? costBadge(ZO.hilfeKosten(t)) : ""}</button><button class="btn orange" data-act="check">Prüfen</button></div>
       ${padHtml()}<div class="code-tag"><span>Aufgabe ${t.code} · ${esc(ZO.stationInfo(t.type, t.station).name)}</span>${copyBtn("task", t.code, "Code kopieren")}</div>${ov}</div>`;
@@ -283,6 +285,7 @@ import "./style.css";
   function flagIcon() {
     return '<svg class="flag" viewBox="0 0 40 44" aria-hidden="true"><path d="M8 4v38" stroke="#23355B" stroke-width="3" stroke-linecap="round"/><path d="M10 6h24v18H10z" fill="#fff" stroke="#23355B" stroke-width="2"/><path d="M10 6h8v6h-8zM26 6h8v6h-8zM18 12h8v6h-8zM10 18h8v6h-8zM26 18h8v6h-8z" fill="#23355B"/></svg>';
   }
+  const abStern = '<svg class="stern" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 6.6L21 9l-5.4 4.2L17.6 20 12 16.2 6.4 20l2-6.8L3 9l6.8-.4z"/></svg>';
   function pfadHtml() {
     const type = S.pfadType, g = S.game[type], pl = Pfad.plaetze(type), rows = Pfad.zeilen(type), n = ZO.STATIONS[type].length;
     const mini = otter("happy", stageOf(S.fish), 54);
@@ -290,7 +293,9 @@ import "./style.css";
       const st = Pfad.stationStatus(type, g, q.id);
       return `<button class="tdot ${st}" style="left:${q.x}%;top:${q.y}px" data-act="pfadStation" data-id="${q.id}" aria-label="${esc(Pfad.stationLabel(type, q.id, st))}">${st === "now" ? mini : Pfad.nummer(type, q.id)}</button>`;
     }).join("");
-    const klass = rows.map((z, r) => { const f = pl.find((q) => q.id === z[0].id); return `<span class="klass" style="left:max(6px, calc(${f.x}% - 44px));top:${f.y - 76}px">Klasse ${r + 1}</span>`; }).join("");
+    // Klassen-Schilder aus Pfad.klassenLage (Ticket 31); eine leere Zeile bekommt die Pille «ab Klasse 2» (nicht antippbar)
+    const klass = Pfad.klassenLage(type).map((k) => `<span class="klass" style="left:max(6px, calc(${k.x}% - 44px));top:${k.y - 76}px">Klasse ${k.klasse}</span>`
+      + (k.leer && k.ab ? `<span class="ab-klasse" style="top:${k.y}px" role="img" aria-label="Klasse ${k.klasse}: Dieses Spiel beginnt ab Klasse ${k.ab}.">${abStern}<span aria-hidden="true">ab Klasse ${k.ab}</span></span>` : "")).join("");
     const lastRow = rows[2], flag = lastRow.length < Pfad.SLOT_X.length ? `<span class="flagpos" style="left:${Pfad.SLOT_X[lastRow.length]}%;top:${Pfad.ZEILE_Y[2]}px">${flagIcon()}</span>` : "";
     const info = ZO.stationInfo(type, g.station);
     return `<div class="noprint"><div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><h2>Dein Pfad: ${spielName(type)}</h2><span class="chip">${fishIcon()} ${S.fish}</span></div>
@@ -383,7 +388,7 @@ import "./style.css";
     const seg = (cur, key, vals) => `<div class="seg">${vals.map(([v, l]) => `<button class="pill${cur === v ? " on" : ""}" style="flex:0 0 auto;padding:0 18px" data-act="${key}" data-v="${v}">${l}</button>`).join("")}</div>`;
     return `<div class="noprint"><div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><h2>Papierblatt</h2><span></span></div>
       <div class="panel"><div class="grid2"><div><b>Übung</b>${seg(S.sheetType, "sheetType", [["M", "Mustermauer (4 Mauern)"], ["R", "Reihenpfad (6 Reihen)"], ["H", "Hunderter-Puzzle (8 Teile)"], ...Object.entries(ANSICHT).map(([id, a]) => [id, a.blattWahl])])}</div>
-      <div><b>Stufe</b>${seg(S.sheetLevel, "sheetLevel", [[1, "Stufe 1"], [2, "Stufe 2"], [3, "Stufe 3"]])}</div></div>
+      <div><b>Stufe</b>${seg(S.sheetLevel, "sheetLevel", ZO.stufenVon(S.sheetType).map((l) => [l, "Stufe " + l]))}</div></div>
       <div class="row wrap" style="margin-top:14px"><button class="btn" data-act="genSheet">Neues Blatt erzeugen</button>
       ${S.sheet ? `<button class="btn alt" data-act="print">Drucken</button><button class="btn alt" data-act="toggleSol">${S.showSol ? "Lösung ausblenden" : "Lösung anzeigen (Eltern)"}</button><button class="btn orange" data-act="checkSheet">Am Tablet prüfen</button>` : ""}</div>
       <div style="margin-top:14px"><b class="small">Adresse der App für den QR-Code</b><input class="txt" data-bind="baseUrl" value="${esc(S.baseUrl)}" placeholder="${esc(location.href.split("#")[0])}"><div class="small muted">Leer lassen = aktuelle Adresse. Für gedruckte Blätter später die öffentliche Adresse eintragen (z. B. GitHub Pages).</div></div>
@@ -551,6 +556,7 @@ import "./style.css";
     const { code, task: t } = ZO.ziehAufgabe(type, station, se.schluessel);
     se.schluessel.push(ZO.aufgabenSchluessel(t));
     t.code = code;
+    leuchtenStopp();
     S.tasks = [t]; S.active = null; step(1); S.hintCell = null; S.overlay = null;
     // Puzzle (Ticket 17, Nachbesserung): am Start ist das Kästchen aktiv, das die Hilfe 1 wählen würde (neben der gegebenen Zahl)
     if (type === "H") { const k = ZO.startKaestchen(t); if (k != null) S.active = { t: 0, i: k }; }
@@ -604,7 +610,7 @@ import "./style.css";
     if (r.status === "incomplete") { S.msg = saetze(t.type).leer; S.mood = "think"; return; }
     recordErrors(r.errs);
     t.hintStage = 0; S.hintCell = null;
-    if (r.status === "wrong") { const bf = ZO.befund(t); S.msg = bf ? satzFuer(t, bf) : errMsg(r.errs, t.type); S.mood = "oops"; S.active = null; const b = blanksList().find(([, i]) => t.st[i] === "bad"); if (b) S.active = { t: b[0], i: b[1] }; save(); return; }
+    if (r.status === "wrong") { const bf = ZO.befund(t); S.msg = bf ? satzFuer(t, bf) : errMsg(r.errs, t.type); S.mood = "oops"; S.active = null; const f = ZO.fokusNachFehler(t); const b = f != null ? [0, f] : blanksList().find(([, i]) => t.st[i] === "bad"); if (b) S.active = { t: b[0], i: b[1] }; save(); return; }
     // geloest
     const stars = ZO.starsOf(t), type = t.type;
     verdienen(stars); S.stats.solved[type]++; S.session.stars.push(stars);
@@ -623,13 +629,26 @@ import "./style.css";
     }
     S.offerDue = !S.session.offered && S.session.stars.length < S.session.total && P.angebotFaellig(S.session.stars);
     if (type === "R") t.showSteps.fill(true);
-    S.mood = "cheer"; S.msg = OKMSG[stars - 1] || OKMSG[0]; S.active = null;
+    const a = ansicht(type);
+    S.mood = "cheer"; S.msg = (a && a.geloestSatz && a.geloestSatz(t)) || OKMSG[stars - 1] || OKMSG[0]; S.active = null;
     S.overlay = { stars, rule: type === "R" && !t.announced ? t.rule : null, note, gift: nowStage > prevStage ? GIFTS[nowStage - 1] : "", tafel: type === "H", zeile: ansicht(type) ? ansicht(type).fensterZeile(t) : "" };
-    save();
+    save(); // gespeichert wird vor dem Leuchten: wer jetzt die Seite verlässt, verliert nichts
+    // Leuchten vor dem Fenster (Ticket 31): das Fenster wartet, Tippen auf die Bühne oder Enter zeigt es sofort
+    const ms = a && a.nachLoesenMs ? a.nachLoesenMs(t, wenigerBewegung()) : 0;
+    if (ms > 0) { S.leuchten = { overlay: S.overlay }; S.overlay = null; leuchtenTimer = setTimeout(leuchtenEnde, ms); }
   }
+  let leuchtenTimer = null;
+  function leuchtenEnde() {
+    clearTimeout(leuchtenTimer); leuchtenTimer = null;
+    if (!S.leuchten) return;
+    const o = S.leuchten.overlay; S.leuchten = null;
+    if (S.screen === "play") { S.overlay = o; render(); }
+  }
+  // Zeitgeber löschen (go, continue, newTask, Blatt prüfen): danach erscheint nie ein Fenster an falscher Stelle
+  function leuchtenStopp() { clearTimeout(leuchtenTimer); leuchtenTimer = null; S.leuchten = null; }
   function doHint() {
     const t = S.tasks[0];
-    const r = ZO.applyHint(t);
+    const r = ZO.applyHint(t, S.active && S.active.t === 0 ? S.active.i : null); // Zauberquadrat: Linie durch das gewählte Feld
     S.stats.hints++;
     S.brettFrisch = true;
     S.msg = r.text; S.mood = "think";
@@ -706,6 +725,7 @@ import "./style.css";
   function openCheck(code) {
     const sh = ZO.makeSheet(code);
     if (!sh) return false;
+    leuchtenStopp();
     S.sheet = sh; S.tasks = sh.tasks; S.checkResult = null; S.active = null; step(1);
     S.msg = saetze(sh.type).blatt; S.mood = "happy";
     S.screen = "check";
@@ -719,11 +739,15 @@ import "./style.css";
     const m = ansicht(t.type).wechselSatz(t, a.i);
     if (m) { S.msg = m; S.mood = "happy"; }
   }
+  // Während dem Leuchten (Ticket 31) sind Eingabe, Hilfe und Prüfen ohne Wirkung; es wird auch nicht neu gezeichnet
+  const LEUCHTEN_GESPERRT = ["key", "back", "next", "prev", "cell", "hint", "check", "werkzeug", "arcs", "pfeile", "eq"];
   function act(a, d) {
+    if (S.leuchten && LEUCHTEN_GESPERRT.includes(a)) return;
     switch (a) {
       case "copy": doCopy(d.kind, d.text); break;
       case "copyClose": S.copyFail = ""; break;
-      case "go": S.screen = d.to; S.overlay = null; S.angebot = false; S.offerDue = false; S.codeError = ""; S.confirmReset = false; S.eltMsg = ""; break;
+      case "leuchtenWeiter": leuchtenEnde(); return;
+      case "go": leuchtenStopp(); S.screen = d.to; S.overlay = null; S.angebot = false; S.offerDue = false; S.codeError = ""; S.confirmReset = false; S.eltMsg = ""; break;
       case "pfad": S.screen = "pfad"; S.pfadType = d.type; S.pfadMsg = ""; break;
       case "pfadStation": {
         const type = S.pfadType, g = S.game[type], st = Pfad.stationStatus(type, g, d.id);
@@ -765,6 +789,7 @@ import "./style.css";
       case "werkzeug": doWerkzeug(); break;
       case "check": doCheck(); break;
       case "continue":
+        leuchtenStopp();
         S.overlay = null;
         if (S.session.stars.length >= S.session.total) {
           // Eine fertige Einheit öffnet eine Fahrt (höchstens eine), sobald die Abschlussübersicht erscheint.
@@ -774,7 +799,7 @@ import "./style.css";
         else if (S.offerDue) { S.offerDue = false; S.session.offered = true; S.angebot = true; }
         else newTask();
         break;
-      case "sheetType": S.sheetType = d.v; break;
+      case "sheetType": S.sheetType = d.v; if (!ZO.stufenVon(S.sheetType).includes(S.sheetLevel)) S.sheetLevel = ZO.stufenVon(S.sheetType)[0]; break;
       case "sheetLevel": S.sheetLevel = +d.v; break;
       case "genSheet": S.sheet = ZO.makeSheet(ZO.makeCode(S.sheetType, S.sheetLevel)); S.showSol = false; S.printNote = ""; break;
       case "toggleSol": S.showSol = !S.showSol; break;
@@ -836,6 +861,7 @@ import "./style.css";
     if (e.target.tagName === "INPUT") { if (e.key === "Enter" && S.screen === "code") act("loadCode", {}); return; }
     if (S.screen !== "play" && S.screen !== "check") return;
     if (S.overlay) { if (e.key === "Enter") act("continue", {}); return; }
+    if (S.leuchten) { if (e.key === "Enter") { e.preventDefault(); act("leuchtenWeiter", {}); } return; }
     if (/^[0-9]$/.test(e.key)) act("key", { d: e.key });
     else if (trennTaste(e.key)) { e.preventDefault(); trennen(); }
     else if (e.key === "Backspace") act("back", {});
