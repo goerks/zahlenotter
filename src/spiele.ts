@@ -46,11 +46,20 @@ const BILD_KIOSK =
   '<g class="linie" fill="none" stroke-width="2" stroke-dasharray="1.5 4" stroke-linecap="round"><circle cx="34" cy="42" r="11"/></g>' +
   '<g class="linie" fill="none" stroke-width="2"><circle cx="66" cy="45" r="8"/><circle cx="91" cy="47" r="5.5"/></g></svg>';
 
+// Otter-Uhr (Ticket 19): Zifferblatt mit Strichen, kurzem und langem Zeiger (3 Uhr 45, der kurze Zeiger nahe der 4)
+const BILD_UHR =
+  '<svg class="spiel-bild" width="120" height="64" viewBox="0 0 120 64" aria-hidden="true">' +
+  '<circle class="flaeche linie" cx="60" cy="32" r="28" stroke-width="3"/>' +
+  '<g class="linie" stroke-width="3" stroke-linecap="round"><path d="M60 8 V13 M84 32 H79 M60 56 V51 M36 32 H41"/></g>' +
+  '<g class="akzent" stroke-width="3.5" stroke-linecap="round"><path d="M60 32 L76 39"/></g>' +
+  '<g class="linie" stroke-width="2.5" stroke-linecap="round"><path d="M60 32 H40"/></g></svg>';
+
 export const SPIELE: readonly Spiel[] = [
   { id: "M", name: "Mustermauer", satz: "Oben steht die Summe von unten.", bild: BILD_MAUER, pfad: true, seit: 1, artikel: "die" },
   { id: "R", name: "Reihenpfad", satz: "Finde den nächsten Schritt.", bild: BILD_REIHE, pfad: true, seit: 1, artikel: "der" },
   { id: "H", name: "Hunderter-Puzzle", satz: "Rechts 1 mehr, unten 10 mehr.", bild: BILD_PUZZLE, pfad: true, seit: 2, artikel: "das" },
   { id: "K", name: "Otter-Kiosk", satz: "Zähle Franken und Rappen.", bild: BILD_KIOSK, pfad: true, seit: 3, artikel: "der" },
+  { id: "U", name: "Otter-Uhr", satz: "Lies die Zeit auf der Uhr.", bild: BILD_UHR, pfad: true, seit: 4, artikel: "die" },
 ];
 /** Höchster Stand im Register: ein neues Kind kennt alle Spiele (kein Satz «Neu: …») */
 export const NEUESTER_STAND: number = Math.max(...SPIELE.map((s) => s.seit));

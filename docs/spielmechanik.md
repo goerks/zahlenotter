@@ -22,7 +22,8 @@ Jede Aufgabe hat eine vollständige Lösung (`sol`) und eine Liste, welche Felde
 ### 1.3 Eingabe
 
 - Ziffernblock auf dem Bildschirm (0 bis 9, Löschen, Feld zurück und vor). Am Desktop gehen auch Zifferntasten, Rücktaste, Pfeile, Tab und Enter.
-- Höchstens drei Ziffern je Feld. Eine führende Null wird ersetzt.
+- Höchstens drei Ziffern je Feld. Eine führende Null wird ersetzt: Steht «0» im Feld und das Kind tippt 5, steht danach «5» (Mauer, Reihe, Puzzle und Kiosk).
+- Ausnahme Otter-Uhr (Ticket #19, Wunsch von Michael vom 7. Dezember 2026): Stunden und Minuten (auch die Zeitspanne) nehmen je **zwei** Ziffern, die führende Null bleibt stehen («00», «03», «05»); eine dritte Ziffer wird nicht angenommen. Bei voller Stunde gelten «00» und «0» als Minuten gleich richtig (`tippeZiffer` in `src/logic.ts`, `fuehrendeNull` und `maxStellen` in `src/uhr.ts`).
 - Tippt das Kind in ein **falsches** (orangefarbenes) Feld, wird die alte Zahl ersetzt, nicht erweitert.
 - Das aktive Feld ist orange umrandet. Beim Start ist es das erste offene Feld, nach einer falschen Prüfung das erste falsche Feld.
 

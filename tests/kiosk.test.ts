@@ -207,11 +207,16 @@ describe("AK-18.4 Eingabe", () => {
     expect(ZO.maxStellen(t, 0)).toBe(3);
     expect(ZO.maxStellen(t, 1)).toBe(2);
     expect(ZO.maxStellen(ZO.makeTask("M", 2, "K7P2Q"), 1)).toBe(3);
-    expect(ui).toContain("else if (t.val[a.i].length < ZO.maxStellen(t, a.i)) t.val[a.i] += d;");
+    expect(ui).toContain("t.val[a.i] = ZO.tippeZiffer(t, a.i, d);");
+    const w = ZO.makeTask("K", t.level, t.seed, t.station); // frische Kopie, der Cache bleibt leer
+    w.val[0] = "12"; expect(ZO.tippeZiffer(w, 0, "3")).toBe("123"); w.val[0] = "123"; expect(ZO.tippeZiffer(w, 0, "4")).toBe("123");
+    w.val[1] = "5"; expect(ZO.tippeZiffer(w, 1, "0")).toBe("50"); w.val[1] = "50"; expect(ZO.tippeZiffer(w, 1, "1")).toBe("50");
   });
   it("AK-18.4: führende Null wird ersetzt, falsches Feld ersetzt, Rücktaste, kein automatischer Sprung (T-18.4.3 bis T-18.4.6)", () => {
     const d = ui.slice(ui.indexOf("  function digit(d) {"), ui.indexOf("  function backspace() {"));
-    expect(d).toContain('if (t.val[a.i] === "0") t.val[a.i] = d;');
+    expect(d).toContain("t.val[a.i] = ZO.tippeZiffer(t, a.i, d);");
+    { const c = aufgaben("2c")[0], k = ZO.makeTask("K", c.level, c.seed, c.station); k.val[0] = "0"; expect(ZO.tippeZiffer(k, 0, "4")).toBe("4"); k.val[1] = "0"; expect(ZO.tippeZiffer(k, 1, "0")).toBe("0"); }
+    expect(ZO.LOGIK.K?.fuehrendeNull).toBeUndefined();
     expect(d).toContain('if (t.st[a.i] === "bad") { t.st[a.i] = ""; t.val[a.i] = ""; }');
     expect(d).not.toMatch(/step\(/); // kein Sprung ins nächste Feld
     expect(ui).toContain("t.val[a.i] = t.val[a.i].slice(0, -1);");
@@ -240,7 +245,7 @@ describe("AK-18.5 Eingaberegeln ohne Fehler", () => {
     // doCheck fragt die Vorprüfung vor checkTask: kein Fehler, nichts orange
     const dc = ui.slice(ui.indexOf("  function doCheck() {"), ui.indexOf("  function doHint() {"));
     expect(dc.indexOf("ZO.vorpruefung(t)")).toBeLessThan(dc.indexOf("ZO.checkTask(t)"));
-    expect(dc).toContain('if (vp) { S.msg = saetze(t.type)[vp]; S.mood = "think"; return; }');
+    expect(dc).toContain('if (vp) { S.msg = satzFuer(t, vp); S.mood = "think"; return; }'); // Ticket 19: satzFuer nimmt sonst saetze(t.type)[vp]
   });
   it("AK-18.5: genau ein leeres Feld hat einen eigenen Satz; nur Rp. leer: «Keine Rappen? Dann tippe 0.» (Nachbesserung UX L3)", () => {
     // Klasse 1: ein einziges Feld
@@ -348,7 +353,7 @@ describe("AK-18.7 Fehlerarten und Sätze", () => {
     expect(KU.KIOSK_SAETZE.bezahlt).toBe("So viel habe ich bezahlt. Wie viel ist übrig?");
     expect(KU.KIOSK_SAETZE.vertauscht).toBe("Schau nochmals: Die Franken kommen ins erste Feld, die Rappen ins zweite.");
     // doCheck nimmt den Befund nach «falsch»
-    expect(ui).toContain("const bf = ZO.befund(t); S.msg = bf ? saetze(t.type)[bf] : errMsg(r.errs, t.type);");
+    expect(ui).toContain("const bf = ZO.befund(t); S.msg = bf ? satzFuer(t, bf) : errMsg(r.errs, t.type);");
   });
   it("AK-18.7: überall «nochmals», nie «nochmal» in den Sätzen des Kiosks (Nachbesserung UX L4)", () => {
     for (const [k, v] of Object.entries(KU.KIOSK_SAETZE)) expect(v, k).not.toMatch(/nochmal(?!s)/);
@@ -671,14 +676,14 @@ describe("AK-18.13 Speicher", () => {
     const e = Store.emptyState();
     expect(e.K).toEqual({ station: "1a", geschafft: [], results: [] });
     expect(e.stats.solved.K).toBe(0);
-    expect(e.hinweise.spiele).toBe(3);
+    expect(e.hinweise.spiele).toBe(NEUESTER_STAND); // Ticket 19: 4
     expect(e.version).toBe(3);
   });
   it("AK-18.13: v3-Stand mit H ohne K lädt ohne Verlust, K wird leer ergänzt (T-18.13.2)", () => {
     const st = Store.load(mem({ [Store.KEY_V3]: V3_H }));
     const roh = JSON.parse(V3_H);
     for (const k of ["M", "R", "H", "fluss", "fish", "futter", "adaptive", "hinweise"]) expect(st[k as keyof Store.State], k).toEqual(roh[k]);
-    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, K: 0 } });
+    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, K: 0, U: 0 } });
     expect(st.K).toEqual(Store.emptyGame("K"));
   });
   it("AK-18.13: v3 ohne H und K, v2 und v1 laden wie bisher, dazu H und K leer; alte Schlüssel unverändert (T-18.13.3)", () => {
@@ -749,16 +754,17 @@ describe("AK-18.13 Speicher", () => {
 describe("AK-18.14 Startseite und Satz «Neu»", () => {
   it("AK-18.14: Otter-Kiosk an vierter Stelle, Artikel «der», seit 3, mit Pfad; neuester Stand 3 (T-18.14.1)", () => {
     expect(SPIELE[3]).toMatchObject({ id: "K", name: "Otter-Kiosk", satz: "Zähle Franken und Rappen.", pfad: true, seit: 3, artikel: "der" });
-    expect(NEUESTER_STAND).toBe(3);
-    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K"]);
+    expect(NEUESTER_STAND).toBe(4); // Ticket 19: Otter-Uhr mit Stand 4
+    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U"]);
     expect(spielName("K")).toBe("Otter-Kiosk");
   });
   it("AK-18.14: Satz «Neu» je nach bekanntem Stand (T-18.14.2, T-18.14.4)", () => {
-    expect(neuSatz(2)).toBe("Neu: der Otter-Kiosk!");
-    expect(neuSatz(1)).toBe("Neu: das Hunderter-Puzzle und der Otter-Kiosk!");
-    expect(neuSatz(3)).toBe("");
-    expect(Store.emptyState().hinweise.spiele).toBe(3);
-    expect(Store.zuruecksetzen({ ...Store.emptyState(), hinweise: { korb: true, ersteFahrt: true, spiele: 2 } }).hinweise.spiele).toBe(3);
+    // Ticket 19: die Otter-Uhr kommt mit Stand 4 dazu
+    expect(neuSatz(2, SPIELE.slice(0, 4))).toBe("Neu: der Otter-Kiosk!");
+    expect(neuSatz(1, SPIELE.slice(0, 4))).toBe("Neu: das Hunderter-Puzzle und der Otter-Kiosk!");
+    expect(neuSatz(3, SPIELE.slice(0, 4))).toBe("");
+    expect(Store.emptyState().hinweise.spiele).toBe(NEUESTER_STAND);
+    expect(Store.zuruecksetzen({ ...Store.emptyState(), hinweise: { korb: true, ersteFahrt: true, spiele: 2 } }).hinweise.spiele).toBe(NEUESTER_STAND);
   });
   it("AK-18.14: gemerkt erst, wenn der Satz dasteht; der Korb-Satz hat Vorrang (T-18.14.3, T-18.14.5)", () => {
     const r = ui.slice(ui.indexOf("  function render() {"), ui.indexOf("// ---------- Aktionen"));
@@ -857,7 +863,7 @@ describe("AK-18.16 Papierblatt und QR", () => {
     expect(sh.tasks[1].st).toEqual(["ok", "bad"]);
     expect(sh.tasks[2].errors).toBe(0);
     const ca = ui.slice(ui.indexOf("  function checkAll() {"), ui.indexOf("  function openCheck("));
-    expect(ca).toContain('if (vp && !vp.startsWith("leer")) { vorSatz = saetze(sh.type)[vp]; res.push("open"); return; }');
+    expect(ca).toContain('if (vp && !vp.startsWith("leer")) { vorSatz = satzFuer(t, vp); res.push("open"); return; }');
   });
 });
 

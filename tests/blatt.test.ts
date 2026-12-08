@@ -44,12 +44,13 @@ describe("AK-28.1 Keine doppelten Aufgaben auf dem Blatt", () => {
       expect(new Set(sh.tasks.map(ZO.aufgabenSchluessel)).size, sh.code).toBe(ZO.BLATT_ANZAHL[ty]);
     }
   });
-  it("AK-28.1: kein Blatt von Mauer, Reihe, Puzzle (und Kiosk) enthält zwei gleiche Aufgaben, über 300 Codes je Station", () => {
+  it("AK-28.1: kein Blatt von Mauer, Reihe, Puzzle (und Kiosk, Uhr) enthält zwei gleiche Aufgaben, über 300 Codes je Station", () => {
     for (const ty of ZO.TYPEN) for (const s of ZO.STATIONS[ty]) for (let k = 0; k < N; k++) {
       const code = codeOf(ty, s, k);
       const sh = ZO.makeSheet(code)!;
       const ks = sh.tasks.map(ZO.aufgabenSchluessel);
-      expect(new Set(ks).size, code).toBe(ZO.BLATT_ANZAHL[ty]);
+      // Anzahl je Station über die Spiel-Logik (Uhr: Zeitspannen-Blatt 3c hat 3 Paare, sonst 6)
+      expect(new Set(ks).size, code).toBe(ZO.LOGIK[ty]?.blattAnzahlFuer?.(s.id) ?? ZO.BLATT_ANZAHL[ty]);
     }
   });
   it("AK-28.1: Unter-Seeds «Code/nr», bei einem Doppel «Code/nr/2», «Code/nr/3» …; derselbe Code ergibt immer dasselbe Blatt", () => {
@@ -148,7 +149,7 @@ describe("AK-28.3 Prüfen am Tablet und Druck wie bisher", () => {
     }
   });
   it("AK-28.3: Druck und Prüfen holen das Blatt weiter nur über makeSheet(code); Anzahl je Blatt unverändert", () => {
-    expect(ZO.BLATT_ANZAHL).toEqual({ M: 4, R: 6, H: 8, K: 6 });
+    expect(ZO.BLATT_ANZAHL).toEqual({ M: 4, R: 6, H: 8, K: 6, U: 6 });
     expect(ui).toContain('case "genSheet": S.sheet = ZO.makeSheet(ZO.makeCode(S.sheetType, S.sheetLevel));');
     expect(ui.slice(ui.indexOf("  function openCheck(code) {"), ui.indexOf("  function openCheck(code) {") + 80)).toContain("const sh = ZO.makeSheet(code);");
     const html = ui.slice(ui.indexOf("  function sheetHtml(sheet, sol) {"), ui.indexOf("  function sheetsHtml() {"));

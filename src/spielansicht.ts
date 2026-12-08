@@ -3,6 +3,7 @@
    (Umstellen ist ein Folgeticket nach Ticket 19). logic.ts importiert nie Oberfläche. */
 import type { Level, Task } from "./logic";
 import { KIOSK_ANSICHT } from "./kiosk-ui";
+import { UHR_ANSICHT } from "./uhr-ui";
 
 export interface BrettOptionen { static?: boolean; sol?: boolean }
 /** Aktives Feld und Feld mit Hinweis in dieser Aufgabe (null = keins); frisch: Hilfe oder Werkzeug wurde eben benutzt,
@@ -34,8 +35,12 @@ export interface SpielAnsicht {
   geloest: string;
   /** Wahl im Bildschirm «Papierblatt», zum Beispiel «Otter-Kiosk (6 Aufgaben)» */
   blattWahl: string;
+  /** Satz mit Zahlen aus der Aufgabe zu einem Schlüssel (Otter-Uhr: «… noch nicht bei der 4.»); null = der Satz aus saetze */
+  satz?(t: Task, key: string): string | null;
+  /** Tasten, die ins nächste offene Feld derselben Aufgabe springen (Otter-Uhr: «:» und «.», wer «3:15» tippt, landet richtig) */
+  trennTasten?: readonly string[];
 }
 
-export const ANSICHT: Partial<Record<string, SpielAnsicht>> = { K: KIOSK_ANSICHT };
+export const ANSICHT: Partial<Record<string, SpielAnsicht>> = { K: KIOSK_ANSICHT, U: UHR_ANSICHT };
 /** Spiele, die noch über die bisherigen Weichen in ui.ts laufen (Wächter-Test) */
 export const ALTE_WEICHEN: readonly string[] = ["M", "R", "H"];

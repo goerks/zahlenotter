@@ -1,12 +1,13 @@
 /* Zahlenotter – Spiel-Logik (ohne Oberflaeche).
  Eine Aufgabe ist vollstaendig durch  Typ + Stufe + Seed  beschrieben.
- Typ: M = Zahlenmauer, R = Zahlenreihe, H = Hunderter-Puzzle, K = Otter-Kiosk.  Stufen 1-3 (Klasse 1-3). */
+ Typ: M = Zahlenmauer, R = Zahlenreihe, H = Hunderter-Puzzle, K = Otter-Kiosk, U = Otter-Uhr.  Stufen 1-3 (Klasse 1-3). */
 import { KIOSK_LOGIK, type KioskAufgabe } from "./kiosk";
+import { UHR_LOGIK, type UhrAufgabe } from "./uhr";
 import { genPuzzle, tagsOfPuzzle, PUZZLE_DIMS, puzzleHinweis, hinweisText, type Zelle } from "./puzzle";
 export { PUZZLE_DIMS, pfeileCost, togglePfeile, kanten, nachbarSenkrecht, nachbarPuzzle, zellLabel, tafelFelder, tafelLabel, tafelName, loesePuzzle, startKaestchen } from "./puzzle";
-export type TaskType = "M" | "R" | "H" | "K";
+export type TaskType = "M" | "R" | "H" | "K" | "U";
 /** Alle Aufgabentypen; ersetzt jede feste Liste der Spiele (Speicher, Statistik, Oberfläche). */
-export const TYPEN: readonly TaskType[] = ["M", "R", "H", "K"];
+export const TYPEN: readonly TaskType[] = ["M", "R", "H", "K", "U"];
 export type Level = 1 | 2 | 3;
 export type Rng = () => number;
 export type ErrorKind = "zehner" | "knapp" | "dreher" | "andere";
@@ -58,6 +59,8 @@ export interface Task {
   pfeilePaid?: boolean;
   /** Otter-Kiosk (Ticket 18): Geld, Preis, Ware, Lösung in Rappen und der Zustand der Hilfen (nichts davon wird gespeichert) */
   kiosk?: KioskAufgabe;
+  /** Otter-Uhr (Ticket 19): gezeigte Zeit bzw. Zeitspanne und der Zustand der Hilfen (nichts davon wird gespeichert) */
+  uhr?: UhrAufgabe;
   text?: string;
   rule?: string;
 }
@@ -79,12 +82,25 @@ export interface SpielLogik {
   blattStation?(station: string, nr: number): string;
   /** Höchstzahl Ziffern im Feld i (Standard 3) */
   maxStellen?(t: Task, i: number): number;
+  /** Darf im Feld i eine führende Null stehen bleiben («00», «05»)? Standard nein: eine getippte Ziffer ersetzt die «0» */
+  fuehrendeNull?(t: Task, i: number): boolean;
   /** Schlüssel eines Satzes vor dem Prüfen; kein Fehler, nichts wird orange */
   vorpruefung?(t: Task): string | null;
   /** Schlüssel eines Satzes nach «falsch» */
   befund?(t: Task): string;
-  /** Hilfe Stufe 1 (Stufe 2 «Aufdecken» ist für alle gleich) */
-  hilfe?(t: Task): HintResult;
+  /** Hilfe der Stufe t.hintStage («Aufdecken» danach ist für alle gleich); null = die Stufe passt gerade nicht
+      (zum Beispiel ihr Feld ist schon grün), dann geht es zur nächsten Stufe */
+  hilfe?(t: Task): HintResult | null;
+  /** Anzahl Hilfestufen vor «Aufdecken» (Standard 1, so wie der Kiosk) */
+  hilfeStufen?: number;
+  /** Ist der Wert v im Feld i richtig? Standard: v === t.sol[i] (Otter-Uhr: 3 oder 15) */
+  richtig?(t: Task, i: number, v: number): boolean;
+  /** Fehlerart für den falschen Wert v im Feld i; `standard` ist classifyError (Otter-Uhr: Stunde zuerst auf 1 bis 12) */
+  fehlerArt?(t: Task, i: number, v: number, standard: (ans: number, sol: number) => ErrorKind): ErrorKind;
+  /** Wann zwei falsche Werte im Feld i als derselbe Fehler zählen (Standard: gleicher Wert; Otter-Uhr: 4 und 16 sind eins) */
+  fehlerSchluessel?(t: Task, i: number, v: number): string;
+  /** Aufgaben auf einem Blatt der Station `station`, wenn sie von blattAnzahl abweicht (Otter-Uhr: 3 Paare Zeitspannen) */
+  blattAnzahlFuer?(station: string): number;
   /** Kosten des Hilfe-Knopfs jetzt (Schild am Knopf) */
   hilfeKosten?(t: Task): 0 | 1;
   /** Werkzeugknopf (ein und aus) */
@@ -189,9 +205,24 @@ export const STATIONS: Record<TaskType, StationInfo[]> = {
     ["3c", "Rückgeld bis 10 Fr."],
     ["3d", "Rückgeld bis 100 Fr.", true],
   ]),
+  // Otter-Uhr (Ticket 19): Standard-Stationen 1d, 2c, 3d bleiben für immer fest, sonst werden U-Codes ungültig.
+  // Namen ohne Sprechweise (Entscheid 3. und 5. Dezember 2026: nur Ziffern).
+  U: mk([
+    ["1a", "Volle Stunden"],
+    ["1b", "Halbe Stunden"],
+    ["1c", "Volle und halbe"],
+    ["1d", "Alle Viertel", true],
+    ["2a", "Fünfer bis 30 Minuten"],
+    ["2b", "Fünfer 35 bis 55 Minuten"],
+    ["2c", "Alle Fünfer", true],
+    ["3a", "Fünfer ohne Band"],
+    ["3b", "Jede Minute"],
+    ["3c", "Wie lange? Gleiche Stunde"],
+    ["3d", "Wie lange? Über die volle Stunde", true],
+  ]),
 };
 /** Logik der Spiele, die über die Schnittstelle laufen (Ticket 18) */
-export const LOGIK: Partial<Record<TaskType, SpielLogik>> = { K: KIOSK_LOGIK };
+export const LOGIK: Partial<Record<TaskType, SpielLogik>> = { K: KIOSK_LOGIK, U: UHR_LOGIK };
 export const stationInfo = (type: TaskType, id: string): StationInfo | undefined => STATIONS[type].find((s) => s.id === id);
 export const standardStation = (type: TaskType, level: Level): StationInfo => STATIONS[type].find((s) => s.standard && s.level === level)!;
 export const stationIndex = (type: TaskType, id: string): number => STATIONS[type].findIndex((s) => s.id === id);
@@ -202,7 +233,7 @@ export function makeCode(type: TaskType, level: Level, station?: string): string
   return type + info.level + (info.standard ? "" : info.id[1].toUpperCase()) + "-" + newSeed(5);
 }
 export function parseCode(raw: unknown): ParsedCode | null {
-  const m = /^([MRHK])([1-3])([A-D]?)-([A-HJ-NP-Z2-9]{5})$/.exec(String(raw || "").toUpperCase().replace(/\s+/g, ""));
+  const m = /^([MRHKU])([1-3])([A-D]?)-([A-HJ-NP-Z2-9]{5})$/.exec(String(raw || "").toUpperCase().replace(/\s+/g, ""));
   if (!m) return null;
   const type = m[1] as TaskType, level = +m[2] as Level;
   const info = m[3] ? stationInfo(type, m[2] + m[3].toLowerCase()) : standardStation(type, level);
@@ -480,7 +511,7 @@ export function makeTask(type: TaskType, level: Level, seed: string, station?: s
   }) as Task;
 }
 /** Aufgaben je Papierblatt */
-export const BLATT_ANZAHL: Record<TaskType, number> = { M: 4, R: 6, H: 8, K: KIOSK_LOGIK.blattAnzahl };
+export const BLATT_ANZAHL: Record<TaskType, number> = { M: 4, R: 6, H: 8, K: KIOSK_LOGIK.blattAnzahl, U: UHR_LOGIK.blattAnzahl };
 /** Schlüssel der sichtbaren Aufgabe (Ticket 18, AK-18.19): zwei Aufgaben mit gleichem Schlüssel sind für das Kind dieselbe.
     Gleiche Zahlen gelten als gleiche Aufgabe, auch wenn andere Felder gegeben sind (Entscheid von Michael, Ticket 28):
     Mauer und Reihe: die Zahlen mit ihrer Lage; Puzzle: Tafel und die Zahlen der Kästchen ohne Reihenfolge (welche gegeben ist, zählt nicht);
@@ -511,8 +542,8 @@ const BLATT_VERSUCHE = 50;
 export const makeSheet = (code: string): Sheet | null => {
   const c = parseCode(code);
   if (!c) return null;
-  const count = BLATT_ANZAHL[c.type];
   const logik = LOGIK[c.type];
+  const count = logik?.blattAnzahlFuer?.(c.station) ?? BLATT_ANZAHL[c.type];
   const station = (nr: number) => logik?.blattStation?.(c.station, nr) ?? c.station;
   const tasks: Task[] = [];
   const schluessel: string[] = [];
@@ -527,6 +558,13 @@ export const makeSheet = (code: string): Sheet | null => {
 };
 /** Eingabe und Prüfen über die Spiel-Logik, mit Standard für Mauer, Reihe und Puzzle */
 export const maxStellen = (t: Task, i: number): number => LOGIK[t.type]?.maxStellen?.(t, i) ?? 3;
+/** Neuer Text im Feld i, wenn das Kind die Ziffer d tippt: Mauer, Reihe, Puzzle und Kiosk ersetzen eine «0» (wie bisher),
+    die Otter-Uhr behält sie («00», «03», Wunsch von Michael, 7. Dezember 2026); mehr als maxStellen Ziffern gehen nie. */
+export function tippeZiffer(t: Task, i: number, d: string): string {
+  const v = t.val[i];
+  if (v === "0" && !LOGIK[t.type]?.fuehrendeNull?.(t, i)) return d;
+  return v.length < maxStellen(t, i) ? v + d : v;
+}
 export const vorpruefung = (t: Task): string | null => LOGIK[t.type]?.vorpruefung?.(t) ?? null;
 export const befund = (t: Task): string | null => LOGIK[t.type]?.befund?.(t) ?? null;
 /** Schild am Hilfe-Knopf; null = kein Schild (Mauer, Reihe, Puzzle wie bisher) */
@@ -545,17 +583,18 @@ export function classifyError(ans: number, sol: number): ErrorKind {
 export const blanksOf = (t: Task): number[] => t.sol.map((_, i) => i).filter((i) => !t.given[i]);
 export function checkTask(t: Task): { status: "incomplete" | "wrong" | "ok"; errs: ErrorKind[] } {
   const blanks = blanksOf(t);
+  const logik = LOGIK[t.type];
   if (blanks.some((i) => t.st[i] !== "ok" && t.val[i] === "")) return { status: "incomplete", errs: [] };
   let bad = 0;
   const errs: ErrorKind[] = [];
   for (const i of blanks) {
     if (t.st[i] === "ok") continue;
     const v = Number(t.val[i]);
-    if (v === t.sol[i]) t.st[i] = "ok";
+    if (logik?.richtig ? logik.richtig(t, i, v) : v === t.sol[i]) t.st[i] = "ok";
     else {
       t.st[i] = "bad"; bad++;
-      const key = i + ":" + v;
-      if (!t.seen[key]) { t.seen[key] = 1; t.errors++; const k = classifyError(v, t.sol[i]); errs.push(k); t.errLog.push(k); }
+      const key = logik?.fehlerSchluessel ? logik.fehlerSchluessel(t, i, v) : i + ":" + v;
+      if (!t.seen[key]) { t.seen[key] = 1; t.errors++; const k = logik?.fehlerArt ? logik.fehlerArt(t, i, v, classifyError) : classifyError(v, t.sol[i]); errs.push(k); t.errLog.push(k); }
     }
   }
   if (!bad) t.solved = true;
@@ -599,7 +638,11 @@ export function applyHint(t: Task): HintResult {
   const h = nextHint(t);
   if (!h) return { text: "Du bist schon fertig – drücke Prüfen.", cell: null };
   const logik = LOGIK[t.type];
-  if (t.hintStage === 0 && logik?.hilfe) { const r = logik.hilfe(t); t.hintStage = 1; return r; }
+  // Hilfestufen des Spiels (Kiosk eine, Uhr zwei); eine Stufe, die gerade nicht passt (null), wird übersprungen
+  if (logik?.hilfe) {
+    const stufen = logik.hilfeStufen ?? 1;
+    while (t.hintStage < stufen) { const r = logik.hilfe(t); t.hintStage++; if (r) return r; }
+  }
   if (t.hintStage === 0) {
     t.hintStage = 1;
     if (t.type === "H") return { cell: h.cell, text: hinweisText(t, puzzleHinweis(t)!) };
