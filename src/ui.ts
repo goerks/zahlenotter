@@ -277,7 +277,7 @@ import "./style.css";
       <div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><div class="dots" aria-label="Fortschritt">${dots}</div><span class="chip">${fishIcon()} ${S.fish}</span></div>
       <div class="banner">${esc(instruction(t))}</div>
       <div class="stage${S.leuchten ? " leuchtet" : ""}">${platzHtml(t)}${boardHtml(t, 0)}${S.leuchten ? '<button class="leuchten-weiter" data-act="leuchtenWeiter" aria-label="Weiter"></button>' : ""}</div>
-      <div class="coach">${otter(S.mood, stageOf(S.fish), 84)}<div class="bubble msg">${esc(S.msg)}</div></div>
+      <div class="coach">${otter(S.mood, stageOf(S.fish), 84)}<div class="bubble msg" role="status">${esc(S.msg)}</div></div>
       <div class="tools">${helpBtnHtml(t)}<button class="btn alt" data-act="hint">${bulb} Hilfe${ZO.hilfeKosten(t) != null ? costBadge(ZO.hilfeKosten(t)) : ""}</button><button class="btn orange" data-act="check">Prüfen</button></div>
       ${padHtml()}<div class="code-tag"><span>Aufgabe ${t.code} · ${esc(ZO.stationInfo(t.type, t.station).name)}</span>${copyBtn("task", t.code, "Code kopieren")}</div>${ov}</div>`;
   }
@@ -410,7 +410,7 @@ import "./style.css";
     return `<div class="noprint"><div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><h2>Blatt ${esc(sh.code)}</h2><span class="chip">${fishIcon()} ${S.fish}</span></div>
       <div class="banner">${saetze(sh.type).tippen}</div>
       ${sh.tasks.map((t, i) => `<div class="panel"><div class="tasknum">Aufgabe ${i + 1}</div>${sh.type === "R" ? `<div class="small muted" style="margin-bottom:6px">${esc(t.text)}</div>` : ""}<div class="stage" style="box-shadow:none;padding:6px 0">${boardHtml(t, i)}</div></div>`).join("")}
-      ${chips}<div class="coach">${otter(S.mood, stageOf(S.fish), 84)}<div class="bubble msg">${esc(S.msg)}</div></div>
+      ${chips}<div class="coach">${otter(S.mood, stageOf(S.fish), 84)}<div class="bubble msg" role="status">${esc(S.msg)}</div></div>
       <div class="tools"><button class="btn orange" data-act="checkAll">Alles prüfen</button></div>${padHtml(true)}</div>`;
   }
 
@@ -739,10 +739,11 @@ import "./style.css";
     const m = ansicht(t.type).wechselSatz(t, a.i);
     if (m) { S.msg = m; S.mood = "happy"; }
   }
-  // Während dem Leuchten (Ticket 31) sind Eingabe, Hilfe und Prüfen ohne Wirkung; es wird auch nicht neu gezeichnet
+  // Während dem Leuchten (Ticket 31) lösen Eingabe, Hilfe und Prüfen nichts aus: Das Tippen beendet das Leuchten und zeigt
+  // sofort das Fenster mit den Sternen (Entscheid von Michael, 9.12.2026), genau wie ein Tippen auf die Bühne
   const LEUCHTEN_GESPERRT = ["key", "back", "next", "prev", "cell", "hint", "check", "werkzeug", "arcs", "pfeile", "eq"];
   function act(a, d) {
-    if (S.leuchten && LEUCHTEN_GESPERRT.includes(a)) return;
+    if (S.leuchten && LEUCHTEN_GESPERRT.includes(a)) { leuchtenEnde(); return; }
     switch (a) {
       case "copy": doCopy(d.kind, d.text); break;
       case "copyClose": S.copyFail = ""; break;
@@ -893,9 +894,16 @@ import "./style.css";
       const j = ZO.nachbarPuzzle(t, a.i, richtung);
       if (j != null) { act("cell", { t: a.t, i: j }); feldZeigen(); return; }
     }
+    // Ein Feld mit data-lage-x="rahmen" zählt waagrecht in der Mitte seines Rahmens [data-lage-rahmen] (Zauberquadrat: das Schild
+    // steht mittig über dem Quadrat, auch wenn sein Eingabefeld rechts neben «Zauber-summe» sitzt; AK-31.16)
+    const mitteX = (el, r) => {
+      const rahmen = el.dataset.lageX === "rahmen" && el.closest("[data-lage-rahmen]");
+      const b = rahmen ? rahmen.getBoundingClientRect() : r;
+      return b.left + b.width / 2;
+    };
     const felder = [...$app.querySelectorAll('[data-act="cell"]')].map((el) => {
       const r = el.getBoundingClientRect();
-      return { key: el.dataset.t + ":" + el.dataset.i, t: +el.dataset.t, i: +el.dataset.i, x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height };
+      return { key: el.dataset.t + ":" + el.dataset.i, t: +el.dataset.t, i: +el.dataset.i, x: mitteX(el, r), y: r.top + r.height / 2, h: r.height };
     });
     const aktiv = felder.find((f) => f.t === a.t && f.i === a.i);
     if (!aktiv) return;

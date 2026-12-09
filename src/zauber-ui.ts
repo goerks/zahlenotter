@@ -28,7 +28,8 @@ function feldHtml(t: Task, ti: number, i: number, z: BrettZustand, inLinie: bool
     : `<button class="${cls}" style="${lage(i)}" data-act="cell" data-t="${ti}" data-i="${i}" aria-label="${feldName(i)}">${txt}</button>`;
 }
 
-/** Schild «Zaubersumme»: Zahl (2a bis 3b) oder Eingabefeld (3c, Feld 0 der Aufgabe) */
+/** Schild «Zaubersumme»: Zahl (2a bis 3b) oder Eingabefeld (3c, Feld 0 der Aufgabe). Für ↑/↓ zählt das Eingabefeld
+    waagrecht in der Mitte der Bühne, also über F2 (data-lage-x, AK-31.16), auch wenn es rechts neben «Zauber-summe» sitzt. */
 function schildHtml(t: Task, ti: number, z: BrettZustand, hilfe: boolean): string {
   const lbl = '<span class="zs-lbl" aria-hidden="true">Zauber-<br>summe</span>';
   const cls = "schild zq-schild" + (hilfe ? " hilfe" : "");
@@ -40,7 +41,7 @@ function schildHtml(t: Task, ti: number, z: BrettZustand, hilfe: boolean): strin
   const txt = esc(t.val[0]);
   const feld = st === "ok"
     ? `<div class="${c}" role="img" aria-label="Zaubersumme: ${txt}">${txt}</div>`
-    : `<button class="${c}" data-act="cell" data-t="${ti}" data-i="0" aria-label="Zaubersumme">${txt}</button>`;
+    : `<button class="${c}" data-act="cell" data-t="${ti}" data-i="0" aria-label="Zaubersumme" data-lage-x="rahmen">${txt}</button>`;
   return `<div class="${cls}">${STERN}${lbl}${feld}</div>`;
 }
 
@@ -90,7 +91,7 @@ export function brettHtml(t: Task, ti: number, o: BrettOptionen, z: BrettZustand
   }
   const zellen = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => feldHtml(t, ti, i, z, inLinie.has(i))).join("");
   const unten = karteSichtbar(t) ? `<div class="zq-unten">${karteHtml(t)}</div>` : "";
-  return `<div class="zq-buehne">${schildHtml(t, ti, z, linie != null && h.ziel === 0)}<div class="zq-feldrand${t.solved && z.leuchten ? " leuchtet" : ""}" role="group" aria-label="Zauberquadrat"><div class="zq-kern" aria-hidden="true">${kern}</div>${zellen}${summen}${unten}</div></div>`;
+  return `<div class="zq-buehne" data-lage-rahmen>${schildHtml(t, ti, z, linie != null && h.ziel === 0)}<div class="zq-feldrand${t.solved && z.leuchten ? " leuchtet" : ""}" role="group" aria-label="Zauberquadrat"><div class="zq-kern" aria-hidden="true">${kern}</div>${zellen}${summen}${unten}</div></div>`;
 }
 
 // ---------- Sätze ----------
@@ -98,6 +99,7 @@ export const ZAUBER_SAETZE: Record<string, string> = {
   leer: "Fülle erst alle Felder aus, dann prüfe ich.",
   leerSchild: "Fülle erst das Schild und alle Felder aus, dann prüfe ich.",
   fast: "Fast! Die orangen Felder stimmen noch nicht.",
+  // Mit Leerzeichen vorne wie in allen Spielen: «Blatt prüfen» hängt ihn an «fast» an (errMsg), satz() ebenso
   knapp: " Nur 1 daneben. Rechne nochmals nach.",
   tippen: "Trage die Zahlen von deinem Papierblatt ein. Tippe ein leeres Feld an.",
   blatt: "Tippe ein leeres Feld an und gib deine Zahl vom Papier ein.",
@@ -118,7 +120,7 @@ export function satz(t: Task, key: string): string | null {
     }
   }
   if (key === "summe") return `${FAST} Das ist die Summe. Gesucht ist die Zahl, die noch fehlt bis ${S}.`;
-  if (key === "knapp") return `${FAST} Nur 1 daneben. Rechne nochmals nach.`;
+  if (key === "knapp") return FAST + ZAUBER_SAETZE.knapp;
   if (key === "sonst") return `${FAST} Zähl die Linie zusammen. Gibt sie ${S}?`;
   return ZAUBER_SAETZE[key] ?? null;
 }

@@ -97,6 +97,9 @@ export interface SpielLogik {
   hilfe?(t: Task, aktiv?: number | null): HintResult | null;
   /** Anzahl Hilfestufen vor «Aufdecken» (Standard 1, so wie der Kiosk) */
   hilfeStufen?: number;
+  /** Nach «Aufdecken» (Ticket 31): eigene Hilfen schliessen, zum Beispiel Linie und Rechenkarte des Zauberquadrats.
+      Fehlt der Haken, bleibt alles wie bisher. */
+  aufgedeckt?(t: Task): void;
   /** Ist der Wert v im Feld i richtig? Standard: v === t.sol[i] (Otter-Uhr: 3 oder 15) */
   richtig?(t: Task, i: number, v: number): boolean;
   /** Fehlerart für den falschen Wert v im Feld i; `standard` ist classifyError (Otter-Uhr: Stunde zuerst auf 1 bis 12) */
@@ -703,6 +706,7 @@ export function applyHint(t: Task, aktiv?: number | null): HintResult {
   t.revealed.push(h.cell);
   t.hintStage = 0;
   clearEq(t);
+  logik?.aufgedeckt?.(t);
   return { cell: h.cell, text: t.type === "H" ? "Ich habe dir ein Kästchen verraten. Jetzt du!" : "Ich habe dir ein Feld verraten. Jetzt du!" };
 }
 

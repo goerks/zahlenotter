@@ -381,6 +381,8 @@ export const ZAUBER_LOGIK: SpielLogik = {
   vorpruefung,
   befund: (t) => zauberBefund(t, fehlerEinteilung).key,
   hilfe: zauberHilfe,
+  // Nach «Aufdecken» schliessen Linie und Rechenkarte, wie bei jeder neuen Aktion; die bezahlte Karte bleibt bezahlt
+  aufgedeckt: (t) => { const h = Z(t).hilfe; h.linie = null; h.ziel = null; h.karte = false; },
   hilfeStufen: HILFE_STUFEN,
   hilfeKosten,
   folgefehler,

@@ -764,6 +764,22 @@ describe("AK-31.12 Hilfen", () => {
     expect(ZU.brettHtml(t, 0, {}, { aktiv: 8, hinweis: null })).not.toContain("zq-linie");
     expect(ui).toContain("recordErrors(r.errs);\n    t.hintStage = 0; S.hintCell = null;");
   });
+  it("AK-31.12: «Aufdecken» schliesst Linie und Rechenkarte, auch wenn es ein anderes Feld aufdeckt; bezahlte Karte bleibt bezahlt (Nachbesserung)", () => {
+    const t = bau("3b", Q1, PK);
+    ZO.applyHint(t, 8); ZO.applyHint(t, 8);
+    expect(t.zauber!.hilfe).toMatchObject({ linie: 2, ziel: 8, karte: true, karteBezahlt: true });
+    expect(ZM.karteSichtbar(t)).toBe(true);
+    expect(ZO.applyHint(t, 8)).toEqual({ cell: 2, text: "Ich habe dir ein Feld verraten. Jetzt du!" });
+    expect(ZM.karteSichtbar(t)).toBe(false); expect(ZM.linieSichtbar(t)).toBe(false);
+    expect(t.zauber!.hilfe).toMatchObject({ linie: null, ziel: null, karte: false, karteBezahlt: true });
+    const h = ZU.brettHtml(t, 0, {}, { aktiv: null, hinweis: null });
+    expect(h).not.toContain("rechnung"); expect(h).not.toContain("zq-linie");
+    // nächste Hilfe beginnt wieder bei Stufe 1, die Karte kostet nicht noch einmal
+    ZO.applyHint(t, 8); expect(ZM.linieSichtbar(t)).toBe(true);
+    expect(ZO.hilfeKosten(t)).toBe(0);
+    // andere Spiele haben keinen Haken: Aufdecken wie bisher
+    for (const ty of ["M", "R", "H", "K", "U"]) expect(ZO.LOGIK[ty]?.aufgedeckt, ty).toBeUndefined();
+  });
   it("AK-31.12: nie Hilfe zu einem grünen Feld; passt die Linie nicht mehr, wird sie neu gewählt (T-31.12.8)", () => {
     for (const s of ST) for (const t of aufgaben(s.id).slice(0, 200)) {
       for (let runde = 0; runde < 12 && !t.solved; runde++) {
@@ -821,7 +837,7 @@ describe("AK-31.14 3c Schild als Eingabe", () => {
   it("AK-31.14: im Schild ein Knopf .cell mit data-i=\"0\" nur in 3c (T-31.14.1)", () => {
     const h = ZU.brettHtml(bau("3c", Q0, PE), 0, {}, { aktiv: 0, hinweis: null });
     const schild = h.slice(h.indexOf('<div class="schild'), h.indexOf('<div class="zq-feldrand'));
-    expect(schild).toMatch(/<button class="cell blank active" data-act="cell" data-t="0" data-i="0" aria-label="Zaubersumme">/);
+    expect(schild).toMatch(/<button class="cell blank active" data-act="cell" data-t="0" data-i="0" aria-label="Zaubersumme" data-lage-x="rahmen">/);
     for (const id of ["2a", "2b", "2c", "2d", "3a", "3b"]) {
       const x = ZU.brettHtml(task(id, "ABCDE"), 0, {}, { aktiv: null, hinweis: null });
       expect(x, id).not.toContain('data-i="0"');
@@ -887,7 +903,18 @@ describe("AK-31.15 Nach dem Lösen", () => {
     expect(ui.slice(ui.indexOf("function newTask("), ui.indexOf("function newTask(") + 600)).toContain("leuchtenStopp();");
     expect(ui.slice(ui.indexOf("function openCheck("), ui.indexOf("function openCheck(") + 300)).toContain("leuchtenStopp();");
     expect(ui).toContain('const LEUCHTEN_GESPERRT = ["key", "back", "next", "prev", "cell", "hint", "check"');
-    expect(ui).toContain("if (S.leuchten && LEUCHTEN_GESPERRT.includes(a)) return;");
+    expect(ui).toContain("if (S.leuchten && LEUCHTEN_GESPERRT.includes(a)) { leuchtenEnde(); return; }");
+  });
+  it("AK-31.15: Tippen auf «Hilfe», «Prüfen» oder den Ziffernblock während dem Leuchten zeigt sofort das Fenster und löst sonst nichts aus (Entscheid 9.12.)", () => {
+    const f = ui.slice(ui.indexOf("  function act(a, d) {"), ui.indexOf("    switch (a) {", ui.indexOf("  function act(a, d) {")));
+    expect(f).toContain("if (S.leuchten && LEUCHTEN_GESPERRT.includes(a)) { leuchtenEnde(); return; }");
+    // Knöpfe «Hilfe» und «Prüfen» und alle Tasten des Ziffernblocks stehen in der Liste
+    const liste = JSON.parse(ui.slice(ui.indexOf("const LEUCHTEN_GESPERRT = ") + 26, ui.indexOf("];", ui.indexOf("const LEUCHTEN_GESPERRT = ")) + 1));
+    for (const a of ["hint", "check", "key", "back", "prev", "next"]) expect(liste).toContain(a);
+    // leuchtenEnde zeigt das Fenster genau einmal und zeichnet selbst
+    const e = ui.slice(ui.indexOf("  function leuchtenEnde() {"), ui.indexOf("  function leuchtenStopp()"));
+    expect(e).toContain("if (!S.leuchten) return;");
+    expect(e).toContain('if (S.screen === "play") { S.overlay = o; render(); }');
   });
 });
 
@@ -910,6 +937,23 @@ describe("AK-31.16 Tastatur und ↑/↓ (AK-24.1)", () => {
   });
   it("AK-31.16: 3c: ↓ aus dem Schild zur Mitte der nächsten Reihe (T-31.16.2)", () => {
     expect(geh(bau("3c", Q0, PE), 0, "ab")).toBe(2);
+  });
+  it("AK-31.16: ↓ aus dem Schild: F1 und F3 offen ergibt F1, F2 und F3 offen ergibt F2 (T-31.16.2, T-31.16.5)", () => {
+    const a = bau("3c", Q0, [1, 3, 5]);
+    expect(geh(a, 0, "ab")).toBe(1);
+    const b = bau("3c", Q0, [2, 3, 5]);
+    expect(geh(b, 0, "ab")).toBe(2);
+  });
+  it("AK-31.16: Das Schild zählt für ↑/↓ in der Mitte der Bühne, nicht an der Lage seines Eingabefelds (Nachbesserung)", () => {
+    const h = ZU.brettHtml(bau("3c", Q0, PE), 0, {}, { aktiv: 0, hinweis: null });
+    expect(h).toContain('<div class="zq-buehne" data-lage-rahmen>');
+    expect(h).toContain('aria-label="Zaubersumme" data-lage-x="rahmen"');
+    expect((h.match(/data-lage-x=/g) || []).length).toBe(1);
+    const f = ui.slice(ui.indexOf("function pfeilSenkrecht(richtung)"), ui.indexOf("function feldZeigen()"));
+    expect(f).toContain('const rahmen = el.dataset.lageX === "rahmen" && el.closest("[data-lage-rahmen]");');
+    expect(f).toContain("x: mitteX(el, r)");
+    // Ohne das Merkmal bleibt die Mitte des Felds selbst (alle anderen Spiele, Felder des Quadrats)
+    expect(f).toContain("const b = rahmen ? rahmen.getBoundingClientRect() : r;");
   });
   it("AK-31.16: Reihen ohne offenes Feld werden übersprungen (T-31.16.3)", () => {
     const t = bau("2a", Q0, P2);
@@ -1178,6 +1222,28 @@ describe("AK-31.23 bis AK-31.25 Darstellung, Kind-Sicht, Bestehendes", () => {
     expect(quer).toContain(".spiel-z>.coach,.spiel-u>.coach,.spiel-k>.coach{");
     expect(css.slice(css.indexOf("@media (max-width:600px){"))).toContain("--zq-feld:72px");
   });
+  it("AK-31.23: Prüfmodus: Quadrat als eigene Ebene, klebender Ziffernblock mit Ebene als Token über den Brettern (Nachbesserung)", () => {
+    expect(root).toContain("--ebene-pad:5;");
+    expect(css).toContain(".zq-feldrand{position:relative;isolation:isolate;");
+    expect(css).toContain(".pad.sticky{position:sticky;bottom:8px;z-index:var(--ebene-pad);");
+    expect(css.slice(css.indexOf("@media (max-width:600px){"))).toContain(".spiel-z .pad,.spiel-u .pad{position:sticky;bottom:var(--abstand-s);z-index:var(--ebene-pad);");
+    // Fenster und Meldung bleiben darüber
+    expect(css).toContain("z-index:10;overflow-y:auto");
+  });
+  it("AK-31.23: Querformat: Reserve für Schild, Knöpfe und Code-Zeile, damit 3c nicht scrollt (Nachbesserung)", () => {
+    const quer = css.slice(css.indexOf("@media (orientation:landscape) and (min-width:900px) and (max-height:1000px){"), css.indexOf("@media (max-width:600px){"));
+    expect(quer).toContain(":root{--zq-feld:clamp(var(--touch),calc((100vh - 470px) / 3),104px)}");
+  });
+  it("AK-31.22: Blatt: innere Linien einfach (je Zelle rechts und unten, nicht am Rand), Ränder als Token (Nachbesserung)", () => {
+    expect(root).toContain("--blatt-rand:2px; --blatt-linie-fein:1px;");
+    const blattCss = css.slice(css.indexOf(".sheet .zq-blatt{"), css.indexOf("@media print{"));
+    expect(blattCss).toContain(".sheet .zq-raster{display:grid;grid-template-columns:repeat(3,var(--blatt-zq-feld));grid-auto-rows:var(--blatt-zq-feld);gap:0;border:var(--blatt-rand) solid var(--druck)}");
+    expect(blattCss).toContain("border-right:var(--blatt-linie-fein) solid var(--druck);border-bottom:var(--blatt-linie-fein) solid var(--druck)}");
+    expect(blattCss).toContain(".sheet .zq-raster .cell:nth-child(3n){border-right:0} .sheet .zq-raster .cell:nth-child(n+7){border-bottom:0}");
+    expect(blattCss).not.toContain("box-shadow:inset");
+    expect(blattCss).not.toMatch(/\b\d+px\b/);
+    expect(css).toContain("border-bottom:var(--blatt-rand) solid var(--druck)");
+  });
   it("AK-31.24: Sätze kurz (höchstens 2 nach dem einleitenden «Fast!»-Satz), Ziffern, «Linie», ohne Zeitdruck (T-31.24.1)", () => {
     const t = bau("2c", Q1, PK);
     const saetze = [...Object.values(ZU.ZAUBER_SAETZE), ...[0, 1, 2].map((k) => ZU.startSatz(t, k)), ZU.startSatz(bau("3c", Q0, PE), 0), ZU.geloestSatz(t), ZU.auftrag(t), ZU.auftrag(bau("3c", Q0, PE)),
@@ -1210,7 +1276,9 @@ describe("AK-31.23 bis AK-31.25 Darstellung, Kind-Sicht, Bestehendes", () => {
     ZO.applyHint(t, 2); ZO.applyHint(t, 2);
     expect(ZU.karteHtml(t)).toContain('role="status" aria-label="8 plus Fragezeichen plus 6 gleich 15"');
     expect(ZU.feldName(9)).toBe("Reihe 3, Feld 3");
-    expect(ui).toContain('<div class="bubble msg">');
+    // Plitschs Blase ist eine Statusmeldung in allen Spielen, im Spiel und beim Prüfen eines Blatts (AK-31.24, Entscheid 9.12.)
+    expect((ui.match(/<div class="bubble msg" role="status">\$\{esc\(S\.msg\)\}<\/div>/g) || []).length).toBe(2);
+    expect(ui).not.toContain('<div class="bubble msg">${esc(S.msg)}');
   });
   it("AK-31.25: Wächter: Z über LOGIK und ANSICHT, kein \"Z\" und kein Z: in ui.ts, zauber.ts holt aus logic.ts nur Typen (T-31.25.1)", () => {
     expect(ZO.LOGIK.Z).toBeDefined(); expect(ANSICHT.Z).toBeDefined();
