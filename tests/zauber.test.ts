@@ -778,7 +778,7 @@ describe("AK-31.12 Hilfen", () => {
     ZO.applyHint(t, 8); expect(ZM.linieSichtbar(t)).toBe(true);
     expect(ZO.hilfeKosten(t)).toBe(0);
     // andere Spiele haben keinen Haken: Aufdecken wie bisher
-    for (const ty of ["M", "R", "H", "K", "U"]) expect(ZO.LOGIK[ty]?.aufgedeckt, ty).toBeUndefined();
+    for (const ty of ["M", "R", "H", "K", "U"] as const) expect(ZO.LOGIK[ty]?.aufgedeckt, ty).toBeUndefined();
   });
   it("AK-31.12: nie Hilfe zu einem grünen Feld; passt die Linie nicht mehr, wird sie neu gewählt (T-31.12.8)", () => {
     for (const s of ST) for (const t of aufgaben(s.id).slice(0, 200)) {
