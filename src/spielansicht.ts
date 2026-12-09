@@ -4,11 +4,16 @@
 import type { Level, Task } from "./logic";
 import { KIOSK_ANSICHT } from "./kiosk-ui";
 import { UHR_ANSICHT } from "./uhr-ui";
+import { ZAUBER_ANSICHT } from "./zauber-ui";
 
 export interface BrettOptionen { static?: boolean; sol?: boolean }
 /** Aktives Feld und Feld mit Hinweis in dieser Aufgabe (null = keins); frisch: Hilfe oder Werkzeug wurde eben benutzt,
     nur dieses eine Zeichnen (Kiosk: Zählchips leuchten einmal auf, das Band «Weg» wird einmal angesagt) */
-export interface BrettZustand { aktiv: number | null; hinweis: number | null; frisch?: boolean }
+export interface BrettZustand {
+  aktiv: number | null; hinweis: number | null; frisch?: boolean;
+  /** nach dem Lösen, bevor das Fenster kommt (Ticket 31: die Linien leuchten nacheinander auf); sonst der Endstand ohne Bewegung */
+  leuchten?: boolean;
+}
 
 export interface SpielAnsicht {
   /** Spielbrett mit Antwortfeldern; static = Papierblatt (sol: mit Lösung für die Eltern) */
@@ -39,8 +44,13 @@ export interface SpielAnsicht {
   satz?(t: Task, key: string): string | null;
   /** Tasten, die ins nächste offene Feld derselben Aufgabe springen (Otter-Uhr: «:» und «.», wer «3:15» tippt, landet richtig) */
   trennTasten?: readonly string[];
+  /** Satz von Plitsch nach dem Lösen (Zauberquadrat: «Alle 8 Linien geben 27. Du hast gezaubert!»); fehlt = die bisherigen Sätze */
+  geloestSatz?(t: Task): string;
+  /** Wartezeit in ms nach dem Lösen, bevor das Fenster mit den Sternen kommt (Zauberquadrat: Leuchten der Linien);
+      fehlt oder 0 = Fenster sofort */
+  nachLoesenMs?(t: Task, wenigerBewegung: boolean): number;
 }
 
-export const ANSICHT: Partial<Record<string, SpielAnsicht>> = { K: KIOSK_ANSICHT, U: UHR_ANSICHT };
+export const ANSICHT: Partial<Record<string, SpielAnsicht>> = { K: KIOSK_ANSICHT, U: UHR_ANSICHT, Z: ZAUBER_ANSICHT };
 /** Spiele, die noch über die bisherigen Weichen in ui.ts laufen (Wächter-Test) */
 export const ALTE_WEICHEN: readonly string[] = ["M", "R", "H"];
