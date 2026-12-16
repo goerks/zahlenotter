@@ -896,18 +896,20 @@ describe("AK-18.17 Darstellung auf Geräten (Stilregeln; gemessen im Browser in 
     // gemessen im Browser in der Sitzung: alle 10 Stationen, mit Werkzeug und Hilfe, Ziffernblock unten höchstens 619 px
     expect(querStart).toBeGreaterThan(-1);
     expect(css).not.toContain("and (max-height:880px)");
-    expect(quer).toContain(".spiel-k{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);");
-    expect(quer).toContain(".spiel-k>.coach,.spiel-k>.tools,.spiel-k>.pad{grid-column:2}");
+    // Ticket 33: Spalten 1,1 zu 1, Plitsch rechts oben, Knöpfe und Ziffern in der Leiste (nicht mehr im Raster)
+    expect(quer).toContain(".spiel-k{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);");
+    expect(quer).toContain(".spiel-k>.coach{grid-column:2;grid-row:3}");
     // Plitsch hat feste Mindesthöhe, damit Knöpfe und Ziffernblock nicht rutschen
     expect(quer).toContain(".spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);");
     expect(querStart).toBeLessThan(natelStart);
   });
   it("AK-18.17: Knopfzeile im Querformat fest: Werkzeug und «Hilfe» je halb breit, darunter «Prüfen» voll breit (Nachbesserung UX M2)", () => {
     // gemessen im Browser: «Prüfen» bleibt in 1a, 1c, 2c, 3b, 3d nach Werkzeug und Hilfe auf den Pixel stehen
-    expect(quer).toContain(".spiel-k>.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:var(--tools-quer-zeile) var(--touch);");
-    expect(quer).toContain('.spiel-k>.tools>[data-act="check"],.spiel-k>.tools>[data-act="hint"]:first-child{grid-column:1 / -1}');
-    // Reihenfolge im HTML: Werkzeug, Hilfe, Prüfen (ohne Werkzeug ist «Hilfe» das erste Kind)
-    expect(ui).toContain('<div class="tools">${helpBtnHtml(t)}<button class="btn alt" data-act="hint">');
+    // Ticket 33: die Knopfzeile steht in der Ziffernleiste (rechte Spalte), nicht mehr im Raster des Kiosks
+    expect(quer).not.toContain(".spiel-k>.tools");
+    expect(quer).toContain('.spiel-k>.leiste .knoepfe>[data-act="check"]');
+    // Reihenfolge im HTML: Werkzeug, Hilfe, Prüfen (ohne Werkzeug ist «Hilfe» das erste Kind); Ticket 33: im Aufruf von leisteHtml
+    expect(ui).toContain('${leisteHtml(`${helpBtnHtml(t)}<button class="btn alt" data-act="hint">');
     expect(KU.werkzeugKnopf(aufgaben("1a")[0])).toBe("");
   });
   it("AK-18.17: Band «Weg» im Querformat ohne Umbruch, kleinere Schrift über Tokens (Nachbesserung Tester B2)", () => {
@@ -917,7 +919,8 @@ describe("AK-18.17 Darstellung auf Geräten (Stilregeln; gemessen im Browser in 
   });
   it("AK-18.17: Masse im Kiosk-Teil als Tokens statt Einzelwerte (Nachbesserung UX L5)", () => {
     const root = css.slice(css.indexOf(":root{"), css.indexOf("}", css.indexOf(":root{")));
-    for (const n of ["markise-streifen", "tresen-rand", "tresen-rund", "zs-polster", "zs-rund", "zs-q-schrift", "zaehl-reihe", "kauf-luecke", "schild-polster", "kauf-lbl-schrift", "pfeilk-schrift", "weg-halt-schrift", "weg-sprung-schrift", "weg-pfeil-schrift", "betrag-luecke", "coach-quer-min", "tools-quer-zeile", "blatt-rund", "blatt-schild-schrift", "blatt-antwort-schrift"]) expect(root, n).toContain(`--${n}:`);
+    // Ticket 33: tools-quer-zeile entfällt (die Knopfzeile steht in der Ziffernleiste)
+    for (const n of ["markise-streifen", "tresen-rand", "tresen-rund", "zs-polster", "zs-rund", "zs-q-schrift", "zaehl-reihe", "kauf-luecke", "schild-polster", "kauf-lbl-schrift", "pfeilk-schrift", "weg-halt-schrift", "weg-sprung-schrift", "weg-pfeil-schrift", "betrag-luecke", "coach-quer-min", "blatt-rund", "blatt-schild-schrift", "blatt-antwort-schrift"]) expect(root, n).toContain(`--${n}:`);
     const block = css.slice(css.indexOf("/* Otter-Kiosk (Ticket 18): Tresen"), css.indexOf("/* iPad quer und niedrige Fenster"));
     // Schriftgrössen, Lücken, Polster und Rundungen der Bausteine stehen nur noch als Variablen da
     expect(block).not.toMatch(/font-size:[1-9]/);
