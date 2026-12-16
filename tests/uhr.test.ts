@@ -1094,7 +1094,9 @@ describe("AK-19.20 Darstellung (Stilregeln; gemessen im Browser in der Sitzung)"
     expect(css).toContain(".spiel-u>.coach,.spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);");
     // Ticket 33: Knöpfe und Ziffern stehen in der Leiste; ihre Lage über der rechten Spalte teilen Uhr und Kiosk
     expect(css).not.toContain(".spiel-u>.pad");
-    expect(css).toContain(".spiel-k>.leiste,.spiel-u>.leiste,");
+    // Ticket 33, Befund B1: die Uhr hat die Leiste erst ab 620 px Höhe rechts (eigener Block, gleiche Regeln; AK-33.6 prüft die Gleichheit)
+    expect(css).toContain(".spiel-k>.leiste,.spiel-z>.leiste,");
+    expect(css).toContain(".spiel-u>.leiste{--app-innen:");
     expect(ui).toContain('${ansicht(t.type) ? " spiel-" + t.type.toLowerCase() : ""}');
   });
   it("AK-19.20: Querformat und Desktop: Plitsch hat Platz für fünf Zeilen wie im Kiosk, damit die Uhr nicht springt (Nachbesserung 7. Dezember 2026)", () => {

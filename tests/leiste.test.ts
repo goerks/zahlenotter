@@ -25,6 +25,8 @@ const block = (kopf: string, text = css): string => {
 const root = css.slice(css.indexOf(":root{"), css.indexOf("}", css.indexOf(":root{")));
 const QUER = "@media (orientation:landscape) and (min-width:900px) and (max-height:1000px){";
 const SEITLICH = "@media (orientation:landscape) and (min-width:900px) and (min-height:501px) and (max-height:1000px){";
+// Ticket 33, Befund B1: die Otter-Uhr steht erst ab 620 px Höhe mit der Leiste rechts (eigener Block)
+const SEITLICH_UHR = "@media (orientation:landscape) and (min-width:900px) and (min-height:620px) and (max-height:1000px){";
 const MITTEL = "@media (min-width:601px) and (max-width:899px){";
 const NATEL = "@media (max-width:600px){";
 const FLACH = "@media (orientation:landscape) and (max-height:500px){";
@@ -189,12 +191,14 @@ describe("AK-33.5 Raster je Gerät (nur CSS)", () => {
     expect(f).toContain('"zu vo kn kn kn kn kn kn kn kn kn"');
   });
   it("AK-33.5: T-33.5.5 Reihenfolge Querformat, Leiste seitlich, mittel, Natel, flach", () => {
-    const folge = [QUER, SEITLICH, MITTEL, "/* Natel (schmaler als 600 px)", FLACH].map((k) => css.indexOf(k));
+    const folge = [QUER, SEITLICH, SEITLICH_UHR, MITTEL, "/* Natel (schmaler als 600 px)", FLACH].map((k) => css.indexOf(k));
     for (const i of folge) expect(i).toBeGreaterThan(-1);
     expect([...folge].sort((a, b) => a - b)).toEqual(folge);
   });
   it("AK-33.5: T-33.5.6 genau ein Block «Leiste seitlich»; «flach» setzt nichts von dort zurück", () => {
     expect(css.split("(min-width:900px) and (min-height:501px) and (max-height:1000px)").length - 1).toBe(1);
+    // Ticket 33, Befund B1: dazu genau ein Block für die Otter-Uhr ab 620 px
+    expect(css.split("(min-width:900px) and (min-height:620px) and (max-height:1000px)").length - 1).toBe(1);
     const f = block(FLACH);
     expect(f).not.toMatch(/left:|right:|:has\(/);
   });
@@ -214,11 +218,14 @@ describe("AK-33.7 Platz für den Inhalt", () => {
     expect(root).toContain("--leiste-h:0px;");
     expect(css).toContain("html.mit-leiste{scroll-padding-bottom:calc(var(--leiste-h) + var(--abstand-l))}");
     expect(css).toContain("html.mit-leiste #app{padding-bottom:calc(var(--leiste-h) + var(--abstand-l))}");
-    const s = block(SEITLICH);
-    expect(s).toContain("html.mit-leiste:has(#app>.spiel-k,#app>.spiel-u,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
-    expect(s).toContain("html.mit-leiste:has(#app>.spiel-k,#app>.spiel-u,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
+    // Ticket 33, Befund B1: Otter-Uhr im eigenen Block ab 620 px
+    const s = block(SEITLICH), u = block(SEITLICH_UHR);
+    expect(s).toContain("html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
+    expect(s).toContain("html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
+    expect(u).toContain("html.mit-leiste:has(#app>.spiel-u) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
+    expect(u).toContain("html.mit-leiste:has(#app>.spiel-u){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
     expect(css).toContain("html.mit-leiste .toast{bottom:calc(var(--leiste-h) + var(--abstand-m))}");
-    expect(abschnitt + s).not.toContain("!important");
+    expect(abschnitt + s + u).not.toContain("!important");
   });
   it("AK-33.7: T-33.7.2 render() setzt mit-leiste vor dem Rücksprung der Flussfahrt; ohne Leiste 0px und disconnect", () => {
     const r = fn("  function render() {", "  // Ticket 33: was nach dem Zeichnen");
@@ -377,11 +384,13 @@ describe("AK-33.10 Tastenbild und Tokens", () => {
   it("AK-33.10: T-33.10.9 kein !important im Abschnitt und im Block «Leiste seitlich»", () => {
     expect(abschnitt).not.toContain("!important");
     expect(block(SEITLICH)).not.toContain("!important");
+    expect(block(SEITLICH_UHR)).not.toContain("!important"); // Ticket 33: Befund B1
   });
 });
 
 describe("AK-33.11 Querraster und Leiste im Querformat", () => {
-  const q = block(QUER), s = block(SEITLICH);
+  // Ticket 33, Befund B1: s umfasst beide Blöcke «Leiste seitlich» (allgemein ab 501 px, Otter-Uhr ab 620 px)
+  const q = block(QUER), s = block(SEITLICH) + block(SEITLICH_UHR);
   it("AK-33.11: T-33.11.1 Formeln ohne --leiste-h, Untergrenze 72 px", () => {
     expect(q).toContain(":root{--zq-feld:clamp(72px,calc((var(--sicht-h) - env(safe-area-inset-bottom) - var(--zq-reserve-quer)) / 3),104px)}");
     expect(q).toContain(":root{--uhr:clamp(260px,calc(var(--sicht-h) - env(safe-area-inset-bottom) - var(--uhr-reserve-quer)),440px);");
@@ -408,14 +417,15 @@ describe("AK-33.11 Querraster und Leiste im Querformat", () => {
     expect(s).toContain(".spiel-u>.code-tag{grid-column:1;grid-row:6;align-self:start}");
   });
   it("AK-33.11: T-33.11.6 Lage der Leiste über der rechten Spalte, aus denselben Tokens wie das Raster", () => {
-    expect(s).toContain(".spiel-k>.leiste,.spiel-u>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste{--app-innen:calc(min(100%,var(--leiste-max)) - 2 * var(--app-rand-x));left:calc(50% + var(--app-innen) / 2 - var(--leiste-rechts) - var(--leiste-polster-x));right:calc(50% - var(--app-innen) / 2 - var(--leiste-polster-x))}");
+    // Ticket 33, Befund B1: Uhr im eigenen Block, gleiche Regel
+    for (const sel of [".spiel-k>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste{", ".spiel-u>.leiste{"]) expect(s).toContain(sel + "--app-innen:calc(min(100%,var(--leiste-max)) - 2 * var(--app-rand-x));left:calc(50% + var(--app-innen) / 2 - var(--leiste-rechts) - var(--leiste-polster-x));right:calc(50% - var(--app-innen) / 2 - var(--leiste-polster-x))}");
     expect(s).toContain("--leiste-rechts:calc((var(--app-innen) - var(--abstand-l)) / (1 + var(--spalten-quer)))");
     expect(s).toContain(".spiel-u>.leiste{--leiste-rechts:calc(var(--app-innen) - var(--abstand-l) - var(--uhr) - 2 * var(--uhr-polster))}");
     expect(s).toContain(".spiel-u:has(.uhr-paar)>.leiste{--leiste-rechts:calc((var(--app-innen) - var(--abstand-l)) / (1 + var(--spalten-paar)))}");
     expect(s).toContain('grid-template-columns:repeat(7,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 z5 lo lo" "z6 z7 z8 z9 z0 zu vo" "kn kn kn kn kn kn kn"');
     expect(css).not.toMatch(/html:has\([^{]*\.leiste/);
-    // zwei Regeln bei «Leiste seitlich» und eine im Druckblock (Polster 0 auch dort)
-    expect(css.split(":has(#app>").length - 1).toBe(3);
+    // je zwei Regeln in den beiden Blöcken «Leiste seitlich» (Ticket 33, Befund B1) und eine im Druckblock (Polster 0 auch dort)
+    expect(css.split(":has(#app>").length - 1).toBe(5);
   });
   it("AK-33.11: T-33.11.7 gleiche Zahlen in Token und Raster", () => {
     const zahl = (n: string) => new RegExp(`--${n}:([0-9.]+)`).exec(root)![1];
@@ -481,5 +491,26 @@ describe("AK-33.14 Logik, Codes, Speicher unverändert", () => {
     expect(ui).toContain("Store.save(Store.zustandAus(S));");
     const speicher = readFileSync(new URL("../src/storage.ts", import.meta.url), "utf8");
     expect(speicher).not.toMatch(/leiste/i);
+  });
+});
+
+describe("AK-33.6 Nichts verdeckt: Otter-Uhr in niedrigen Querfenstern (Befund B1)", () => {
+  it("AK-33.6: Uhr erst ab 620 px Höhe mit der Leiste rechts, darunter Leiste über die ganze Breite (Seite rollt)", () => {
+    const s = block(SEITLICH), u = block(SEITLICH_UHR);
+    // im Block ab 501 px steht keine Regel der Uhr, sonst läge die Zeitspanne unter 620 px unter der Leiste
+    expect(s).not.toContain("spiel-u");
+    // der Uhr-Block hat dieselben Teile wie der allgemeine: Lage, Raster der Tasten, Knöpfe, Prüfen, Code-Zeile, Polster, Rollrand
+    for (const teil of [".spiel-u>.leiste{--app-innen:", ".spiel-u>.leiste .leiste-in{grid-template-columns:repeat(7,", ".spiel-u>.leiste .knoepfe>.btn{flex:1 1 0;",
+      '.spiel-u>.leiste .knoepfe>[data-act="check"]{min-width:0;', ".spiel-u>.code-tag{", "html.mit-leiste:has(#app>.spiel-u) #app{", "html.mit-leiste:has(#app>.spiel-u){"]) expect(u).toContain(teil);
+    // gleiche Regeln wie im allgemeinen Block (kopiert, weil die Grenze der Höhe anders ist): Rumpf jeder geteilten Regel identisch
+    const rumpf = (text: string, sel: string) => { const i = text.indexOf(sel); expect(i).toBeGreaterThan(-1); const a = text.indexOf("{", i); return text.slice(a, text.indexOf("}", a) + 1); };
+    for (const [sel, allg] of [[".spiel-u>.leiste{--app-innen", ".spiel-h>.leiste{--app-innen"], [".spiel-u>.leiste .leiste-in{", ".spiel-h>.leiste .leiste-in{"],
+      [".spiel-u>.leiste .knoepfe>.btn{", ".spiel-h>.leiste .knoepfe>.btn{"], ['.spiel-u>.leiste .knoepfe>[data-act="check"]{', '.spiel-h>.leiste .knoepfe>[data-act="check"]{'],
+      ["html.mit-leiste:has(#app>.spiel-u) #app{", "#app>.spiel-h) #app{"], ["html.mit-leiste:has(#app>.spiel-u){", "#app>.spiel-h){"]]) expect(rumpf(u, sel)).toBe(rumpf(s, allg));
+    // nur die Uhr im Uhr-Block
+    expect(u.replace(/spiel-u/g, "")).not.toMatch(/spiel-[kzmh]/);
+    // die Grenze bleibt unter dem kleinsten iPad quer (1180 × 680), damit dort die Leiste rechts bleibt
+    expect(Number(/min-height:(\d+)px/.exec(SEITLICH_UHR)![1])).toBeLessThan(680);
+    expect(Number(/min-height:(\d+)px/.exec(SEITLICH_UHR)![1])).toBeGreaterThanOrEqual(620);
   });
 });

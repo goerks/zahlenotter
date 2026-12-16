@@ -55,7 +55,7 @@
   --zq-summe-schrift:24px; --zq-schild-zahl:44px; --zq-stern:30px; --zq-linie-rand:3px;
   --zq-linie:var(--teal); --zq-linie-l:var(--teal-l); --zq-linie-ink:var(--teal-d); --zq-takt:.5s;
   --blatt-zq-feld:16mm;
-  /* Nachbesserung Ticket 31: Ebene des klebenden Ziffernblocks (über den Spielbrettern, unter Fenster und Meldung),
+  /* Ebene der Ziffernleiste (Ticket 31, seit Ticket 33 die Leiste; über den Spielbrettern, unter Fenster und Meldung),
      Rand und innere Linie auf dem Papierblatt (Zauberquadrat und Otter-Uhr) */
   --ebene-pad:5; --blatt-rand:2px; --blatt-linie-fein:1px;
   /* Ziffernleiste (Ticket 33): Tasten (Höhe, Schrift, Symbol, Rand, Kante, Aktion, gedrückt, Maus), Leiste fest unten (Fläche, Rand,
@@ -452,23 +452,36 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   /* Ziffernleiste (Ticket 33, Klärung UX): im Querformat flacher, Tasten 56 px */
   :root{--taste-h:56px;--taste-schrift:28px;--taste-symbol:28px;--leiste-polster-y:var(--abstand-s);--leiste-knopf-h:56px}
 }
-/* Leiste seitlich (Ticket 33, Entscheid von Michael 9.12.2026 «Ja, rechts»): Kiosk, Uhr und Zauberquadrat im Querformat ab 501 px
+/* Leiste seitlich (Ticket 33, Entscheid von Michael 9.12.2026 «Ja, rechts»): Kiosk und Zauberquadrat im Querformat ab 501 px
    Höhe, seit dem Befund von Michael (16.12.2026, iPad quer ohne Scrollen) auch Mauer und Puzzle; die Leiste steht unten in der rechten Spalte unter Plitsch, die Bühne links hat die volle Höhe. Die Breite der rechten
-   Spalte kommt aus denselben Tokens wie das Raster. Niedrigere Fenster (iPhone quer) behalten die Leiste über die ganze Breite. */
+   Spalte kommt aus denselben Tokens wie das Raster. Niedrigere Fenster (iPhone quer) behalten die Leiste über die ganze Breite.
+   Die Otter-Uhr erst ab 620 px Höhe (eigener Block unten, Befund B1 des Testers). */
 @media (orientation:landscape) and (min-width:900px) and (min-height:501px) and (max-height:1000px){
-  .spiel-k>.leiste,.spiel-u>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste{--app-innen:calc(min(100%,var(--leiste-max)) - 2 * var(--app-rand-x));left:calc(50% + var(--app-innen) / 2 - var(--leiste-rechts) - var(--leiste-polster-x));right:calc(50% - var(--app-innen) / 2 - var(--leiste-polster-x))}
+  .spiel-k>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste{--app-innen:calc(min(100%,var(--leiste-max)) - 2 * var(--app-rand-x));left:calc(50% + var(--app-innen) / 2 - var(--leiste-rechts) - var(--leiste-polster-x));right:calc(50% - var(--app-innen) / 2 - var(--leiste-polster-x))}
   .spiel-k>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste{--leiste-rechts:calc((var(--app-innen) - var(--abstand-l)) / (1 + var(--spalten-quer)))}
+  .spiel-k>.leiste .leiste-in,.spiel-z>.leiste .leiste-in,.spiel-m>.leiste .leiste-in,.spiel-h>.leiste .leiste-in{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 z5 lo lo" "z6 z7 z8 z9 z0 zu vo" "kn kn kn kn kn kn kn"}
+  .spiel-k>.leiste .knoepfe>.btn,.spiel-z>.leiste .knoepfe>.btn,.spiel-m>.leiste .knoepfe>.btn,.spiel-h>.leiste .knoepfe>.btn{flex:1 1 0;font-size:var(--schrift-klein);padding:var(--abstand-xs);flex-wrap:wrap;gap:var(--abstand-xs)}
+  .spiel-k>.leiste .knoepfe>[data-act="check"],.spiel-z>.leiste .knoepfe>[data-act="check"],.spiel-m>.leiste .knoepfe>[data-act="check"],.spiel-h>.leiste .knoepfe>[data-act="check"]{min-width:0;flex:1.1 1 0}
+  /* Code-Zeile rechts unter Plitsch, über der Leiste: links bleibt die volle Höhe für die Bühne (Befund von Michael 16.12.2026) */
+  .spiel-k>.code-tag,.spiel-z>.code-tag,.spiel-m>.code-tag,.spiel-h>.code-tag{grid-column:2;grid-row:4;align-self:start}
+  html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}
+  html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}
+}
+/* Leiste seitlich, Otter-Uhr (Ticket 33, Befund B1 des Testers): rechts stehen Plitsch und die Felder übereinander, darunter die
+   Leiste. Unter 620 px Höhe läge das Feld «Stunde» der Zeitspanne (3c, 3d) unter der Leiste, unter 580 px auch die Felder der
+   übrigen Stationen, und die Seite kann nicht rollen (links ist die Uhr kürzer). Darum dort die Leiste über die ganze Breite
+   mit Polster, die Seite rollt das Feld über die Leiste. Das iPad quer (ab 680 px) bleibt seitlich. Gleiche Regeln wie oben. */
+@media (orientation:landscape) and (min-width:900px) and (min-height:620px) and (max-height:1000px){
+  .spiel-u>.leiste{--app-innen:calc(min(100%,var(--leiste-max)) - 2 * var(--app-rand-x));left:calc(50% + var(--app-innen) / 2 - var(--leiste-rechts) - var(--leiste-polster-x));right:calc(50% - var(--app-innen) / 2 - var(--leiste-polster-x))}
   .spiel-u>.leiste{--leiste-rechts:calc(var(--app-innen) - var(--abstand-l) - var(--uhr) - 2 * var(--uhr-polster))}
   .spiel-u:has(.uhr-paar)>.leiste{--leiste-rechts:calc((var(--app-innen) - var(--abstand-l)) / (1 + var(--spalten-paar)))}
-  .spiel-k>.leiste .leiste-in,.spiel-u>.leiste .leiste-in,.spiel-z>.leiste .leiste-in,.spiel-m>.leiste .leiste-in,.spiel-h>.leiste .leiste-in{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 z5 lo lo" "z6 z7 z8 z9 z0 zu vo" "kn kn kn kn kn kn kn"}
-  .spiel-k>.leiste .knoepfe>.btn,.spiel-u>.leiste .knoepfe>.btn,.spiel-z>.leiste .knoepfe>.btn,.spiel-m>.leiste .knoepfe>.btn,.spiel-h>.leiste .knoepfe>.btn{flex:1 1 0;font-size:var(--schrift-klein);padding:var(--abstand-xs);flex-wrap:wrap;gap:var(--abstand-xs)}
-  .spiel-k>.leiste .knoepfe>[data-act="check"],.spiel-u>.leiste .knoepfe>[data-act="check"],.spiel-z>.leiste .knoepfe>[data-act="check"],.spiel-m>.leiste .knoepfe>[data-act="check"],.spiel-h>.leiste .knoepfe>[data-act="check"]{min-width:0;flex:1.1 1 0}
-  /* Code-Zeile rechts unter Plitsch, über der Leiste: links bleibt die volle Höhe für die Bühne (Befund von Michael 16.12.2026).
-     Uhr: rechts ist unter den Feldern kein Platz mehr (1180×700 läge sie hinter der Leiste), darum wie bisher links unter der Uhr */
-  .spiel-k>.code-tag,.spiel-z>.code-tag,.spiel-m>.code-tag,.spiel-h>.code-tag{grid-column:2;grid-row:4;align-self:start}
+  .spiel-u>.leiste .leiste-in{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 z5 lo lo" "z6 z7 z8 z9 z0 zu vo" "kn kn kn kn kn kn kn"}
+  .spiel-u>.leiste .knoepfe>.btn{flex:1 1 0;font-size:var(--schrift-klein);padding:var(--abstand-xs);flex-wrap:wrap;gap:var(--abstand-xs)}
+  .spiel-u>.leiste .knoepfe>[data-act="check"]{min-width:0;flex:1.1 1 0}
+  /* Code-Zeile: rechts ist unter den Feldern kein Platz mehr (1180×700 läge sie hinter der Leiste), darum links unter der Uhr */
   .spiel-u>.code-tag{grid-column:1;grid-row:6;align-self:start}
-  html.mit-leiste:has(#app>.spiel-k,#app>.spiel-u,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}
-  html.mit-leiste:has(#app>.spiel-k,#app>.spiel-u,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}
+  html.mit-leiste:has(#app>.spiel-u) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}
+  html.mit-leiste:has(#app>.spiel-u){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}
 }
 
 /* Otter-Uhr (Ticket 19): Zifferblatt als SVG, Antwortfelder «Stunde : Minuten», zwei Uhren der Zeitspanne.
