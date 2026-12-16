@@ -17,7 +17,7 @@ describe("AK-1.1 Speicherformat Version 2 und Migration", () => {
     expect(s.M.station).toBe("2c");
     expect(s.R.station).toBe("1c");
     expect(s.fish).toBe(12);
-    expect(s.stats).toEqual({ solved: { M: 14, R: 9, H: 0, K: 0, U: 0 }, errors: { zehner: 5, knapp: 1, dreher: 0, andere: 2 }, hints: 6 });
+    expect(s.stats).toEqual({ solved: { M: 14, R: 9, H: 0, K: 0, U: 0, Z: 0 }, errors: { zehner: 5, knapp: 1, dreher: 0, andere: 2 }, hints: 6 });
     expect(s.baseUrl).toBe("https://goerks.github.io/zahlenotter/");
     expect(s.adaptive).toBe(true);
     expect(s.M.geschafft).toEqual([]);
@@ -216,10 +216,10 @@ describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
   });
   it("AK-13.1: zustandAus(S) enthält version 3, Fische, Korb, alle Felder der Flussfahrt und das Tempo (T-13.1.8)", () => {
     const st = validateV3(JSON.parse(v3()))!;
-    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U }, fluss: st.fluss, hinweise: st.hinweise, screen: "home", tasks: [] };
+    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z }, fluss: st.fluss, hinweise: st.hinweise, screen: "home", tasks: [] };
     const z = Store.zustandAus(S);
     expect(z).toEqual(st);
-    expect(Object.keys(z).sort()).toEqual(["H", "K", "M", "R", "U", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "stats", "version"]);
+    expect(Object.keys(z).sort()).toEqual(["H", "K", "M", "R", "U", "Z", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "stats", "version"]);
     expect(Object.keys(z.fluss).sort()).toEqual(["entdeckt", "fahrten", "frueh", "gegessen", "gezaehlt", "gezaehltRichtig", "offen", "tempo"]);
     expect(JSON.stringify(z)).not.toContain("screen");
   });

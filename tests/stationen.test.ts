@@ -100,12 +100,12 @@ describe("AK-2.2 genau eine Stellschraube je Schritt", () => {
 describe("AK-2.3 alte Codes und Standard-Stationen", () => {
   it("Genau eine Standard-Station je Stufe und Spiel", () => {
     for (const t of ["M", "R"] as const) for (const l of [1, 2, 3] as const) expect(ZO.STATIONS[t].filter((s) => s.standard && s.level === l)).toHaveLength(1);
-    expect(["M", "R"].map((t) => [1, 2, 3].map((l) => ZO.standardStation(t as "M" | "R", l as 1 | 2 | 3).id))).toEqual([["1b", "2c", "3c"], ["1c", "2c", "3d"]]);
+    expect(["M", "R"].map((t) => [1, 2, 3].map((l) => ZO.standardStation(t as "M" | "R", l as 1 | 2 | 3)!.id))).toEqual([["1b", "2c", "3c"], ["1c", "2c", "3d"]]);
   });
   it("makeTask ohne Station ist dasselbe wie mit der Standard-Station", () => {
     for (const t of ["M", "R"] as const) for (const l of [1, 2, 3] as const) for (let k = 0; k < 200; k++) {
       const seed = seedOf(k);
-      const a = ZO.makeTask(t, l, seed), b = ZO.makeTask(t, l, seed, ZO.standardStation(t, l).id);
+      const a = ZO.makeTask(t, l, seed), b = ZO.makeTask(t, l, seed, ZO.standardStation(t, l)!.id);
       expect(a.sol).toEqual(b.sol);
       expect(a.given).toEqual(b.given);
     }

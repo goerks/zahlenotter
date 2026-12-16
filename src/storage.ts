@@ -5,7 +5,9 @@
    ältere Stand) oder ist es kaputt, wird es beim Laden leer ergänzt; Mauer und Reihe bleiben unberührt.
    Ticket 18: der Otter-Kiosk (K) kommt genauso additiv dazu (Version 3 bleibt, keine Migration nötig). Bekannte Grenze wie
    bei H: Eine ältere Fassung der App liest den Stand weiter, verwirft aber beim Speichern K.
-   Ticket 19: die Otter-Uhr (U) kommt ebenso additiv dazu (Version 3, keine Migration); gleiche bekannte Grenze. */
+   Ticket 19: die Otter-Uhr (U) kommt ebenso additiv dazu (Version 3, keine Migration); gleiche bekannte Grenze.
+   Ticket 31: das Zauberquadrat (Z) kommt ebenso additiv dazu (Version 3, keine Migration); fehlt Z oder ist es kaputt, beginnt
+   es bei 2a (erste Station, Klasse 1 ist leer). Gleiche bekannte Grenze. Vom Quadrat selbst wird nichts gespeichert. */
 import type { ErrorKind, Level, TaskType } from "./logic";
 import { STATIONS, TYPEN, standardStation, stationIndex } from "./logic";
 import { NEUESTER_STAND } from "./spiele";
@@ -44,6 +46,8 @@ export interface StateV2 {
   K: GameProgress;
   /** Otter-Uhr (Ticket 19); in älteren Ständen fehlt sie und wird leer ergänzt */
   U: GameProgress;
+  /** Zauberquadrat (Ticket 31); in älteren Ständen fehlt es und wird leer ergänzt (Station 2a) */
+  Z: GameProgress;
 }
 /** Tempo der Flussfahrt (Elternseite). Leer = von den Eltern noch nicht gewählt. */
 export type Tempo = "gemuetlich" | "normal" | "flott";
@@ -148,7 +152,7 @@ export function migrateV1(raw: unknown): StateV2 {
   for (const type of ["M", "R"] as const) {
     const lv = num(levels[type], 1);
     const level = (lv >= 1 && lv <= 3 ? lv : 1) as Level;
-    const station = isObj(raw.levels) && levels[type] !== undefined ? standardStation(type, level).id : STATIONS[type][0].id;
+    const station = isObj(raw.levels) && levels[type] !== undefined ? standardStation(type, level)!.id : STATIONS[type][0].id;
     const g = st[type];
     g.station = station;
     const h = Array.isArray(hist[type]) ? (hist[type] as unknown[]) : [];

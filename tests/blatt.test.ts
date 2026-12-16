@@ -149,7 +149,7 @@ describe("AK-28.3 Prüfen am Tablet und Druck wie bisher", () => {
     }
   });
   it("AK-28.3: Druck und Prüfen holen das Blatt weiter nur über makeSheet(code); Anzahl je Blatt unverändert", () => {
-    expect(ZO.BLATT_ANZAHL).toEqual({ M: 4, R: 6, H: 8, K: 6, U: 6 });
+    expect(ZO.BLATT_ANZAHL).toEqual({ M: 4, R: 6, H: 8, K: 6, U: 6, Z: 6 }); // Z ab Ticket 31
     expect(ui).toContain('case "genSheet": S.sheet = ZO.makeSheet(ZO.makeCode(S.sheetType, S.sheetLevel));');
     expect(ui.slice(ui.indexOf("  function openCheck(code) {"), ui.indexOf("  function openCheck(code) {") + 80)).toContain("const sh = ZO.makeSheet(code);");
     const html = ui.slice(ui.indexOf("  function sheetHtml(sheet, sol) {"), ui.indexOf("  function sheetsHtml() {"));
