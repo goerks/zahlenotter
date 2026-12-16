@@ -13,6 +13,7 @@ import { esc } from "./start";
 import { ANSICHT } from "./spielansicht";
 import { feldSenkrecht } from "./navigation";
 import { spielName, PFAD_SPIELE, NEUESTER_STAND } from "./spiele";
+import { leisteHtml, bereichFuer, rollWeg } from "./leiste";
 import "./style.css";
 
 (function () {
@@ -230,14 +231,10 @@ import "./style.css";
   // Satz zu einem Schlüssel aus Vorprüfung oder Befund; Spiele über die Schnittstelle dürfen Zahlen der Aufgabe einsetzen (Ticket 19)
   const satzFuer = (t, key) => (ansicht(t.type) && ansicht(t.type).satz && ansicht(t.type).satz(t, key)) || saetze(t.type)[key];
 
-  function padHtml(allowNext) {
-    let h = `<div class="pad${allowNext ? " sticky" : ""}">`;
-    for (const d of [1, 2, 3, 4, 5, 6, 7, 8, 9, 0]) h += `<button data-act="key" data-d="${d}">${d}</button>`;
-    h += `<button data-act="back" class="wide w2" aria-label="Löschen">⌫</button>`;
-    h += `<button data-act="prev" class="wide" aria-label="Voriges Feld">←</button>`;
-    h += `<button data-act="next" class="wide w2" aria-label="Nächstes Feld">→</button>`;
-    return h + "</div>";
-  }
+  // Spiele ohne Schnittstelle, die im Querformat zweispaltig stehen (Ticket 33); die Reihe braucht die ganze Breite
+  const QUER_ZWEISPALTIG = ["M", "H"];
+  // Ziffernleiste (Ticket 33): gesperrt, solange ein Fenster offen ist; blasser, solange die Linien leuchten (antippbar)
+  const leistenZustand = () => ({ gesperrt: !!(S.overlay || S.angebot || S.copyFail), ruhig: !!S.leuchten });
 
   // ---------- Bildschirme ----------
   // Startseite (Ticket 20): dünne Hülle um start.ts; hier wird nur der Satz gewählt und der Zustand übergeben.
@@ -272,14 +269,15 @@ import "./style.css";
         <h2>Das war knifflig!</h2><p style="margin:8px 0 14px">Magst du eine leichtere Aufgabe oder eine kleine Pause?</p>
         <div class="stack"><button class="btn" data-act="angebotEasy">Leichtere Aufgabe</button><button class="btn alt" data-act="angebotPause">Pause</button><button class="btn alt" data-act="angebotWeiter">Weiter so</button></div></div></div>`;
     }
-    // Spiele über die Schnittstelle bekommen eine eigene Klasse (Ticket 18: iPad quer zweispaltig, siehe style.css)
-    return `<div class="noprint${ansicht(t.type) ? " spiel-" + t.type.toLowerCase() : ""}">
+    // Spiele über die Schnittstelle bekommen eine eigene Klasse (Ticket 18: iPad quer zweispaltig, siehe style.css).
+    // Ticket 33 (Befund von Michael 16.12.2026, iPad quer ohne Scrollen): auch Mauer und Puzzle stehen quer zweispaltig.
+    return `<div class="noprint${ansicht(t.type) ? " spiel-" + t.type.toLowerCase() : ""}${QUER_ZWEISPALTIG.includes(t.type) ? " spiel-" + t.type.toLowerCase() : ""}">
       <div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><div class="dots" aria-label="Fortschritt">${dots}</div><span class="chip">${fishIcon()} ${S.fish}</span></div>
       <div class="banner">${esc(instruction(t))}</div>
       <div class="stage${S.leuchten ? " leuchtet" : ""}">${platzHtml(t)}${boardHtml(t, 0)}${S.leuchten ? '<button class="leuchten-weiter" data-act="leuchtenWeiter" aria-label="Weiter"></button>' : ""}</div>
       <div class="coach">${otter(S.mood, stageOf(S.fish), 84)}<div class="bubble msg" role="status">${esc(S.msg)}</div></div>
-      <div class="tools">${helpBtnHtml(t)}<button class="btn alt" data-act="hint">${bulb} Hilfe${ZO.hilfeKosten(t) != null ? costBadge(ZO.hilfeKosten(t)) : ""}</button><button class="btn orange" data-act="check">Prüfen</button></div>
-      ${padHtml()}<div class="code-tag"><span>Aufgabe ${t.code} · ${esc(ZO.stationInfo(t.type, t.station).name)}</span>${copyBtn("task", t.code, "Code kopieren")}</div>${ov}</div>`;
+      <div class="code-tag"><span>Aufgabe ${t.code} · ${esc(ZO.stationInfo(t.type, t.station).name)}</span>${copyBtn("task", t.code, "Code kopieren")}</div>
+      ${leisteHtml(`${helpBtnHtml(t)}<button class="btn alt" data-act="hint">${bulb} Hilfe${ZO.hilfeKosten(t) != null ? costBadge(ZO.hilfeKosten(t)) : ""}</button><button class="btn orange" data-act="check">Prüfen</button>`, leistenZustand())}${ov}</div>`;
   }
 
   function flagIcon() {
@@ -411,7 +409,7 @@ import "./style.css";
       <div class="banner">${saetze(sh.type).tippen}</div>
       ${sh.tasks.map((t, i) => `<div class="panel"><div class="tasknum">Aufgabe ${i + 1}</div>${sh.type === "R" ? `<div class="small muted" style="margin-bottom:6px">${esc(t.text)}</div>` : ""}<div class="stage" style="box-shadow:none;padding:6px 0">${boardHtml(t, i)}</div></div>`).join("")}
       ${chips}<div class="coach">${otter(S.mood, stageOf(S.fish), 84)}<div class="bubble msg" role="status">${esc(S.msg)}</div></div>
-      <div class="tools"><button class="btn orange" data-act="checkAll">Alles prüfen</button></div>${padHtml(true)}</div>`;
+      ${leisteHtml('<button class="btn orange" data-act="checkAll">Alles prüfen</button>', leistenZustand())}</div>`;
   }
 
   function pfadZeile(type) {
@@ -515,6 +513,10 @@ import "./style.css";
   function render() {
     // Nur die Startseite darf ab 1000 px breiter sein (Ticket 20); jede andere Seite bleibt bei 980 px.
     $app.classList.toggle("start", S.screen === "home");
+    // Ziffernleiste (Ticket 33): nur in Spiel und Prüfmodus; vor der Flussfahrt zurücksetzen, sonst bleibt unten Polster stehen
+    const mitLeiste = S.screen === "play" || S.screen === "check";
+    document.documentElement.classList.toggle("mit-leiste", mitLeiste);
+    if (!mitLeiste) leisteMessen(null);
     if (S.screen === "fluss") { if (!flussCtl) flussStarten(); return; }
     if (flussCtl) { const c = flussCtl; flussCtl = null; c.stoppen(); }
     // Satz zum neuen Korb: einmal erklärt; gemerkt wird er erst, wenn er wirklich auf der Startseite steht
@@ -528,10 +530,33 @@ import "./style.css";
     S.brettFrisch = false; // Zählchips leuchten und das Band «Weg» wird angesagt nur einmal, gleich nach Hilfe oder Werkzeug
     if (S.screen === "home" && S.korbSatz && !S.hinweise.korb) { S.hinweise.korb = true; save(); }
     if (S.screen === "home" && S.neuSatz && S.hinweise.spiele < NEUESTER_STAND) { S.hinweise.spiele = NEUESTER_STAND; save(); }
+    if (mitLeiste) leisteMessen($app.querySelector(".leiste"));
     window.scrollTo(0, y);
+    if (zeigenNach && mitLeiste) rollen(zeigenNach);
+    zeigenNach = null;
     if (S.copyFail) { const f = $app.querySelector("[data-copyfield]"); if (f) { f.focus(); f.select(); } }
     else if (fokusNach) { const f = $app.querySelector(fokusNach); if (f) f.focus(); }
     fokusNach = null;
+  }
+
+  // Ticket 33: was nach dem Zeichnen über die Leiste gerollt wird: "feld", "feld+plitsch" oder "ergebnis" (null = nichts)
+  let zeigenNach = null;
+  // Höhe der Ziffernleiste als --leiste-h (Platz für den Inhalt unten). Gemessen sofort nach dem Zeichnen und wieder,
+  // wenn sich die Höhe ändert (Drehen, Fenstergrösse, Schrift, Umbruch eines Knopfs); dann kommt das aktive Feld ins Bild.
+  let leisteBeob = null, leisteH = 0;
+  function leisteHoehe(px) { leisteH = px; document.documentElement.style.setProperty("--leiste-h", px + "px"); }
+  function leisteMessen(el) {
+    if (leisteBeob) leisteBeob.disconnect();
+    if (!el) { leisteHoehe(0); return; }
+    leisteHoehe(Math.ceil(el.getBoundingClientRect().height));
+    if (typeof ResizeObserver === "undefined") return;
+    if (!leisteBeob) leisteBeob = new ResizeObserver(() => {
+      const l = $app.querySelector(".leiste");
+      if (!l) return;
+      const h = Math.ceil(l.getBoundingClientRect().height);
+      if (Math.abs(h - leisteH) > 1) { leisteHoehe(h); rollen("feld"); }
+    });
+    leisteBeob.observe(el);
   }
 
   // ---------- Aktionen ----------
@@ -558,6 +583,7 @@ import "./style.css";
     t.code = code;
     leuchtenStopp();
     S.tasks = [t]; S.active = null; step(1); S.hintCell = null; S.overlay = null;
+    zeigenNach = "feld"; // Ticket 33: das Startfeld liegt nie unter der Leiste (iPhone mit Safari-Leisten)
     // Puzzle (Ticket 17, Nachbesserung): am Start ist das Kästchen aktiv, das die Hilfe 1 wählen würde (neben der gegebenen Zahl)
     if (type === "H") { const k = ZO.startKaestchen(t); if (k != null) S.active = { t: 0, i: k }; }
     S.mood = "happy";
@@ -727,6 +753,7 @@ import "./style.css";
     if (!sh) return false;
     leuchtenStopp();
     S.sheet = sh; S.tasks = sh.tasks; S.checkResult = null; S.active = null; step(1);
+    zeigenNach = "feld"; // Ticket 33
     S.msg = saetze(sh.type).blatt; S.mood = "happy";
     S.screen = "check";
     return true;
@@ -742,8 +769,11 @@ import "./style.css";
   // Während dem Leuchten (Ticket 31) lösen Eingabe, Hilfe und Prüfen nichts aus: Das Tippen beendet das Leuchten und zeigt
   // sofort das Fenster mit den Sternen (Entscheid von Michael, 9.12.2026), genau wie ein Tippen auf die Bühne
   const LEUCHTEN_GESPERRT = ["key", "back", "next", "prev", "cell", "hint", "check", "werkzeug", "arcs", "pfeile", "eq"];
+  // Gelöst heisst: Fenster oder Leuchten folgt; dann soll nichts springen (Ticket 33)
+  const geloest = () => !!(S.overlay || S.leuchten);
   function act(a, d) {
     if (S.leuchten && LEUCHTEN_GESPERRT.includes(a)) { leuchtenEnde(); return; }
+    if (a === "next" || a === "prev") zeigenNach = "feld"; // Ticket 33: das neue Feld über die Leiste holen
     switch (a) {
       case "copy": doCopy(d.kind, d.text); break;
       case "copyClose": S.copyFail = ""; break;
@@ -783,12 +813,12 @@ import "./style.css";
       case "back": backspace(); break;
       case "next": step(1); wechsel(); break;
       case "prev": step(-1); wechsel(); break;
-      case "hint": doHint(); break;
+      case "hint": doHint(); if (!geloest()) zeigenNach = "feld+plitsch"; break;
       case "arcs": doArcs(); break;
       case "pfeile": doPfeile(); break;
-      case "eq": doEq(); break;
+      case "eq": doEq(); zeigenNach = "feld+plitsch"; break;
       case "werkzeug": doWerkzeug(); break;
-      case "check": doCheck(); break;
+      case "check": doCheck(); if (!geloest()) zeigenNach = "feld+plitsch"; break;
       case "continue":
         leuchtenStopp();
         S.overlay = null;
@@ -811,7 +841,7 @@ import "./style.css";
       case "loadCode":
         if (!openCheck(S.codeInput)) S.codeError = "Dieser Code ist nicht gültig. Er sieht so aus: M2-K7P2Q.";
         break;
-      case "checkAll": checkAll(); break;
+      case "checkAll": checkAll(); zeigenNach = "ergebnis"; break;
       case "reset1": S.confirmReset = true; break;
       case "reset0": S.confirmReset = false; break;
       case "reset2":
@@ -883,12 +913,14 @@ import "./style.css";
   function trennen() {
     const a = S.active, t = S.tasks[a.t];
     const j = t.sol.findIndex((_, i) => i > a.i && !t.given[i] && t.st[i] !== "ok");
+    zeigenNach = j >= 0 ? "feld" : null; // Ticket 33: das neue Feld über die Leiste holen
     if (j >= 0) act("cell", { t: a.t, i: j });
   }
   // Pfeiltasten ↑ ↓ (Ticket 24): zum nächsten offenen Feld darüber bzw. darunter, nach Lage auf dem Bildschirm (AK-24.1).
   function pfeilSenkrecht(richtung) {
     const a = S.active, t = a && S.tasks[a.t];
     if (!t) return;
+    zeigenNach = "feld"; // Ticket 33: das Zeichnen nach act("cell") holt das Feld über die Leiste
     // Puzzle (AK-24.4, Nachbesserung): zuerst dieselbe Spalte, sonst die nächste Zeile im selben Puzzle (nachbarPuzzle)
     if (t.type === "H") {
       const j = ZO.nachbarPuzzle(t, a.i, richtung);
@@ -910,11 +942,32 @@ import "./style.css";
     // Hat das Puzzle in der Richtung kein offenes Kästchen mehr, führt ↑ ↓ zur Aufgabe darüber bzw. darunter (AK-24.5)
     const ziel = feldSenkrecht(t.type === "H" ? felder.filter((f) => f.t !== a.t || f === aktiv) : felder, aktiv, richtung);
     if (ziel) { act("cell", { t: ziel.t, i: ziel.i }); feldZeigen(); }
+    zeigenNach = null;
   }
   // Das neue aktive Feld bleibt sichtbar (AK-24.7): gescrollt wird nur, wenn es nicht ganz im Bild ist.
   function feldZeigen() {
     const el = $app.querySelector(".cell.active");
     if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  // Ticket 33: nach feldZeigen() mit der gemessenen Leiste nachrechnen (seitliche Leiste, Safari ohne scroll-padding),
+  // danach Plitsch bzw. Ergebnis dazu, aber nur ganz und nur, wenn das Feld im Bild bleibt. Sofort, ohne Animation.
+  function rollen(art) {
+    const leiste = $app.querySelector(".leiste");
+    const lr = leiste ? leiste.getBoundingClientRect() : null;
+    const abstand = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--abstand-l")) || 0;
+    const ziel = (r) => (r ? { kante: r, bereich: bereichFuer(r, lr, window.innerHeight, abstand) } : null);
+    const rechteck = (sel) => { const el = $app.querySelector(sel); return el ? el.getBoundingClientRect() : null; };
+    let feld = null, zusatz = null;
+    if (art === "ergebnis") {
+      const a = rechteck(".resultchips"), b = rechteck(".coach");
+      zusatz = ziel(a && b ? { top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom), left: Math.min(a.left, b.left), right: Math.max(a.right, b.right) } : a || b);
+    } else {
+      feldZeigen();
+      feld = ziel(rechteck(".cell.active"));
+      if (art === "feld+plitsch") zusatz = ziel(rechteck(".coach"));
+    }
+    const dy = rollWeg(feld, zusatz);
+    if (dy) window.scrollBy(0, dy);
   }
   // Gibt true zurück, wenn die Adresse einen Bildschirm geöffnet hat (Blatt-Code oder #fluss für den Testmodus).
   function fromHash() {

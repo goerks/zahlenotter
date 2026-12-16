@@ -1079,20 +1079,24 @@ describe("AK-19.20 Darstellung (Stilregeln; gemessen im Browser in der Sitzung)"
     expect(root).toContain("--uhr:clamp(240px,min(88vw,44vh),400px);");
     const querStart = css.indexOf("@media (orientation:landscape) and (min-width:900px) and (max-height:1000px){");
     const quer = css.slice(querStart, natelStart);
-    expect(quer).toContain(":root{--uhr:clamp(260px,calc(100vh - 290px),440px);");
+    // Ticket 33: Formel mit --sicht-h und Reserve als Token, ohne --leiste-h (die Leiste steht rechts)
+    expect(quer).toContain(":root{--uhr:clamp(260px,calc(var(--sicht-h) - env(safe-area-inset-bottom) - var(--uhr-reserve-quer)),440px);");
     expect(quer).toContain(".spiel-u>.stage{display:contents}");
-    expect(quer).toContain(".spiel-u .uhr-buehne{grid-column:1;grid-row:3 / span 4;");
+    expect(quer).toContain(".spiel-u .uhr-buehne{grid-column:1;grid-row:3 / span 3;"); // Ticket 33: ohne Reihe für Knöpfe
     const natel = css.slice(natelStart);
     expect(natel).toContain(":root{--uhr:clamp(240px,min(88vw,42vh),300px);");
     expect(css.slice(0, natelStart)).not.toContain("300px);");
     expect(natel).toContain(".uhr-paar .uhr{width:calc(46vw - var(--abstand-s));");
-    expect(natel).toContain(".spiel-u .pad{position:sticky;");
+    expect(natel).not.toContain("position:sticky"); // Ticket 33: nichts klebt mehr ausser der Ziffernleiste
     expect(css.slice(0, natelStart)).not.toContain("46vw");
   });
   it("AK-19.20: Querformat: Regeln für Plitsch und Ziffernblock vom Kiosk mitbenutzt (Selektor ergänzt, nicht kopiert)", () => {
     expect(css).toContain(".spiel-u>.coach,.spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);");
-    expect(css).toContain(".spiel-u>.pad,.spiel-k>.pad{width:100%;");
-    expect(css).toContain(".spiel-u>.tools>.btn,.spiel-k>.tools>.btn{");
+    // Ticket 33: Knöpfe und Ziffern stehen in der Leiste; ihre Lage über der rechten Spalte teilen Uhr und Kiosk
+    expect(css).not.toContain(".spiel-u>.pad");
+    // Ticket 33, Befund B1: die Uhr hat die Leiste erst ab 620 px Höhe rechts (eigener Block, gleiche Regeln; AK-33.6 prüft die Gleichheit)
+    expect(css).toContain(".spiel-k>.leiste,.spiel-z>.leiste,");
+    expect(css).toContain(".spiel-u>.leiste{--app-innen:");
     expect(ui).toContain('${ansicht(t.type) ? " spiel-" + t.type.toLowerCase() : ""}');
   });
   it("AK-19.20: Querformat und Desktop: Plitsch hat Platz für fünf Zeilen wie im Kiosk, damit die Uhr nicht springt (Nachbesserung 7. Dezember 2026)", () => {

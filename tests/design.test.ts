@@ -122,7 +122,8 @@ describe("Natel: eigene Regeln nur unterhalb von 600 px (Prioritäten Tablet, De
   it("die Zahlenreihe rückt zusammen, die Pfad-Stationen bleiben mindestens 48 px", () => {
     expect(block).toContain(".rrow{--g:3px;");
     expect(block).toMatch(/\.tdot\{width:(4[89]|[5-9]\d)px;height:(4[89]|[5-9]\d)px/);
-    expect(block).toMatch(/\.pad button\{min-height:(4[89]|[5-9]\d)px/);
+    // Ticket 33: statt .pad button die Ziffernleiste, Tasten über das Token --taste-h (mindestens 48 px)
+    expect(block).toMatch(/--taste-h:(4[89]|[5-9]\d)px/);
   });
   it("die Natel-Regeln stehen nach den allgemeinen Regeln (sonst würden sie überstimmt)", () => {
     expect(start).toBeGreaterThan(css.indexOf(".tdot{position:absolute"));

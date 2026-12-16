@@ -1225,14 +1225,16 @@ describe("AK-31.23 bis AK-31.25 Darstellung, Kind-Sicht, Bestehendes", () => {
   it("AK-31.23: Prüfmodus: Quadrat als eigene Ebene, klebender Ziffernblock mit Ebene als Token über den Brettern (Nachbesserung)", () => {
     expect(root).toContain("--ebene-pad:5;");
     expect(css).toContain(".zq-feldrand{position:relative;isolation:isolate;");
-    expect(css).toContain(".pad.sticky{position:sticky;bottom:8px;z-index:var(--ebene-pad);");
-    expect(css.slice(css.indexOf("@media (max-width:600px){"))).toContain(".spiel-z .pad,.spiel-u .pad{position:sticky;bottom:var(--abstand-s);z-index:var(--ebene-pad);");
+    // Ticket 33: statt des klebenden Ziffernblocks die Ziffernleiste fest unten, auf derselben Ebene
+    expect(css).toContain(".leiste{position:fixed;left:0;right:0;bottom:0;z-index:var(--ebene-pad);");
+    expect(css).not.toContain(".pad.sticky");
     // Fenster und Meldung bleiben darüber
     expect(css).toContain("z-index:10;overflow-y:auto");
   });
   it("AK-31.23: Querformat: Reserve für Schild, Knöpfe und Code-Zeile, damit 3c nicht scrollt (Nachbesserung)", () => {
     const quer = css.slice(css.indexOf("@media (orientation:landscape) and (min-width:900px) and (max-height:1000px){"), css.indexOf("@media (max-width:600px){"));
-    expect(quer).toContain(":root{--zq-feld:clamp(var(--touch),calc((100vh - 470px) / 3),104px)}");
+    // Ticket 33: Untergrenze 72 px, Reserve als Token, ohne --leiste-h (die Leiste steht rechts)
+    expect(quer).toContain(":root{--zq-feld:clamp(72px,calc((var(--sicht-h) - env(safe-area-inset-bottom) - var(--zq-reserve-quer)) / 3),104px)}");
   });
   it("AK-31.22: Blatt: innere Linien einfach (je Zelle rechts und unten, nicht am Rand), Ränder als Token (Nachbesserung)", () => {
     expect(root).toContain("--blatt-rand:2px; --blatt-linie-fein:1px;");
