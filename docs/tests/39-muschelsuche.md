@@ -195,6 +195,7 @@ Gegen `npm run build` + `vite preview` des Zweigs. Fenster: iPad quer 1180×680,
 - **B-39.6 Kasten-Zustände** (AK-39.10): Korb 12, 3, 1, 0 und nach «Später». Erwartet: Texte und Preise wie T-39.10.3/4; iPad und Desktop nebeneinander, iPhone untereinander; Wahlknöpfe ≥ 88 px; kein Fokus auf einem Wahlknopf nach dem Öffnen; «Noch 5 Aufgaben» erst nach «Später» oder bei leerem Korb.
 - **B-39.7 Startseite «Otter-Spiel»** (AK-39.11): nach «Später» Startseite. Erwartet: Knopf «Otter-Spiel» an der Stelle des früheren «Flussfahrt»; Tippen zeigt die Wahl; «Später» und Esc schliessen, Fokus auf «Otter-Spiel»; «Flussfahrt» startet die Fahrt, «Muschelsuche» die Suche; Korb 0: kein Knopf.
 - **B-39.8 Zurück vor Los** (AK-39.8): Wahl «Muschelsuche», im Startfenster «Zurück». Erwartet: Startseite mit «Otter-Spiel», Merker in `localStorage` weiter gesetzt, `muschel.spiele` 0.
+- **B-39.8a Esc vor Los** (AK-39.8, AK-39.14; ergänzt nach dem UX-Nachtrag 7820559661, Punkt 4): Wahl «Muschelsuche» (aus dem Fenster «Otter-Spiel» und aus dem Kasten nach der Einheit), im Startfenster Esc. Erwartet: wirkt wie «Zurück»: Startseite, Fokus auf «Otter-Spiel», Korb und `muschel.spiele` unverändert, Merker in `localStorage` weiter gesetzt, nichts gebucht. Esc gehalten (Tastenwiederholung, `repeat`) löst nur einmal aus. Im Testmodus `#muscheln` verschwindet `#muscheln` aus der Adresse. Danach tut Esc auf der Startseite nichts. Abgrenzung: im Spiel schaltet Esc die Pause an und aus, im Runden- und im Endfenster tut Esc nichts. Die Flussfahrt bleibt in #39 ohne Esc vor «Los» (`fluss-ui.ts` unverändert).
 - **B-39.9 Probe P3 im Browser** (AK-39.9): P3 in `localStorage` legen, App laden. Erwartet: kein Fehler in der Konsole, Startseite mit «Otter-Spiel», Elternseite mit allen alten Zahlen, «Gegessen insgesamt» 12, «0 Suchen»; Flussfahrt aus der Wahl spielbar.
 - **B-39.10 Defekter Speicher** (AK-39.9): `localStorage` gesperrt (Getter wirft) und kaputtes JSON unter `zahlenotter.v3`; `muschel: "kaputt"`. Erwartet: App startet, `#muscheln` spielbar, keine Ausnahme in der Konsole.
 - **B-39.11 Früh fertig und angefangene Runde** (AK-39.5, AK-39.7): (a) Pause in R1 nach 1 Paar → «Fertig für heute»; (b) Rundenfenster → «Fertig für heute»; (c) mitten in R2 → Pause → «Fertig für heute»; (d) Neuladen mitten in R1; (e) Neuladen in den 0,9 s nach dem letzten Paar von R1. Erwartet: gebucht (a) 0, (b) 1, (c) 1, (d) 0, (e) 1 genau einmal; `frueh` +1 in (a) bis (c); Sätze wie T-39.6.8; nach (d) und (e) kein offenes Spiel.
@@ -237,6 +238,16 @@ Der Testname behält die alte Nummer und bekommt den Hinweis «abgelöst durch A
 | `start.test.ts` «AK-20.6» (alle drei) | Knopf heisst «Otter-Spiel», Aktion `otterWahl` | T-39.11.1, T-39.11.2, T-39.11.4, T-39.10.8 (Aktion `fluss` aus der Wahl unverändert) |
 | `storage.test.ts` «AK-13.1 … zustandAus(S) … (T-13.1.8)» | Liste der Schlüssel bekommt `muschel` (additiv) | T-39.9.6 |
 | `storage.test.ts` «AK-13.4 Offene Fahrt» | bleibt; `fahrtOeffnen` als Alias von `spielOeffnen` | T-39.8.1 |
+
+**Nachgetragen nach dem Bau (Stand d62a329):** Dev hat diese Tests ausserhalb der Tabelle oben angepasst. Alle sind mit «Ticket 39» im Quelltext vermerkt, keiner ist gelöscht; der Testname trägt den Hinweis «abgelöst» aber nicht (offen für Dev, siehe Prüfbericht).
+
+| Datei, Test | Was sich ändert | Grund, Ersatz |
+|---|---|---|
+| `start.test.ts`, Konstante `KORB_SATZ` (benutzt von «AK-20.5: Blase mit Korb-Satz oder Gruss, nie beide (T-20.5c)») | «… esse ich auf der Flussfahrt.» → «… esse ich bei den Otter-Spielen.» | UX-Nachtrag 7820559661, Punkt 2; Regel (einmal, gemerkt nach dem Zeichnen) gleich |
+| `fluss-ui.test.ts` «AK-13.6: der Satz zum neuen Korb erscheint einmal und wird erst gemerkt, wenn er auf der Startseite steht» | gleicher neuer Wortlaut, dazu: der alte Satz kommt in `ui.ts` nicht mehr vor | UX-Nachtrag, Punkt 2 |
+| `start.test.ts` «AK-20.11: Tab-Reihenfolge folgt dem Quelltext …» | erster Halt `fluss` → `otterWahl` | AK-39.11, T-39.11.3 (gleiche Lage wie früher «Flussfahrt») |
+| `start.test.ts` «AK-20.12: Speicher bleibt Version 3, einziges neues Spielfeld H …» | Liste der Schlüssel von `emptyState()` bekommt `muschel` | AK-39.9, T-39.9.6 (additiv) |
+| `storage.test.ts` «AK-13.1: ein echter v2-Stand wird zu v3, jedes v2-Feld bleibt gleich (T-13.1.1)» | beim Vergleich mit dem v2-Stand wird `muschel` wie Korb und Fahrt ausgenommen | AK-39.9 (`migrateV2` ergänzt `muschel` leer), T-39.9.4 |
 
 Weitere Anpassungen nur mit Eintrag in dieser Tabelle; `tests/fluss.test.ts` bleibt ganz unverändert.
 
