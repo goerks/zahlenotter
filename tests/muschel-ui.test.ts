@@ -65,11 +65,24 @@ describe("AK-39.6 Sätze von Plitsch", () => {
     // die Zahl ist die Summe der Paare aller beendeten Runden
     expect(mui).toContain("endeSaetze(s.gefunden.length, s.ersterGriff, gegessen)");
   });
-  it("AK-39.6: früh fertig, mit und ohne gegessene Runde; Freunde nur mit gefundenen Paaren (T-39.6.8)", () => {
-    expect(U.fruehSatz(1)).toBe("Danke fürs Suchen! Ich habe nur 1 Fisch aus dem Korb gegessen. Die anderen bleiben drin.");
-    expect(U.fruehSatz(0)).toBe("Danke fürs Suchen! Aus dem Korb habe ich nichts gegessen.");
+  it("AK-39.6: früh fertig, mit und ohne gegessene Runde, zwei Blasen (UX-Review K1); Freunde nur mit gefundenen Paaren (T-39.6.8)", () => {
+    expect(U.fruehSaetze(1)).toEqual(["Danke fürs Suchen!", "Ich habe nur 1 Fisch aus dem Korb gegessen. Der Rest bleibt im Korb."]);
+    expect(U.fruehSaetze(0)).toEqual(["Danke fürs Suchen!", "Aus dem Korb habe ich nichts gegessen."]);
+    // jede Zeile ist eine eigene Blase, vorgelesen wird alles zusammen
+    const frueh = fn("function zeigeFrueh", "\n  }", mui);
+    expect(frueh).toContain("${saetze.map(blase).join(\"\")}");
+    expect(frueh).toContain('vorlesen(saetze.join(" "));');
     const f = fn("function freundeHtml", "\n  }", mui);
     expect(f).toContain("if (!f.length) return \"\";");
+  });
+  it("AK-39.6: früh fertig nach 1 Runde sagt «Der Rest bleibt im Korb.», nie «Die anderen» (passt auch für 1 Fisch, UX-Review K2)", () => {
+    // Korb 2, «Fertig für heute» nach Runde 1: 1 Fisch gegessen, 1 bleibt im Korb
+    for (const n of [1, 2]) {
+      const t = U.fruehSaetze(n).join(" ");
+      expect(t).toContain("Der Rest bleibt im Korb.");
+      expect(t).not.toMatch(/Die anderen|bleiben drin/);
+    }
+    expect(mui).not.toContain("bleiben drin");
   });
   it("AK-39.6: Pause (T-39.6.9)", () => {
     expect(U.PAUSE_SATZ).toBe("Ich warte auf dich.");
@@ -77,11 +90,11 @@ describe("AK-39.6 Sätze von Plitsch", () => {
   });
   it("AK-39.6 und AK-39.20: kein Satz mit Druck, Fehler oder Zeit; höchstens 2 kurze Sätze je Blase (T-39.6.10)", () => {
     const alle = [...U.startSaetze(1), U.LOS_SATZ, U.rundeStartSatz(12), ...M.TIERE.map(U.ersteSatz), ...M.TIERE.map(U.paarSatz), U.ungleichSatz("maus", "fledermaus"),
-      ...U.rundeSaetze(3, 1, 12), ...U.endeSaetze(9, "marienkaefer", 2), U.fruehSatz(0), U.fruehSatz(1), U.PAUSE_SATZ, U.FREUNDE_SATZ];
+      ...U.rundeSaetze(3, 1, 12), ...U.endeSaetze(9, "marienkaefer", 2), ...U.fruehSaetze(0), ...U.fruehSaetze(1), U.PAUSE_SATZ, U.FREUNDE_SATZ];
     for (const s of alle) {
       expect(s).not.toMatch(/falsch|leider|schade|schnell|Zeit|Sekunden|Rekord|Züge/i);
-      // Ausnahme: der Satz bei frühem Ende hat wörtlich nach Detail-Design 4. drei kurze Sätze (wie bei der Flussfahrt)
-      expect((s.match(/[.!?](\s|$)/g) || []).length, s).toBeLessThanOrEqual(s === U.fruehSatz(1) ? 3 : 2);
+      // ohne Ausnahme: früh fertig steht seit dem UX-Review K1 in zwei Blasen
+      expect((s.match(/[.!?](\s|$)/g) || []).length, s).toBeLessThanOrEqual(2);
     }
   });
 });

@@ -289,3 +289,34 @@ describe("AK-39.13 und AK-39.19 Muschelsuche: Raster, Grössen, Tokens", () => {
     expect(block).toContain("border-radius:var(--rund-karte)}");
   });
 });
+
+// ---------- Ticket 39, Nachbesserung nach UX-Review und Prüfbericht ----------
+describe("AK-39.13, AK-39.15 und AK-39.11 Muschelsuche: Endfenster, Korb, «Otter-Spiel»", () => {
+  const root = rule(":root");
+  const natel = (() => { const s = css.indexOf("@media (max-width:600px){"); let d = 0; for (let i = css.indexOf("{", s); i < css.length; i++) { if (css[i] === "{") d++; if (css[i] === "}") { d--; if (d === 0) return css.slice(s, i + 1); } } return ""; })();
+  const flach = (() => { const k = css.indexOf("/* Muschelsuche, Endfenster auf niedrigen Fenstern"); const s = css.indexOf("@media", k); return css.slice(s, css.indexOf("} }", s) + 3); })();
+  it("AK-39.13: Endfenster bis 600 px Höhe ohne Plitsch, Freunde 32 px über ein Token, ohne feste Werte (UX-Review K3)", () => {
+    expect(root).toContain("--ende-tier-klein:32px");
+    expect(root).toContain("--ende-tier:40px");
+    expect(flach.startsWith("@media (max-height:600px){")).toBe(true);
+    expect(flach).toContain(".modal.m-ende{--ende-tier:var(--ende-tier-klein);");
+    expect(flach).toContain(".m-ende>.otter{display:none}");
+    // nur Variablen, keine Einzelwerte; gilt nicht für das iPad (alle iPad-Fenster sind höher als 600 px)
+    expect(flach.slice(flach.indexOf("{"))).not.toMatch(/\d+px|#[0-9a-fA-F]{3,8}\b/);
+    expect(flach).not.toMatch(/min-width|max-width:\d/);
+  });
+  it("AK-39.13: Freunde im Endfenster 72 px breit, damit «Schwan» und «Schnecke» nicht zusammenstossen (UX-Review K4)", () => {
+    expect(root).toContain("--ende-tier-b:72px");
+    expect(css).toContain(".m-freunde figure{margin:0;display:flex;flex-direction:column;align-items:center;font-size:var(--schrift-klein);font-weight:700;width:var(--ende-tier-b)}");
+  });
+  it("AK-39.15: am iPhone bleibt «Im Futterkorb:» für Bildschirmleser stehen (wie .sr-only, nicht display:none; Prüfbericht B1)", () => {
+    expect(natel).toContain(".m-titel,.m-ufer-lbl{display:none}");
+    expect(natel).not.toMatch(/\.m-korb-lang[^{]*\{display:none\}|,\.m-korb-lang[,{]/);
+    expect(natel).toContain(".m-korb-lang{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}");
+    const mui = readFileSync(new URL("../src/muschel-ui.ts", import.meta.url), "utf8");
+    expect(mui).toContain('<span class="m-korb-lang">Im Futterkorb: </span><span data-ms-korbzahl>');
+  });
+  it("AK-39.11: «Otter-Spiel» bricht nicht am Bindestrich um (white-space:nowrap, UX-Review K5)", () => {
+    expect(rule(".ganz")).toContain("white-space:nowrap");
+  });
+});

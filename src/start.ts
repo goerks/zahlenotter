@@ -28,6 +28,10 @@ const GESCHENK_ZIEL = ["zum Schal", "zur Brille", "zur Krone"];
 export const esc = (s: unknown): string =>
   String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 
+/** Ticket 39 (UX-Review K5): «Otter-Spiel», «Otter-Spiele», «Otter-Spielen» brechen nicht am Bindestrich um. Ein Span mit
+    white-space:nowrap statt eines geschützten Bindestrichs, damit Vorlesen und Suche das normale Wort sehen. Erwartet maskierten Text. */
+export const ganzeWoerter = (html: string): string => html.replace(/Otter-Spiel(?:en|e)?/g, '<span class="ganz">$&</span>');
+
 const fische = (n: number): string => (n === 1 ? "1 Fisch" : `${n} Fische`);
 
 /** Stufe der Geschenke: 0 (noch keins) bis 3 (alle) */
@@ -82,8 +86,8 @@ export function spielKarte(s: Spiel, d: StartDaten): string {
 export function startHtml(d: StartDaten, spiele: readonly Spiel[] = SPIELE): string {
   const geschenk = geschenkText(d.fish);
   // Ticket 39: der Knopf öffnet die Wahl zwischen den Otter-Spielen (gleiche Lage und Bedingung wie früher «Flussfahrt»)
-  const fahrt = d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="otterWahl">${d.korbBild}<span>Otter-Spiel</span></button>` : "";
-  return `<header class="kopf">${d.plitsch}<div class="bubble">${esc(d.gruss)}</div>
+  const fahrt = d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="otterWahl">${d.korbBild}<span class="ganz">Otter-Spiel</span></button>` : "";
+  return `<header class="kopf">${d.plitsch}<div class="bubble">${ganzeWoerter(esc(d.gruss))}</div>
       <div class="werte"><span class="chip">${d.fischBild} ${fische(d.fish)} gesammelt</span>
       <div class="geschenk"><span class="geschenk-text">${esc(geschenk)}</span><div class="progress" aria-hidden="true"><i style="width:${geschenkAnteil(d.fish)}%"></i></div></div>
       <span class="chip korb noprint">${d.korbBild}<span>Im Futterkorb: ${d.futter}</span></span>${fahrt}</div></header>

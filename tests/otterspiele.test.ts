@@ -70,7 +70,7 @@ describe("AK-39.10 Kasten nach der Einheit", () => {
     expect(summary).toContain('${fragt ? "" :');
   });
   it("AK-39.10: Texte maskiert, Kasten und Fenster nicht gedruckt (T-39.10.7)", () => {
-    expect(osrc).toContain("${esc(satz)}");
+    expect(osrc).toContain("${ganzeWoerter(esc(satz))}");
     expect(osrc).toContain("${esc(s.name)}");
     expect(ui).toContain('`<div class="flusskasten noprint">${Otter.wahlKastenHtml(');
     expect(ui).toContain('<div class="overlay noprint otter-ov">');
@@ -108,6 +108,14 @@ describe("AK-39.11 Fenster «Otter-Spiel» auf der Startseite", () => {
     // Startseite dahinter inert, Fokus auf dem Fenster selbst (kein Wahlknopf vorgewählt)
     expect(ui).toContain("if (otterOv) { for (const c of $app.children) if (c !== otterOv) c.inert = true; }");
     expect(ui).toContain('else if (otterOv) otterOv.querySelector(".modal").focus();');
+  });  it("AK-39.11: «Otter-Spiel» bleibt in Blase und Knopf zusammen; Text und Vorlesen unverändert mit normalem Bindestrich (UX-Review K5)", () => {
+    const h = kasten(12, "fragt", true);
+    expect(h).toContain('<div class="bubble" id="otter-wahl-satz">Ich habe Lust auf ein <span class="ganz">Otter-Spiel</span>. Was spielen wir?</div>');
+    expect(kasten(12, "spaeter")).toContain('<div class="bubble">Das <span class="ganz">Otter-Spiel</span> wartet auf der Startseite.</div>');
+    // der Satz selbst und die Namen für Bildschirmleser behalten den normalen Bindestrich (kein U+2011)
+    expect(O.kastenSatz(12, "fragt")).toBe("Ich habe Lust auf ein Otter-Spiel. Was spielen wir?");
+    expect(h).toContain('aria-label="Otter-Spiel wählen"');
+    expect(h + ui).not.toContain("\u2011");
   });
 });
 

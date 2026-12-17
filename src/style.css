@@ -78,7 +78,7 @@
   --muschel-min:80px; --muschel-max:200px; --muschel-luecke:var(--abstand-m); --muschel-rand:3px; --muschel-tiefe:4px; --muschel-dreh:.35s;
   --muschel-name-min:13px; --muschel-name-max:20px; --muschel-perspektive:600px; --muschel-polster:14px; --muschel-reihe:10px;
   --karte-offen:var(--card); --karte-gefunden:var(--green-l); --karte-gefunden-rand:var(--green); --haken-gr:30px; --haken-versatz:-7px;
-  --ufer-h:64px; --ufer-tier:44px; --ende-tier:40px; --ende-tier-b:60px; --ende-max:560px;
+  --ufer-h:64px; --ufer-tier:44px; --ende-tier:40px; --ende-tier-b:72px; --ende-tier-klein:32px; --ende-max:560px; --ende-max-flach:820px;
   --wahl-bild:64px; --wahl-h:88px; --wahl-name:21px; --coach-quer-b:200px; --m-plitsch:56px; --m-plitsch-klein:48px; --m-blase-min:52px; --m-titel:18px; --m-knopf-min:96px; --ebene-m-leiste:1;
   --tier-umriss:#23355B; --tier-hell:var(--card);
   --tier-ente:#F4C430; --tier-ente-schnabel:#D98A2B; --tier-biber:#8B5A33; --tier-biber-zahn:#FFFFFF; --tier-biber-bauch:var(--otter-belly);
@@ -113,6 +113,8 @@ h1,h2,h3{margin:0;line-height:1.15}
 .dot.now{background:var(--orange)}
 
 /* Sprechblase und Balken (auch ausserhalb der Startseite) */
+/* Wörter, die nicht am Bindestrich umbrechen (Ticket 39, «Otter-Spiel») */
+.ganz{white-space:nowrap}
 .bubble{position:relative;background:#fff;border-radius:20px;padding:12px 16px;font-size:19px;flex:1;box-shadow:0 2px 0 var(--line)}
 .bubble:before{content:"";position:absolute;left:-10px;top:26px;border:10px solid transparent;border-right-color:#fff;border-left:0}
 .progress{height:12px;background:#fff;border-radius:99px;overflow:hidden;margin-top:8px;border:2px solid var(--line)}
@@ -708,7 +710,9 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
      niedriges Handy hoch (bis 600 px hoch, z. B. iPhone SE) ohne Ufer, damit die Muscheln mindestens 80 px bleiben */
   .spielwahl{grid-template-columns:1fr}
   .m-raster.r2{--spalten:3}
-  .m-titel,.m-korb-lang,.m-ufer-lbl{display:none}
+  .m-titel,.m-ufer-lbl{display:none}
+  /* Korb nur mit Zahl sichtbar; «Im Futterkorb:» bleibt für Bildschirmleser stehen (wie .sr-only, Prüfbericht B1) */
+  .m-korb-lang{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   :root{--m-plitsch:var(--m-plitsch-klein)}
   .m-blase{font-size:var(--schrift-klein);padding:var(--abstand-s) var(--abstand-m)}
   @media (max-height:600px){.m-ufer{display:none}}
@@ -730,6 +734,16 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   :root{--taste-h:48px;--taste-schrift:24px;--taste-symbol:24px;--leiste-polster-y:var(--abstand-s);--leiste-knopf-h:48px;--leiste-knopf-schrift:var(--schrift-klein);--leiste-pruefen-min:140px}
   .leiste-in{grid-template-columns:repeat(11,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 z5 z6 z7 z8 z9 z0 lo" "zu vo kn kn kn kn kn kn kn kn kn"}
   .knoepfe>.btn{flex:0 1 auto;padding:var(--abstand-xs) var(--abstand-m)}
+}
+
+/* Muschelsuche, Endfenster auf niedrigen Fenstern (Ticket 39, UX-Review K3): bis 600 px Höhe (iPhone SE, Handy quer) ohne
+   Plitsch und mit kleineren Freunden, damit alle Knöpfe ohne Scrollen im Bild sind. iPad und Desktop ab 601 px Höhe unverändert. */
+@media (max-height:600px){
+  .modal.m-ende{--ende-tier:var(--ende-tier-klein);max-width:var(--ende-max-flach);gap:var(--abstand-s);padding:var(--abstand-m)}
+  .m-ende>.otter{display:none}
+  .m-ende .fluss-blase{padding:var(--abstand-s) var(--abstand-m)}
+  .m-ende .fluss-knoepfe{gap:var(--abstand-s)}
+  .m-ende .fluss-knoepfe .btn{flex:1 1 auto;font-size:var(--schrift-klein);padding-left:var(--abstand-m);padding-right:var(--abstand-m)}
 }
 
 /* Muschelsuche, Handy quer (Ticket 39): unter 500 px Höhe 12 Muscheln 6 × 2, Plitsch links neben dem Strand, kein Ufer.

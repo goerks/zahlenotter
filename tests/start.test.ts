@@ -7,7 +7,7 @@ import * as Pfad from "../src/pfad";
 import * as P from "../src/progress";
 import * as Store from "../src/storage";
 import { SPIELE, spielName, type Spiel } from "../src/spiele";
-import { startHtml, spielKarte, geschenkText, geschenkAnteil, stationsAnteil, esc, GESCHENK_STUFEN, GESCHENKE, type StartDaten } from "../src/start";
+import { startHtml, spielKarte, geschenkText, geschenkAnteil, stationsAnteil, esc, ganzeWoerter, GESCHENK_STUFEN, GESCHENKE, type StartDaten } from "../src/start";
 
 const ui = readFileSync(new URL("../src/ui.ts", import.meta.url), "utf8");
 const startSrc = readFileSync(new URL("../src/start.ts", import.meta.url), "utf8");
@@ -224,11 +224,12 @@ describe("AK-20.5 Kopf", () => {
     expect(startHtml(daten({ fish: 23 }))).toContain(" 23 Fische gesammelt</span>");
     expect(startHtml(daten({ futter: 12 }))).toContain("<span>Im Futterkorb: 12</span>");
   });
-  it("AK-20.5: Blase mit Korb-Satz oder Gruss, nie beide (T-20.5c)", () => {
+  it("AK-20.5: Blase mit Korb-Satz oder Gruss, nie beide (T-20.5c), Wortlaut abgelöst durch Ticket 39 (UX-Nachtrag 2.)", () => {
     // Ticket 17: dazwischen steht der Satz «Neu: …» zu neuen Spielen (Vorrang: Korb-Satz, dann «Neu: …», dann Gruss)
     expect(ui).toContain(`const gruss = S.korbSatz ? "${KORB_SATZ}" : S.neuSatz || "${GRUSS}";`);
     const h = startHtml(daten({ gruss: KORB_SATZ }));
-    expect(h).toContain(`<div class="bubble">${KORB_SATZ}</div>`);
+    // Ticket 39 (UX-Review K5): «Otter-Spielen» bricht nicht am Bindestrich um
+    expect(h).toContain(`<div class="bubble">${KORB_SATZ.replace("Otter-Spielen", '<span class="ganz">Otter-Spielen</span>')}</div>`);
     expect(h).not.toContain(GRUSS);
     expect(startHtml(daten())).toContain(`<div class="bubble">${GRUSS}</div>`);
     // Merker-Logik in render() unverändert: gemerkt erst nach dem Zeichnen der Startseite
@@ -248,7 +249,7 @@ describe("AK-20.5 Kopf", () => {
 describe("AK-20.6 Knopf «Flussfahrt»", () => {
   it("AK-20.6: offene Fahrt und Futter: oranger Knopf mit Korb-Bild (T-20.6a), abgelöst durch AK-39.11 (Ticket #39)", () => {
     const h = startHtml(daten({ fahrtOffen: true, futter: 3 }));
-    expect(h).toContain('<button class="btn orange small fahrt noprint" data-act="otterWahl"><svg class="korb-ico"></svg><span>Otter-Spiel</span></button>');
+    expect(h).toContain('<button class="btn orange small fahrt noprint" data-act="otterWahl"><svg class="korb-ico"></svg><span class="ganz">Otter-Spiel</span></button>');
     expect(h).not.toContain(">Flussfahrt<");
   });
   it("AK-20.6: ohne Futter oder ohne offene Fahrt kein Knopf (T-20.6b), abgelöst durch AK-39.11 (Ticket #39)", () => {
@@ -412,7 +413,7 @@ describe("AK-20.11 Bedienhilfen", () => {
   it("AK-20.11: Fokusrahmen bei :focus-visible (T-20.11c)", () => {
     expect(rule(":focus-visible")).toContain("outline:4px solid var(--teal)");
   });
-  it("AK-20.11: Tab-Reihenfolge folgt dem Quelltext: Flussfahrt, je Karte Pfad und Los, dann Für Erwachsene; kein order und kein tabindex", () => {
+  it("AK-20.11: Tab-Reihenfolge folgt dem Quelltext: Flussfahrt, je Karte Pfad und Los, dann Für Erwachsene; kein order und kein tabindex, erster Halt abgelöst durch AK-39.11 (Ticket 39)", () => {
     const h = startHtml(daten({ fahrtOffen: true }));
     const acts = [...h.matchAll(/<button[^>]*data-act="([^"]+)"(?: data-(?:type|to)="([^"]+)")?/g)].map((m) => m[1] + (m[2] ? ":" + m[2] : ""));
     // Ticket 39: an erster Stelle steht der Knopf «Otter-Spiel» (AK-39.11, gleiche Lage wie früher «Flussfahrt»)
@@ -428,7 +429,7 @@ describe("AK-20.12 Unverändert", () => {
     expect(ui).toContain("if (c && openCheck(c.code)) { render(); return true; }");
     expect(ui).toContain("if (!fromHash()) render();");
   });
-  it("AK-20.12: Speicher bleibt Version 3, einziges neues Spielfeld H (Ticket 17); ohne Speicher und mit defektem Speicher ein leerer Stand (T-20.12b)", () => {
+  it("AK-20.12: Speicher bleibt Version 3, einziges neues Spielfeld H (Ticket 17); ohne Speicher und mit defektem Speicher ein leerer Stand (T-20.12b), Schlüssel «muschel» nach AK-39.9 (abgelöst durch Ticket 39)", () => {
     // Ticket 39: dazu der Block «muschel» (Zähler der Muschelsuche, additiv in Version 3, AK-39.9)
     expect(Object.keys(Store.emptyState()).sort()).toEqual(["H", "K", "M", "R", "U", "Z", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "muschel", "stats", "version"]);
     expect(Store.emptyState().version).toBe(3);
@@ -451,6 +452,12 @@ describe("AK-20.12 Unverändert", () => {
 
 // ---------- Ticket 39: Knopf «Otter-Spiel» ----------
 describe("AK-39.11 Knopf «Otter-Spiel» auf der Startseite", () => {
+  it("AK-39.11: «Otter-Spiel», «Otter-Spiele», «Otter-Spielen» brechen nicht am Bindestrich um, in Gruss und Knopf (UX-Review K5)", () => {
+    expect(ganzeWoerter("ein Otter-Spiel. Die Otter-Spiele, bei den Otter-Spielen")).toBe('ein <span class="ganz">Otter-Spiel</span>. Die <span class="ganz">Otter-Spiele</span>, bei den <span class="ganz">Otter-Spielen</span>');
+    expect(ganzeWoerter("Hallo! Ich bin Plitsch.")).toBe("Hallo! Ich bin Plitsch.");
+    expect(startSrc).toContain('<div class="bubble">${ganzeWoerter(esc(d.gruss))}</div>');
+    expect(startSrc).toContain('<span class="ganz">Otter-Spiel</span></button>');
+  });
   it("AK-39.11: Tab bleibt im Fenster «Otter-Spiel» (Flussfahrt, Muschelsuche, Später, wieder Flussfahrt; UX-Nachtrag)", () => {
     const zweig = ui.slice(ui.indexOf('if (S.screen === "home" && S.otterFenster) {'), ui.indexOf("if (e.target.tagName === \"TEXTAREA\""));
     expect(zweig).toContain('else if (e.key === "Tab") otterFokusFalle(e);');
@@ -461,7 +468,7 @@ describe("AK-39.11 Knopf «Otter-Spiel» auf der Startseite", () => {
   });
   it("AK-39.11: offenes Otter-Spiel und Futter: «Otter-Spiel» mit Korb-Bild, nicht gedruckt (T-39.11.1)", () => {
     const h = startHtml(daten({ fahrtOffen: true, futter: 3 }));
-    expect(h).toContain('<button class="btn orange small fahrt noprint" data-act="otterWahl"><svg class="korb-ico"></svg><span>Otter-Spiel</span></button>');
+    expect(h).toContain('<button class="btn orange small fahrt noprint" data-act="otterWahl"><svg class="korb-ico"></svg><span class="ganz">Otter-Spiel</span></button>');
   });
   it("AK-39.11: Korb 0 oder kein Merker: kein Knopf, auch kein «Flussfahrt» (T-39.11.2)", () => {
     for (const h of [startHtml(daten({ fahrtOffen: true, futter: 0 })), startHtml(daten({ fahrtOffen: false, futter: 12 }))]) {

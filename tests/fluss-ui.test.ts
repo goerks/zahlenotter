@@ -16,10 +16,13 @@ describe("AK-13.5 Kasten in der Abschlussübersicht", () => {
   // Ticket 39: abgelöst durch AK-39.10 (T-39.10.3, T-39.10.4, T-39.10.5): Einladung zu einem Otter-Spiel statt zur Fahrt
   it("AK-13.5: Einladung, Knöpfe «Ja, fahren» und «Später», Satz nach «Später» (Texte exakt), abgelöst durch AK-39.10 (Ticket #39)", () => {
     const k = (futter: number, zustand: Otter.KastenZustand) => Otter.wahlKastenHtml({ futter, zustand, plitsch: "", korbBild: "" });
-    expect(k(12, "fragt")).toContain("Ich habe Lust auf ein Otter-Spiel. Was spielen wir?");
+    // «Otter-Spiel» steht in einem Span ohne Umbruch (UX-Review K5); der Satz selbst ist gleich
+    expect(Otter.kastenSatz(12, "fragt")).toBe("Ich habe Lust auf ein Otter-Spiel. Was spielen wir?");
+    expect(k(12, "fragt")).toContain('Ich habe Lust auf ein <span class="ganz">Otter-Spiel</span>. Was spielen wir?');
     expect(k(12, "fragt")).toContain('data-act="otterSpiel" data-v="fluss"');
     expect(k(12, "fragt")).toContain('data-act="flussSpaeter">Später</button>');
-    expect(k(12, "spaeter")).toContain("Das Otter-Spiel wartet auf der Startseite.");
+    expect(Otter.kastenSatz(12, "spaeter")).toBe("Das Otter-Spiel wartet auf der Startseite.");
+    expect(k(12, "spaeter")).toContain('Das <span class="ganz">Otter-Spiel</span> wartet auf der Startseite.');
     // das alte Verhalten gibt es nicht mehr
     for (const src of [ui, k(12, "fragt"), k(12, "spaeter")]) {
       expect(src).not.toContain("Ich habe Lust auf eine Flussfahrt.");
@@ -58,7 +61,7 @@ describe("AK-13.6 Startseite", () => {
     // Ticket 20: Knopf neu orange mit Korb-Bild, Regel unverändert (offenes Otter-Spiel und Futter im Korb); Ticket 39: «Otter-Spiel»
     expect(start).toContain("${fische(d.fish)} gesammelt");
     expect(start).toContain("Im Futterkorb: ${d.futter}");
-    expect(start).toContain('d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="otterWahl">${d.korbBild}<span>Otter-Spiel</span></button>`');
+    expect(start).toContain('d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="otterWahl">${d.korbBild}<span class="ganz">Otter-Spiel</span></button>`');
     expect(ui).toContain("futter: S.futter, fahrtOffen: !!S.fluss.offen");
     const d = (fish: number, futter: number, fahrtOffen: boolean) => Start.startHtml({ fish, futter, fahrtOffen, gruss: "Hallo", station: () => null, plitsch: "", fischBild: "", korbBild: "<svg></svg>" });
     expect(d(1, 3, true)).toContain("1 Fisch gesammelt");
@@ -69,7 +72,7 @@ describe("AK-13.6 Startseite", () => {
     expect(d(23, 12, false)).not.toContain('data-act="otterWahl"');
     for (const h of [d(23, 12, true), d(23, 0, true), d(23, 12, false)]) expect(h).not.toContain('data-act="fluss"');
   });
-  it("AK-13.6: der Satz zum neuen Korb erscheint einmal und wird erst gemerkt, wenn er auf der Startseite steht", () => {
+  it("AK-13.6: der Satz zum neuen Korb erscheint einmal und wird erst gemerkt, wenn er auf der Startseite steht, Wortlaut abgelöst durch Ticket 39 (UX-Nachtrag 2.)", () => {
     // Ticket 39: Wortlaut nach dem UX-Nachtrag 7820559661, Punkt 2 («bei den Otter-Spielen» statt «auf der Flussfahrt»); Regel gleich
     expect(ui).toContain("Neu: mein Futterkorb! Die Fische darin esse ich bei den Otter-Spielen. Deine gesammelten Fische bleiben immer.");
     expect(ui).not.toContain("Die Fische darin esse ich auf der Flussfahrt.");

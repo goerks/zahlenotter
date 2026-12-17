@@ -62,10 +62,10 @@ export function rundeSaetze(paare: number, gegessen: number, naechsteMuscheln: n
 export function endeSaetze(paare: number, ersterGriff: Tier | null, gegessen: number): string[] {
   return [`Du hast alle ${paare} Paare gefunden.` + (ersterGriff ? ` ${T(ersterGriff).paar} hast du gleich beim ersten Mal gefunden.` : ""), korbSatz(gegessen)];
 }
-export function fruehSatz(gegessen: number): string {
-  return gegessen === 0
-    ? "Danke fürs Suchen! Aus dem Korb habe ich nichts gegessen."
-    : `Danke fürs Suchen! Ich habe nur ${fische(gegessen)} aus dem Korb gegessen. Die anderen bleiben drin.`;
+/** Früh fertig: zwei Blasen, ein Gedanke je Blase (UX-Review K1 und K2, Ticket 39). Wer früh aufhört, hat noch Futter im Korb
+    (bei 1 gegessenen Fisch waren es 2 Runden, also mindestens 2 Fische); «Der Rest» passt für 1 und mehr. */
+export function fruehSaetze(gegessen: number): string[] {
+  return ["Danke fürs Suchen!", gegessen === 0 ? "Aus dem Korb habe ich nichts gegessen." : `Ich habe nur ${fische(gegessen)} aus dem Korb gegessen. Der Rest bleibt im Korb.`];
 }
 export const FREUNDE_SATZ = "Das sind meine Freunde vom Ufer:";
 export const PAUSE_SATZ = "Ich warte auf dich.";
@@ -240,9 +240,9 @@ export function starteMuschel(root: HTMLElement, o: MuschelOptionen): MuschelSte
     vorlesen(saetze.join(" ") + (s.gefunden.length ? " " + FREUNDE_SATZ + " " + freunde(s.gefunden).map((t) => M.TIER_TEXT[t].name).join(", ") : ""));
   }
   function zeigeFrueh() {
-    const satz = fruehSatz(gegessen);
-    fenster(`${o.plitsch("happy", 72)}${blase(satz)}${freundeHtml()}${endKnoepfe()}`, '[data-ms="aufgaben"]', "m-ende");
-    vorlesen(satz);
+    const saetze = fruehSaetze(gegessen);
+    fenster(`${o.plitsch("happy", 72)}${saetze.map(blase).join("")}${freundeHtml()}${endKnoepfe()}`, '[data-ms="aufgaben"]', "m-ende");
+    vorlesen(saetze.join(" "));
   }
 
   // ---------- Ablauf ----------

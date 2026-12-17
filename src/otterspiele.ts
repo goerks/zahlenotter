@@ -3,7 +3,7 @@
    Bild, Preis und die Sätze im Kasten der Abschlussübersicht und im Fenster «Otter-Spiel» der Startseite; dazu der Kopf der
    Elternseite. Nur Daten und reine Funktionen, die HTML-Text liefern (ohne DOM, in Vitest testbar). Ein weiteres Spiel
    kommt mit einem Eintrag dazu. */
-import { esc } from "./start";
+import { esc, ganzeWoerter } from "./start";
 import { muschelBild } from "./muschel-ui";
 import { MAX_ABSCHNITTE } from "./fluss";
 import { MAX_RUNDEN } from "./muschel";
@@ -75,7 +75,7 @@ export function wahlKastenHtml(d: WahlDaten): string {
     spaeter = `<div class="row flusswahl"><button class="btn alt" data-act="${d.fenster ? "otterZu" : "flussSpaeter"}">Später</button></div>`;
   }
   const id = d.fenster ? ' id="otter-wahl-satz"' : "";
-  return `<div class="row">${d.plitsch}<div class="bubble"${id}>${esc(satz)}</div></div>${wahl}<div class="row spread wrap flussfuss">${korb}${spaeter}</div>`;
+  return `<div class="row">${d.plitsch}<div class="bubble"${id}>${ganzeWoerter(esc(satz))}</div></div>${wahl}<div class="row spread wrap flussfuss">${korb}${spaeter}</div>`;
 }
 
 // ---------- Elternseite (Ticket 39): Kasten «Otter-Spiele» ----------

@@ -137,7 +137,7 @@ const v3 = (o: object = {}) => {
 };
 
 describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
-  it("AK-13.1: ein echter v2-Stand wird zu v3, jedes v2-Feld bleibt gleich (T-13.1.1)", () => {
+  it("AK-13.1: ein echter v2-Stand wird zu v3, jedes v2-Feld bleibt gleich (T-13.1.1), «muschel» ausgenommen nach AK-39.9 (abgelöst durch Ticket 39)", () => {
     const alt = validateV2(JSON.parse(v2()))!;
     const s = load(mem({ [KEY_V2]: v2() }));
     expect(s.version).toBe(3);
