@@ -8,6 +8,8 @@ import * as Store from "./storage";
 import * as Pfad from "./pfad";
 import * as Copy from "./copy";
 import * as Fluss from "./fluss-ui";
+import * as Muschel from "./muschel-ui";
+import * as Otter from "./otterspiele";
 import * as Start from "./start";
 import { esc } from "./start";
 import { ANSICHT } from "./spielansicht";
@@ -44,13 +46,16 @@ import "./style.css";
     flussTest: false, testTempo: null,
     // Nach dem Lösen, bevor das Fenster kommt (Ticket 31, Zauberquadrat: die Linien leuchten); null = nein. Hält das Fenster bereit.
     leuchten: null,
+    // Muschelsuche (Ticket 39): Zähler der Elternseite; Fenster «Otter-Spiel» auf der Startseite; Testmodus nur über …/#muscheln;
+    // fester Seed nur für Tests (Option, nie aus der Adresse)
+    muschel: Store.emptyMuschel(), otterFenster: false, muschelTest: false, muschelSeed: null,
   };
 
   function load() {
     const st = Store.load();
     S.adaptive = st.adaptive; S.fish = st.fish; S.stats = st.stats; S.baseUrl = st.baseUrl;
     S.game = proTyp((t) => st[t]);
-    S.futter = st.futter; S.fluss = st.fluss; S.hinweise = st.hinweise;
+    S.futter = st.futter; S.fluss = st.fluss; S.muschel = st.muschel; S.hinweise = st.hinweise;
   }
   // Gespeichert wird nur über zustandAus (Speicher Version 3, mit Futterkorb und Flussfahrt).
   function save() {
@@ -239,12 +244,18 @@ import "./style.css";
   // ---------- Bildschirme ----------
   // Startseite (Ticket 20): dünne Hülle um start.ts; hier wird nur der Satz gewählt und der Zustand übergeben.
   function homeHtml() {
-    const gruss = S.korbSatz ? "Neu: mein Futterkorb! Die Fische darin esse ich auf der Flussfahrt. Deine gesammelten Fische bleiben immer." : S.neuSatz || "Hallo! Ich bin Plitsch. Was wollen wir heute knobeln?";
+    // Ticket 39 (UX-Nachtrag 2.): der Korb gilt für alle Otter-Spiele
+    const gruss = S.korbSatz ? "Neu: mein Futterkorb! Die Fische darin esse ich bei den Otter-Spielen. Deine gesammelten Fische bleiben immer." : S.neuSatz || "Hallo! Ich bin Plitsch. Was wollen wir heute knobeln?";
     return Start.startHtml({
       fish: S.fish, futter: S.futter, fahrtOffen: !!S.fluss.offen, gruss,
       station: (id) => (ZO.STATIONS[id] && S.game[id] ? { nummer: Pfad.nummer(id, S.game[id].station), von: ZO.STATIONS[id].length, name: ZO.stationInfo(id, S.game[id].station).name } : null),
       plitsch: otter("happy", stageOf(S.fish), 104), fischBild: fishIcon(), korbBild: Fluss.korbIcon,
-    });
+    }) + otterFensterHtml();
+  }
+  // Fenster «Otter-Spiel» über der Startseite (Ticket 39, UX-Nachtrag 1.): derselbe Inhalt wie der Kasten nach der Einheit
+  function otterFensterHtml() {
+    if (!S.otterFenster || !S.fluss.offen || S.futter <= 0) return "";
+    return `<div class="overlay noprint otter-ov"><div class="modal wahlfenster" role="dialog" aria-modal="true" aria-label="Otter-Spiel" aria-describedby="otter-wahl-satz" tabindex="-1">${Otter.wahlKastenHtml({ futter: S.futter, zustand: "fragt", plitsch: otter("happy", stageOf(S.fish), 64), korbBild: Fluss.korbIcon, fenster: true })}</div></div>`;
   }
 
   function playHtml() {
@@ -304,18 +315,10 @@ import "./style.css";
       <div class="tools"><button class="btn orange" data-act="pfadWeiter">Weiter üben</button></div></div>`;
   }
 
-  // Kasten in der Abschlussübersicht: Plitsch fragt nach der Flussfahrt (Ticket 13).
-  function flussKastenHtml() {
-    const korb = `<span class="chip korb">${Fluss.korbIcon}<span>Im Futterkorb: ${S.futter}</span></span>`;
-    let satz, knoepfe = "";
-    if (S.flussWahl === "spaeter") satz = "Die Flussfahrt wartet auf der Startseite.";
-    else if (S.futter <= 0) satz = "Mein Korb ist leer. Nach den nächsten Aufgaben habe ich wieder Futter.";
-    else {
-      satz = S.futter >= 5 ? "Ich habe Lust auf eine Flussfahrt. Ich esse dabei 5 Fische aus deinem Korb. Fahren wir?" : Fluss.wenigFutterSatz(S.futter);
-      knoepfe = `<div class="row flusswahl"><button class="btn alt" data-act="flussSpaeter">Später</button><button class="btn orange" data-act="flussJa">Ja, fahren</button></div>`;
-    }
-    return `<div class="flusskasten noprint"><div class="row">${otter("happy", stageOf(S.fish), 64)}<div class="bubble">${satz}</div></div>
-      <div class="row spread wrap flussfuss">${korb}${knoepfe}</div></div>`;
+  // Kasten in der Abschlussübersicht (Ticket 13; seit Ticket 39 die Wahl der Otter-Spiele aus otterspiele.ts)
+  function otterKastenHtml() {
+    const zustand = S.futter <= 0 ? "leer" : S.flussWahl === "spaeter" ? "spaeter" : "fragt";
+    return `<div class="flusskasten noprint">${Otter.wahlKastenHtml({ futter: S.futter, zustand, plitsch: otter("happy", stageOf(S.fish), 64), korbBild: Fluss.korbIcon })}</div>`;
   }
   function summaryHtml() {
     const se = S.session, tot = se.stars.reduce((a, b) => a + b, 0);
@@ -323,7 +326,7 @@ import "./style.css";
     return `<div class="noprint"><div class="panel" style="text-align:center"><div class="bounce">${otter("cheer", stageOf(S.fish), 170)}</div>
       <h1>Das war stark!</h1><p>Du hast ${se.total} Aufgaben geschafft und <b>${tot}</b> Fische gesammelt.</p>
       <div class="stars sm">${se.stars.map((s) => `<span class="mini" title="${s} von 3 Sternen">${[1, 2, 3].map((n) => starIcon(n <= s)).join("")}</span>`).join("")}</div>
-      ${flussKastenHtml()}
+      ${otterKastenHtml()}
       ${fragt ? "" : `<div class="row wrap" style="justify-content:center;margin-top:12px"><button class="btn" data-act="start" data-type="${se.type}">Noch 5 Aufgaben</button><button class="btn alt" data-act="go" data-to="home">Zur Startseite</button></div>`}</div></div>`;
   }
 
@@ -429,14 +432,17 @@ import "./style.css";
     if (!rows.length) return '<p class="small muted">Noch keine Aufgaben im neuen Pfad gelöst.</p>';
     return `<div style="overflow-x:auto"><table class="fe"><tr><th>Station</th><th>Aufgaben</th><th>Zehnerfehler</th><th>Knapp daneben</th><th>Zahlendreher</th><th>Andere</th></tr>${rows.join("")}</table></div>`;
   }
+  // Teil «Flussfahrt» im Kasten «Otter-Spiele» (Ticket 39 hat Korb, «Gegessen insgesamt» und Absatz in den Kopf verschoben;
+  // Ticket 38 baut diesen Teil um)
   function flussElternHtml() {
     const f = S.fluss, t = tempo();
     const pills = [["gemuetlich", "gemütlich"], ["normal", "normal"], ["flott", "flott"]].map(([v, l]) => `<button class="pill${t === v ? " on" : ""}" style="flex:0 0 auto;padding:0 18px" data-act="tempo" data-v="${v}" aria-pressed="${t === v}">${l}</button>`).join("");
-    return `<div class="panel"><h3>Flussfahrt</h3>
-      <div class="grid2" style="margin-top:10px"><div class="stat"><b>${f.fahrten}</b>Fahrten${f.frueh ? ` (davon ${f.frueh} früher beendet)` : ""}</div><div class="stat"><b>${S.futter}</b>Im Futterkorb</div>
-      <div class="stat"><b>${f.gegessen}</b>Gegessen insgesamt</div><div class="stat"><b>${f.gezaehlt ? `${f.gezaehltRichtig} von ${f.gezaehlt} richtig` : "0"}</b>Fische gezählt</div></div>
-      <p class="small muted">Die Flussfahrt gibt es nach jeder fertigen Einheit von 5 Aufgaben. Sie dauert höchstens 2 Minuten. Plitsch isst dabei Fische aus dem Futterkorb, die gesammelten Fische und Geschenke bleiben.</p>
-      <b>Tempo</b><div class="seg" style="margin-top:6px">${pills}</div></div>`;
+    return `<div class="grid2" style="margin-top:10px"><div class="stat"><b>${f.fahrten}</b>Fahrten${f.frueh ? ` (davon ${f.frueh} früher beendet)` : ""}</div><div class="stat"><b>${f.gezaehlt ? `${f.gezaehltRichtig} von ${f.gezaehlt} richtig` : "0"}</b>Fische gezählt</div></div>
+      <b>Tempo</b><div class="seg" style="margin-top:6px">${pills}</div>`;
+  }
+  // Kasten «Otter-Spiele» der Elternseite (Ticket 39): Kopf und Muschelsuche aus otterspiele.ts, dazwischen der Teil Flussfahrt
+  function otterElternHtml() {
+    return Otter.otterElternHtml({ futter: S.futter, flussGegessen: S.fluss.gegessen, muschel: S.muschel, flussTeil: flussElternHtml() });
   }
   // Schalter «Automatisch weiterkommen» (Ticket 20): ganzer Knopf, Zustand auch als Wort, mindestens 48 px
   function schalterHtml() {
@@ -456,12 +462,56 @@ import "./style.css";
       <div class="panel"><h3>Pfad</h3>${schalterHtml()}<p class="muted small">Hier siehst du, wo dein Kind steht. Das Kind kann Stationen wiederholen; weiter geht es über die Regel (4 von 5 Aufgaben sicher) oder über dich.</p>
       ${PFAD_SPIELE.map(pfadZeile).join("")}${S.eltMsg ? `<p class="small" style="color:var(--teal-d);font-weight:700">${esc(S.eltMsg)}</p>` : ""}
       <h3 style="margin-top:16px">Fehlerarten je Station</h3>${fehlerTabelle()}</div>
-      ${flussElternHtml()}
+      ${otterElternHtml()}
       <div class="panel"><h3>Daten</h3><p class="small muted">Daten bleiben nur auf diesem Gerät (kein Konto, keine Übertragung).</p>
       ${S.confirmReset ? `<button class="btn orange small" data-act="reset2">Wirklich alles zurücksetzen</button> <button class="btn alt small" data-act="reset0">Abbrechen</button>` : `<button class="btn alt small" data-act="reset1">Fortschritt zurücksetzen</button>`}</div></div>`;
   }
 
   // ---------- Rendern ----------
+  // Die Muschelsuche (Ticket 39) zeichnet ihren Bildschirm selbst (muschel-ui.ts), wie die Flussfahrt; ein eigener Regler.
+  let muschelCtl = null;
+  function muschelStarten() {
+    S.korbSatz = false; S.neuSatz = "";
+    $app.innerHTML = '<div class="muschel noprint"></div>';
+    window.scrollTo(0, 0);
+    if (S.muschelTest) { muschelCtl = muschelTestStarten(); return; }
+    const zurStart = () => { S.screen = "home"; fokusNach = '[data-act="otterWahl"]'; render(); };
+    muschelCtl = Muschel.starteMuschel($app.firstChild, {
+      seed: ZO.newSeed(5), futter: S.futter, wenigerBewegung: wenigerBewegung(), plitsch: (m, g) => otter(m, stageOf(S.fish), g),
+      onStart: () => { const v = Store.sucheBeginnt({ fluss: S.fluss, muschel: S.muschel }); S.fluss = v.fluss; S.muschel = v.muschel; save(); },
+      onRunde: () => {
+        const r = Store.rundeGegessen({ futter: S.futter, muschel: S.muschel });
+        S.futter = r.stand.futter; S.muschel = r.stand.muschel; save();
+        return { korb: r.korb, gegessen: r.gegessen };
+      },
+      onEnde: (e) => { S.muschel = Store.sucheEnde(S.muschel, e.frueh); save(); },
+      onZurueck: zurStart,
+      onAufgaben: () => { startSession(S.flussSpiel); render(); },
+      onStartseite: zurStart,
+    });
+  }
+  // Testmodus (nur über …/#muscheln, auf jedem Host): Korb 5 nur zur Ansicht, immer 2 Runden, bucht nichts (kein Futter,
+  // keine Zähler, kein Merker, kein Speichern). Fester Seed nur über S.muschelSeed (Tests), nie aus der Adresse.
+  function muschelTestStarten() {
+    let korb = 5;
+    const neu = () => { const c = muschelCtl; muschelCtl = null; c?.stoppen(); S.muschelSeed = null; $app.innerHTML = '<div class="muschel noprint"></div>'; muschelCtl = muschelTestStarten(); };
+    const raus = () => { S.muschelTest = false; if (location.hash === "#muscheln") history.replaceState(null, "", location.pathname + location.search); };
+    return Muschel.starteMuschel($app.firstChild, {
+      seed: S.muschelSeed || ZO.newSeed(5), futter: 5, wenigerBewegung: wenigerBewegung(), plitsch: (m, g) => otter(m, stageOf(S.fish), g),
+      onStart: () => {}, onRunde: () => { korb = Math.max(0, korb - 1); return { korb, gegessen: 1 }; }, onEnde: () => {},
+      onZurueck: () => { raus(); S.screen = "home"; render(); },
+      onAufgaben: () => { raus(); startSession(S.flussSpiel); render(); },
+      onStartseite: () => { raus(); S.screen = "home"; render(); },
+      test: { wiederText: "Nochmal suchen", onWieder: neu },
+    });
+  }
+  function muschelTestOeffnen() {
+    if (muschelCtl) { const c = muschelCtl; muschelCtl = null; c.stoppen(); }
+    S.muschelTest = true; S.otterFenster = false; S.screen = "muschel";
+    // «Noch 5 Aufgaben» startet danach das zuletzt geübte Spiel (wie #fluss)
+    S.flussSpiel = S.session ? S.session.type : S.fluss.offen || S.flussSpiel;
+    return true;
+  }
   // Die Flussfahrt zeichnet ihren Bildschirm selbst (fluss-ui.ts); render() lässt ihn in Ruhe, solange sie läuft.
   let flussCtl = null;
   function flussStarten() {
@@ -481,7 +531,8 @@ import "./style.css";
       },
       onEnde: (e) => { S.fluss = Store.fahrtEnde(S.fluss, e.entdeckt, e.frueh); save(); },
       onGezaehlt: (ok) => { S.fluss = Store.gezaehlt(S.fluss, ok); save(); },
-      onZurueck: () => { S.screen = "home"; render(); },
+      // Ticket 39 (UX-Nachtrag 1.): nach «Zurück» liegt der Fokus wieder auf «Otter-Spiel»
+      onZurueck: () => { S.screen = "home"; fokusNach = '[data-act="otterWahl"]'; render(); },
       onAufgaben: () => { startSession(S.flussSpiel); render(); },
       onStartseite: () => { S.screen = "home"; render(); },
     });
@@ -519,6 +570,9 @@ import "./style.css";
     if (!mitLeiste) leisteMessen(null);
     if (S.screen === "fluss") { if (!flussCtl) flussStarten(); return; }
     if (flussCtl) { const c = flussCtl; flussCtl = null; c.stoppen(); }
+    if (S.screen === "muschel") { if (!muschelCtl) muschelStarten(); return; }
+    if (muschelCtl) { const c = muschelCtl; muschelCtl = null; c.stoppen(); }
+    if (S.screen !== "home") S.otterFenster = false;
     // Satz zum neuen Korb: einmal erklärt; gemerkt wird er erst, wenn er wirklich auf der Startseite steht
     if (S.screen !== "home") { S.korbSatz = false; S.neuSatz = ""; }
     else if (!S.hinweise.korb && S.futter > 0) S.korbSatz = true;
@@ -534,7 +588,11 @@ import "./style.css";
     window.scrollTo(0, y);
     if (zeigenNach && mitLeiste) rollen(zeigenNach);
     zeigenNach = null;
+    // Fenster «Otter-Spiel» (Ticket 39): die Startseite dahinter ist inert, der Fokus liegt auf dem Fenster selbst
+    const otterOv = S.screen === "home" && $app.querySelector(".otter-ov");
+    if (otterOv) { for (const c of $app.children) if (c !== otterOv) c.inert = true; }
     if (S.copyFail) { const f = $app.querySelector("[data-copyfield]"); if (f) { f.focus(); f.select(); } }
+    else if (otterOv) otterOv.querySelector(".modal").focus();
     else if (fokusNach) { const f = $app.querySelector(fokusNach); if (f) f.focus(); }
     fokusNach = null;
   }
@@ -805,7 +863,16 @@ import "./style.css";
         S.adaptive = !S.adaptive; save(); break;
       case "start": startSession(d.type); break;
       case "fluss": if (S.fluss.offen && S.futter > 0) { S.flussTest = false; S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
-      case "flussJa": if (S.fluss.offen && S.futter > 0) { S.flussTest = false; S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;
+      // Ticket 39: Wahl der Otter-Spiele (Kasten nach der Einheit und Fenster auf der Startseite); der Merker gilt für beide
+      case "otterWahl": if (S.fluss.offen && S.futter > 0) S.otterFenster = true; break;
+      case "otterZu": S.otterFenster = false; fokusNach = '[data-act="otterWahl"]'; break;
+      case "otterSpiel":
+        S.otterFenster = false;
+        if (!S.fluss.offen || S.futter <= 0) break;
+        S.flussTest = false; S.muschelTest = false; S.flussSpiel = S.fluss.offen;
+        if (d.v === "fluss") S.screen = "fluss";
+        else if (d.v === "muschel") S.screen = "muschel";
+        break;
       case "flussSpaeter": S.flussWahl = "spaeter"; break;
       case "tempo": if (Store.TEMPI.includes(d.v)) { S.fluss = { ...S.fluss, tempo: d.v }; save(); } break;
       case "cell": S.active = { t: +d.t, i: +d.i }; wechsel(); break;
@@ -848,7 +915,7 @@ import "./style.css";
       {
         // Fortschritt, Korb, Fahrten und Merker zurück; das Tempo der Eltern bleibt.
         const st = Store.zuruecksetzen(Store.zustandAus(S));
-        S.fish = st.fish; S.futter = st.futter; S.fluss = st.fluss; S.hinweise = st.hinweise;
+        S.fish = st.fish; S.futter = st.futter; S.fluss = st.fluss; S.muschel = st.muschel; S.hinweise = st.hinweise;
         S.game = proTyp((t) => st[t]); S.stats = st.stats; S.eltSel = proTyp(() => "");
         S.confirmReset = false; save(); break;
       }
@@ -886,8 +953,23 @@ import "./style.css";
     if (b === "code") S.codeInput = e.target.value;
     if (b === "baseUrl") { S.baseUrl = e.target.value.trim(); save(); }
   });
+  // Tab bleibt im Fenster «Otter-Spiel»: Flussfahrt, Muschelsuche, Später, dann wieder Flussfahrt (UX-Nachtrag #39)
+  function otterFokusFalle(e) {
+    const knoepfe = [...document.querySelectorAll(".otter-ov .modal button")];
+    if (!knoepfe.length) return;
+    const i = knoepfe.indexOf(document.activeElement);
+    const naechster = e.shiftKey ? (i <= 0 ? knoepfe.length - 1 : i - 1) : (i < 0 || i === knoepfe.length - 1 ? 0 : i + 1);
+    e.preventDefault();
+    knoepfe[naechster].focus();
+  }
   document.addEventListener("keydown", (e) => {
     if (S.copyFail) { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); act("copyClose", {}); } return; }
+    // Fenster «Otter-Spiel» (Ticket 39): Esc schliesst wie «Später», einmal je Druck
+    if (S.screen === "home" && S.otterFenster) {
+      if (e.key === "Escape") { e.preventDefault(); if (!e.repeat) act("otterZu", {}); }
+      else if (e.key === "Tab") otterFokusFalle(e);
+      return;
+    }
     if (e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT" || e.target.isContentEditable) return;
     if (e.target.tagName === "INPUT") { if (e.key === "Enter" && S.screen === "code") act("loadCode", {}); return; }
     if (S.screen !== "play" && S.screen !== "check") return;
@@ -969,10 +1051,11 @@ import "./style.css";
     const dy = rollWeg(feld, zusatz);
     if (dy) window.scrollBy(0, dy);
   }
-  // Gibt true zurück, wenn die Adresse einen Bildschirm geöffnet hat (Blatt-Code oder #fluss für den Testmodus).
+  // Gibt true zurück, wenn die Adresse einen Bildschirm geöffnet hat (Blatt-Code, #fluss oder #muscheln für die Testmodi).
   function fromHash() {
     const h = decodeURIComponent(location.hash.replace(/^#/, ""));
     if (h === "fluss" && flussTestOeffnen()) { render(); return true; }
+    if (h === "muscheln" && muschelTestOeffnen()) { render(); return true; }
     const c = ZO.parseCode(h);
     if (c && openCheck(c.code)) { render(); return true; }
     return false;
@@ -980,7 +1063,7 @@ import "./style.css";
   window.addEventListener("hashchange", fromHash);
 
   load();
-  window.__ZO_APP = { S, render, act, fahrt: () => (flussCtl ? flussCtl.fahrt() : null) };
+  window.__ZO_APP = { S, render, act, fahrt: () => (flussCtl ? flussCtl.fahrt() : null), suche: () => (muschelCtl ? muschelCtl.suche() : null) };
   // Erst die Adresse, dann die Startseite: wer über einen Code einsteigt, sieht die Startseite nicht kurz (und
   // verpasst den Satz zum neuen Korb nicht).
   if (!fromHash()) render();
