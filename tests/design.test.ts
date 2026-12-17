@@ -234,3 +234,58 @@ describe("AK-13.15 Flussfahrt: Farben als Variablen, Tippziele, Natel nur im Nat
     expect(fui).toContain('root.className = "fluss noprint"');
   });
 });
+
+// ---------- Ticket 39: Muschelsuche ----------
+describe("AK-39.13 und AK-39.19 Muschelsuche: Raster, Grössen, Tokens", () => {
+  const start = css.indexOf("/* Muschelsuche (Ticket 39): Wahl der Otter-Spiele");
+  const ende = css.indexOf("/* Ziffernleiste mittel (Ticket 33)");
+  const block = css.slice(start, ende);
+  const natel = (() => { const s = css.indexOf("@media (max-width:600px){"); let d = 0; for (let i = css.indexOf("{", s); i < css.length; i++) { if (css[i] === "{") d++; if (css[i] === "}") { d--; if (d === 0) return css.slice(s, i + 1); } } return ""; })();
+  const quer = css.slice(css.indexOf("/* Muschelsuche, Handy quer (Ticket 39)"), css.indexOf("/* Druckblatt */"));
+  const root = rule(":root");
+  it("AK-39.13: Spalten je Runde und Geräteklasse: R1 3, R2 4 ab 600 px, 3 darunter, 6 bei Handy quer (T-39.13.1)", () => {
+    expect(block).toContain(".m-raster{--spalten:3;");
+    expect(block).toContain("grid-template-columns:repeat(var(--spalten),var(--m-seite))");
+    expect(block).toContain(".m-raster.r2{--spalten:4}");
+    expect(natel).toContain(".m-raster.r2{--spalten:3}");
+    expect(quer).toContain("@media (orientation:landscape) and (max-height:500px){ .m-raster.r2{--spalten:6}");
+    // Handy quer steht nach dem Natel-Block, damit kleine Handys quer ebenfalls 6 × 2 bekommen
+    expect(css.indexOf("/* Muschelsuche, Handy quer")).toBeGreaterThan(css.indexOf("@media (max-width:600px){"));
+  });
+  it("AK-39.13: Seitenlänge clamp(80 px, …, 200 px), Abstand 12 px, Ufer 64 px; Ufer fällt auf niedrigem Handy hoch und quer weg (T-39.13.2)", () => {
+    expect(block).toContain("--m-seite:clamp(var(--muschel-min),var(--m),var(--muschel-max))");
+    expect(block).toContain(".mkarte{position:relative;width:var(--m-seite);height:var(--m-seite);");
+    for (const t of ["muschel-min:80px", "muschel-max:200px", "muschel-luecke:var(--abstand-m)", "ufer-h:64px"]) expect(root).toContain("--" + t);
+    expect(root).toContain("--abstand-m:12px");
+    expect(natel).toContain("@media (max-height:600px){.m-ufer{display:none}}");
+    expect(quer).toContain(".m-ufer{display:none}");
+    expect(quer).toContain("grid-template-columns:var(--coach-quer-b) minmax(0,1fr)");
+  });
+  it("AK-39.13: Knöpfe des Spiels mindestens 48 px (Bestand .btn), Wahlknöpfe 88 px, Muscheln nie unter 80 px (T-39.13.3)", () => {
+    expect(rule(".btn")).toContain("min-height:48px");
+    expect(root).toContain("--wahl-h:88px");
+    expect(block).toContain("min-height:var(--wahl-h)");
+    expect(block).not.toMatch(/min-height:\s*([0-3]?\d|4[0-7])px/);
+  });
+  it("AK-39.19: alle Tokens aus dem Detail-Design in :root; im Abschnitt keine Farbwerte und keine festen px-Werte (T-39.19.1)", () => {
+    const tokens = ["sand", "sand-d", "muschel", "muschel-d", "muschel-rille", "muschel-min", "muschel-max", "muschel-luecke", "muschel-rand", "muschel-tiefe", "muschel-dreh",
+      "muschel-name-min", "muschel-name-max", "karte-offen", "karte-gefunden", "karte-gefunden-rand", "haken-gr", "ufer-h", "ufer-tier", "ende-tier", "ende-tier-b", "ende-max",
+      "wahl-bild", "coach-quer-b", "tier-umriss", "tier-ente", "tier-biber", "tier-libelle", "tier-schwan", "tier-schnecke", "tier-maus", "tier-kaefer", "tier-fledermaus", "tier-wurm"];
+    for (const t of tokens) expect(root, t).toMatch(new RegExp("--" + t + ":"));
+    expect(root).toContain("--karte-gefunden:var(--green-l)");
+    expect(root).toContain("--karte-gefunden-rand:var(--green)");
+    expect(start).toBeGreaterThan(-1);
+    expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+    expect(block.replace(/\.\d+s/g, "")).not.toMatch(/\d+px/);
+    expect(quer.slice(quer.indexOf("{"))).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|\d+px/);
+  });
+  it("AK-39.19: weiterhin genau ein Natel-Block; Hover der Muschel im einen Hover-Block (T-39.19.2)", () => {
+    expect(css.split("@media (max-width:600px)").length - 1).toBe(1);
+    expect(block).not.toContain(":hover");
+    expect(css).toContain(".mkarte:not(.offen):not(.gefunden):hover .zu{border-color:var(--teal)}");
+  });
+  it("AK-39.15: Fokusring 4 px türkis (Bestand), die Muschel ist ein echter Knopf mit Rundung", () => {
+    expect(rule(":focus-visible")).toContain("outline:4px solid var(--teal)");
+    expect(block).toContain("border-radius:var(--rund-karte)}");
+  });
+});

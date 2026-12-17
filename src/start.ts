@@ -8,7 +8,7 @@ export interface StationAnzeige { nummer: number; von: number; name: string }
 export interface StartDaten {
   fish: number;
   futter: number;
-  /** eine Flussfahrt ist offen (der Knopf erscheint nur zusammen mit Futter im Korb) */
+  /** ein Otter-Spiel ist offen (Name aus Ticket 13; der Knopf «Otter-Spiel» erscheint nur zusammen mit Futter im Korb, Ticket 39) */
   fahrtOffen: boolean;
   /** Satz in Plitschs Blase (Korb-Satz oder Gruss, wählt ui.ts) */
   gruss: string;
@@ -81,7 +81,8 @@ export function spielKarte(s: Spiel, d: StartDaten): string {
 /** Die ganze Startseite: Kopf, Liste der Spiele (Reihenfolge des Registers), «Für Erwachsene» */
 export function startHtml(d: StartDaten, spiele: readonly Spiel[] = SPIELE): string {
   const geschenk = geschenkText(d.fish);
-  const fahrt = d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="fluss">${d.korbBild}<span>Flussfahrt</span></button>` : "";
+  // Ticket 39: der Knopf öffnet die Wahl zwischen den Otter-Spielen (gleiche Lage und Bedingung wie früher «Flussfahrt»)
+  const fahrt = d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="otterWahl">${d.korbBild}<span>Otter-Spiel</span></button>` : "";
   return `<header class="kopf">${d.plitsch}<div class="bubble">${esc(d.gruss)}</div>
       <div class="werte"><span class="chip">${d.fischBild} ${fische(d.fish)} gesammelt</span>
       <div class="geschenk"><span class="geschenk-text">${esc(geschenk)}</span><div class="progress" aria-hidden="true"><i style="width:${geschenkAnteil(d.fish)}%"></i></div></div>

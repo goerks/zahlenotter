@@ -72,6 +72,19 @@
   --leiste-h:0px; --sicht-h:100vh; --app-rand-x:16px;
   --spalten-quer:1.1; --spalten-paar:1.25; --zq-reserve-quer:400px; --uhr-reserve-quer:240px; --zq-reserve-hoch:790px; --uhr-reserve-hoch:720px;
   --leiste-symbol-klein:20px; --leiste-schild-schrift:12px; --leiste-schild-polster:1px 6px;
+  /* Muschelsuche (Ticket 39): Sand, Muschelschale, Kartengrösse (80 bis 200 px aus dem Platz), Dreh, Namen, Zustände, Ufer,
+     Endfenster, Wahlknöpfe der Otter-Spiele, Plitsch neben dem Strand (Handy quer), Tiere (nie grün oder orange) */
+  --sand:#F3E2BC; --sand-d:#E2C98F; --muschel:#FBEFE3; --muschel-d:#E7B98E; --muschel-rille:#C98F62;
+  --muschel-min:80px; --muschel-max:200px; --muschel-luecke:var(--abstand-m); --muschel-rand:3px; --muschel-tiefe:4px; --muschel-dreh:.35s;
+  --muschel-name-min:13px; --muschel-name-max:20px; --muschel-perspektive:600px; --muschel-polster:14px; --muschel-reihe:10px;
+  --karte-offen:var(--card); --karte-gefunden:var(--green-l); --karte-gefunden-rand:var(--green); --haken-gr:30px; --haken-versatz:-7px;
+  --ufer-h:64px; --ufer-tier:44px; --ende-tier:40px; --ende-tier-b:60px; --ende-max:560px;
+  --wahl-bild:64px; --wahl-h:88px; --wahl-name:21px; --coach-quer-b:200px; --m-plitsch:56px; --m-plitsch-klein:48px; --m-blase-min:52px; --m-titel:18px; --m-knopf-min:96px; --ebene-m-leiste:1;
+  --tier-umriss:#23355B; --tier-hell:var(--card);
+  --tier-ente:#F4C430; --tier-ente-schnabel:#D98A2B; --tier-biber:#8B5A33; --tier-biber-zahn:#FFFFFF; --tier-biber-bauch:var(--otter-belly);
+  --tier-libelle:#3C8FD6; --tier-libelle-fluegel:#CFE7FA; --tier-schwan:#FFFFFF; --tier-schwan-rand:#8A93A6;
+  --tier-schnecke:#8E6CC4; --tier-schnecke-koerper:#CDBBA7; --tier-maus:#9AA3B2; --tier-maus-ohr:#F2B8C6;
+  --tier-kaefer:#D63B3B; --tier-kaefer-punkt:#23232B; --tier-fledermaus:#4A4658; --tier-fledermaus-d:#33303F; --tier-wurm:#F2A7BE; --tier-wurm-d:#B4567A;
   font-family:"Trebuchet MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -215,6 +228,8 @@ button.cell.blank:active{background:var(--orange-l)}
   button.cell.blank:not(.ok):not(.bad):hover{border-color:var(--teal-d);background:var(--teal-l)}
   .pill:not(.on):hover{background:var(--teal-l);border-color:#B7DEDC}
   .tdot:hover{transform:translate(-50%,-50%) scale(1.06)}
+  /* Muschelsuche (Ticket 39): Rand der zugedeckten Muschel türkis beim Darüberfahren */
+  .mkarte:not(.offen):not(.gefunden):hover .zu{border-color:var(--teal)}
 }
 
 /* Kopieren: Code-Karte, Knöpfe, Hinweis */
@@ -566,6 +581,67 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 /* Pfad: leere Zeile «Klasse 1» mit der Pille «ab Klasse 2» (gestrichelt, nicht antippbar) */
 .ab-klasse{position:absolute;left:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:var(--abstand-s);background:var(--card);border:var(--rand-fein) dashed var(--teal);color:var(--teal-d);font-weight:800;border-radius:var(--rund-pille);padding:var(--abstand-s) var(--abstand-l);font-size:var(--schrift-blase);white-space:nowrap}
 
+/* Muschelsuche (Ticket 39): Wahl der Otter-Spiele (Kasten nach der Einheit und Fenster «Otter-Spiel»), Spielbildschirm wie die
+   Flussfahrt (fest, ohne Scrollen), Raster mit festen Spalten je Runde und Geräteklasse (eine Quelle: --spalten hier; das Skript
+   liest die Spaltenzahl nur ab), Muschel als Klappkarte, Ufer, Endfenster, Elternseite. Nur Variablen aus :root, keine festen
+   Farben. Natel-Werte stehen im Natel-Block, das Handy quer im eigenen Block unten. */
+.spielwahl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--abstand-m)}
+.btn.wahl{justify-content:flex-start;gap:var(--abstand-m);min-height:var(--wahl-h);padding:var(--knopf-polster) var(--abstand-l);text-align:left;border-radius:var(--rund-karte)}
+.btn.wahl .wahl-bild{width:var(--wahl-bild);height:var(--wahl-bild);flex:0 0 auto}
+.wahl-text{display:flex;flex-direction:column;gap:var(--rand-fein);min-width:0}
+.wahl-name{font-size:var(--wahl-name);font-weight:800}
+.wahl-preis{display:inline-flex;align-items:center;gap:var(--abstand-xs);font-size:var(--schrift-klein);font-weight:700}
+.modal.wahlfenster{max-width:var(--ende-max);background:var(--teal-l);text-align:left;display:flex;flex-direction:column;align-items:stretch;gap:var(--abstand-m);padding:var(--abstand-l)}
+.modal.wahlfenster:focus{outline:none}
+.modal.wahlfenster .otter{flex:0 0 auto}
+.otter-eltern h4{margin:var(--abstand-l) 0 var(--abstand-s);font-size:var(--schrift-blase)}
+.otter-werte{margin-top:var(--abstand-s)}
+.otter-zeile{margin:0}
+.muschel{position:fixed;inset:0;display:flex;flex-direction:column;gap:var(--muschel-reihe);background:var(--bg);overflow:hidden;z-index:5;padding:var(--muschel-polster) max(var(--abstand-l),env(safe-area-inset-right)) max(var(--muschel-polster),env(safe-area-inset-bottom)) max(var(--abstand-l),env(safe-area-inset-left))}
+.muschel .topbar{flex:0 0 auto;margin-bottom:0}
+/* Startfenster: Kopfleiste über dem Fenster, «Zurück» oben links bleibt vor «Los» erreichbar wie bei der Flussfahrt (dort liegt das Fenster nur im Feld); in den anderen Fenstern liegt sie abgedunkelt darunter */
+.muschel[data-zustand="bereit"] .m-leiste{position:relative;z-index:var(--ebene-m-leiste)}
+.m-leiste .btn{min-width:var(--m-knopf-min)}
+.m-kopfmitte{display:flex;flex-direction:column;align-items:center;gap:var(--abstand-xs);min-width:0}
+.m-titel{font-size:var(--m-titel);white-space:nowrap}
+.m-runde{font-size:var(--schrift-klein);color:var(--muted);font-weight:700;white-space:nowrap}
+.muschel .chip.korb{white-space:nowrap}
+.m-coach{display:flex;align-items:center;gap:var(--abstand-m);flex:0 0 auto}
+.m-coach .otter{width:var(--m-plitsch);height:var(--m-plitsch);flex:0 0 auto}
+.m-blase{min-height:var(--m-blase-min);display:flex;align-items:center;min-width:0}
+.m-feld{position:relative;flex:1 1 auto;min-height:0;border-radius:var(--rund-karte);overflow:hidden;background:var(--sand);display:flex;flex-direction:column}
+.m-raster{--spalten:3;--m:var(--muschel-min);--m-seite:clamp(var(--muschel-min),var(--m),var(--muschel-max));flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(var(--spalten),var(--m-seite));justify-content:center;align-content:center;gap:var(--muschel-luecke);padding:var(--muschel-luecke)}
+.m-raster.r2{--spalten:4}
+.mkarte{position:relative;width:var(--m-seite);height:var(--m-seite);padding:0;perspective:var(--muschel-perspektive);border-radius:var(--rund-karte)}
+.mkarte .innen{position:absolute;inset:0;transition:transform var(--muschel-dreh) ease;transform-style:preserve-3d}
+.mkarte.offen .innen,.mkarte.gefunden .innen{transform:rotateY(180deg)}
+.mkarte .seite{position:absolute;inset:0;border-radius:var(--rund-karte);backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--rand-fein);padding:var(--abstand-xs) var(--rand-fein);border:var(--muschel-rand) solid var(--sand-d);box-shadow:0 var(--muschel-tiefe) 0 var(--sand-d)}
+.mkarte .zu{background:var(--muschel)}
+.mkarte .zu .muschel-bild{width:78%;height:78%}
+.mkarte .auf{background:var(--karte-offen);transform:rotateY(180deg);border-color:var(--teal)}
+.mkarte .auf .tier-bild{flex:1 1 0;min-height:0;width:100%;max-height:64%}
+.m-name{font-weight:800;font-size:clamp(var(--muschel-name-min),calc(var(--m-seite) * .16),var(--muschel-name-max));line-height:1.05;text-align:center;hyphens:manual;-webkit-hyphens:manual;max-width:100%;color:var(--ink)}
+.mkarte.gefunden .auf{background:var(--karte-gefunden);border-color:var(--karte-gefunden-rand)}
+.m-haken{position:absolute;right:var(--haken-versatz);top:var(--haken-versatz);width:var(--haken-gr);height:var(--haken-gr);border-radius:50%;background:var(--green);color:var(--card);display:none;align-items:center;justify-content:center;transform:rotateY(180deg);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.mkarte.gefunden .m-haken{display:flex}
+.mkarte:active:not(.gefunden) .zu{transform:translateY(var(--rand-fein))}
+.mkarte[aria-disabled="true"]{cursor:default}
+.m-ufer{flex:0 0 auto;display:flex;align-items:center;gap:var(--abstand-s);min-height:var(--ufer-h);padding:var(--abstand-s) var(--abstand-m);background:var(--bank);border-top:var(--muschel-rand) solid var(--bank-d);flex-wrap:wrap}
+.m-ufer-lbl{font-weight:700;font-size:var(--schrift-klein)}
+.m-ufer-tiere{display:flex;flex-wrap:wrap;gap:var(--abstand-s)}
+.m-ufer-tier{display:block;width:var(--ufer-tier);height:var(--ufer-tier);background:var(--card);border-radius:50%;padding:var(--abstand-xs)}
+.m-ufer-tier svg{display:block;width:100%;height:100%}
+.m-ufer-tier.neu{animation:hupf .5s ease-out}
+.modal.m-ende{max-width:var(--ende-max)}
+.m-freunde-satz{margin:0}
+.m-freunde{display:flex;flex-wrap:wrap;gap:var(--abstand-s);justify-content:center}
+.m-freunde figure{margin:0;display:flex;flex-direction:column;align-items:center;font-size:var(--schrift-klein);font-weight:700;width:var(--ende-tier-b)}
+.m-freunde svg{width:var(--ende-tier);height:var(--ende-tier)}
+.m-freunde figcaption{hyphens:manual;-webkit-hyphens:manual;text-align:center;line-height:1.1}
+.muschel.still .mkarte .innen{transition:none}
+.muschel.still .chip.hupf,.muschel.still .m-ufer-tier.neu,.muschel.still .fluss-modal{animation:none}
+@media (prefers-reduced-motion:reduce){.mkarte .innen{transition:none}.m-ufer-tier.neu,.modal.wahlfenster,.muschel .fluss-modal{animation:none}}
+
 /* Ziffernleiste mittel (Ticket 33): iPad hoch und Fenster von 601 bis 899 px Breite; 7 Spalten, Löschen oben rechts doppelt breit,
    ← und → darunter nebeneinander (Entscheid von Michael 9.12.2026), die Knopfreihe als eigene Reihe */
 @media (min-width:601px) and (max-width:899px){
@@ -628,6 +704,14 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .zahlen{gap:10px}
   .flusswahl{margin-left:0;flex:1 1 auto}
   .flusswahl .btn{flex:1 1 auto}
+  /* Muschelsuche (Ticket 39): Wahlknöpfe untereinander; 12 Muscheln 3 × 4; ohne Titel, Korb nur mit Zahl, kleinerer Plitsch;
+     niedriges Handy hoch (bis 600 px hoch, z. B. iPhone SE) ohne Ufer, damit die Muscheln mindestens 80 px bleiben */
+  .spielwahl{grid-template-columns:1fr}
+  .m-raster.r2{--spalten:3}
+  .m-titel,.m-korb-lang,.m-ufer-lbl{display:none}
+  :root{--m-plitsch:var(--m-plitsch-klein)}
+  .m-blase{font-size:var(--schrift-klein);padding:var(--abstand-s) var(--abstand-m)}
+  @media (max-height:600px){.m-ufer{display:none}}
   /* Hunderter-Puzzle (Ticket 17): kleinerer Abstand und kleinere Tafel, Kästchen bleiben mindestens 48 px */
   :root{--pz-gap:24px;--pfeil-schrift:12px;--tafel:26px;--tafel-schrift:11px;--legende-schrift:20px}
   /* Otter-Kiosk (Ticket 18): Münzen 2,55 px je mm (5 Rp. etwa 44 px), Münzen umbrechen, kleinere Felder und Schrift */
@@ -646,6 +730,19 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   :root{--taste-h:48px;--taste-schrift:24px;--taste-symbol:24px;--leiste-polster-y:var(--abstand-s);--leiste-knopf-h:48px;--leiste-knopf-schrift:var(--schrift-klein);--leiste-pruefen-min:140px}
   .leiste-in{grid-template-columns:repeat(11,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 z5 z6 z7 z8 z9 z0 lo" "zu vo kn kn kn kn kn kn kn kn kn"}
   .knoepfe>.btn{flex:0 1 auto;padding:var(--abstand-xs) var(--abstand-m)}
+}
+
+/* Muschelsuche, Handy quer (Ticket 39): unter 500 px Höhe 12 Muscheln 6 × 2, Plitsch links neben dem Strand, kein Ufer.
+   Steht nach dem Natel-Block, damit kleine Handys quer ebenfalls 6 × 2 bekommen. */
+@media (orientation:landscape) and (max-height:500px){
+  .m-raster.r2{--spalten:6}
+  .muschel{display:grid;grid-template-columns:var(--coach-quer-b) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .muschel>.topbar{grid-column:1 / -1}
+  .m-coach{flex-direction:column;align-items:stretch;justify-content:flex-start}
+  .m-coach .otter{width:var(--m-plitsch-klein);height:var(--m-plitsch-klein);align-self:center}
+  .m-blase{min-height:0;font-size:var(--schrift-klein);padding:var(--abstand-s) var(--abstand-m);flex:0 0 auto}
+  .m-blase:before{display:none}
+  .m-ufer{display:none}
 }
 
 /* Druckblatt */
