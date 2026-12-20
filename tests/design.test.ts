@@ -234,3 +234,89 @@ describe("AK-13.15 Flussfahrt: Farben als Variablen, Tippziele, Natel nur im Nat
     expect(fui).toContain('root.className = "fluss noprint"');
   });
 });
+
+// ---------- Ticket 39: Muschelsuche ----------
+describe("AK-39.13 und AK-39.19 Muschelsuche: Raster, Grössen, Tokens", () => {
+  const start = css.indexOf("/* Muschelsuche (Ticket 39): Wahl der Otter-Spiele");
+  const ende = css.indexOf("/* Ziffernleiste mittel (Ticket 33)");
+  const block = css.slice(start, ende);
+  const natel = (() => { const s = css.indexOf("@media (max-width:600px){"); let d = 0; for (let i = css.indexOf("{", s); i < css.length; i++) { if (css[i] === "{") d++; if (css[i] === "}") { d--; if (d === 0) return css.slice(s, i + 1); } } return ""; })();
+  const quer = css.slice(css.indexOf("/* Muschelsuche, Handy quer (Ticket 39)"), css.indexOf("/* Druckblatt */"));
+  const root = rule(":root");
+  it("AK-39.13: Spalten je Runde und Geräteklasse: R1 3, R2 4 ab 600 px, 3 darunter, 6 bei Handy quer (T-39.13.1)", () => {
+    expect(block).toContain(".m-raster{--spalten:3;");
+    expect(block).toContain("grid-template-columns:repeat(var(--spalten),var(--m-seite))");
+    expect(block).toContain(".m-raster.r2{--spalten:4}");
+    expect(natel).toContain(".m-raster.r2{--spalten:3}");
+    expect(quer).toContain("@media (orientation:landscape) and (max-height:500px){ .m-raster.r2{--spalten:6}");
+    // Handy quer steht nach dem Natel-Block, damit kleine Handys quer ebenfalls 6 × 2 bekommen
+    expect(css.indexOf("/* Muschelsuche, Handy quer")).toBeGreaterThan(css.indexOf("@media (max-width:600px){"));
+  });
+  it("AK-39.13: Seitenlänge clamp(80 px, …, 200 px), Abstand 12 px, Ufer 64 px; Ufer fällt auf niedrigem Handy hoch und quer weg (T-39.13.2)", () => {
+    expect(block).toContain("--m-seite:clamp(var(--muschel-min),var(--m),var(--muschel-max))");
+    expect(block).toContain(".mkarte{position:relative;width:var(--m-seite);height:var(--m-seite);");
+    for (const t of ["muschel-min:80px", "muschel-max:200px", "muschel-luecke:var(--abstand-m)", "ufer-h:64px"]) expect(root).toContain("--" + t);
+    expect(root).toContain("--abstand-m:12px");
+    expect(natel).toContain("@media (max-height:600px){.m-ufer{display:none}}");
+    expect(quer).toContain(".m-ufer{display:none}");
+    expect(quer).toContain("grid-template-columns:var(--coach-quer-b) minmax(0,1fr)");
+  });
+  it("AK-39.13: Knöpfe des Spiels mindestens 48 px (Bestand .btn), Wahlknöpfe 88 px, Muscheln nie unter 80 px (T-39.13.3)", () => {
+    expect(rule(".btn")).toContain("min-height:48px");
+    expect(root).toContain("--wahl-h:88px");
+    expect(block).toContain("min-height:var(--wahl-h)");
+    expect(block).not.toMatch(/min-height:\s*([0-3]?\d|4[0-7])px/);
+  });
+  it("AK-39.19: alle Tokens aus dem Detail-Design in :root; im Abschnitt keine Farbwerte und keine festen px-Werte (T-39.19.1)", () => {
+    const tokens = ["sand", "sand-d", "muschel", "muschel-d", "muschel-rille", "muschel-min", "muschel-max", "muschel-luecke", "muschel-rand", "muschel-tiefe", "muschel-dreh",
+      "muschel-name-min", "muschel-name-max", "karte-offen", "karte-gefunden", "karte-gefunden-rand", "haken-gr", "ufer-h", "ufer-tier", "ende-tier", "ende-tier-b", "ende-max",
+      "wahl-bild", "coach-quer-b", "tier-umriss", "tier-ente", "tier-biber", "tier-libelle", "tier-schwan", "tier-schnecke", "tier-maus", "tier-kaefer", "tier-fledermaus", "tier-wurm"];
+    for (const t of tokens) expect(root, t).toMatch(new RegExp("--" + t + ":"));
+    expect(root).toContain("--karte-gefunden:var(--green-l)");
+    expect(root).toContain("--karte-gefunden-rand:var(--green)");
+    expect(start).toBeGreaterThan(-1);
+    expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/);
+    expect(block.replace(/\.\d+s/g, "")).not.toMatch(/\d+px/);
+    expect(quer.slice(quer.indexOf("{"))).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|\d+px/);
+  });
+  it("AK-39.19: weiterhin genau ein Natel-Block; Hover der Muschel im einen Hover-Block (T-39.19.2)", () => {
+    expect(css.split("@media (max-width:600px)").length - 1).toBe(1);
+    expect(block).not.toContain(":hover");
+    expect(css).toContain(".mkarte:not(.offen):not(.gefunden):hover .zu{border-color:var(--teal)}");
+  });
+  it("AK-39.15: Fokusring 4 px türkis (Bestand), die Muschel ist ein echter Knopf mit Rundung", () => {
+    expect(rule(":focus-visible")).toContain("outline:4px solid var(--teal)");
+    expect(block).toContain("border-radius:var(--rund-karte)}");
+  });
+});
+
+// ---------- Ticket 39, Nachbesserung nach UX-Review und Prüfbericht ----------
+describe("AK-39.13, AK-39.15 und AK-39.11 Muschelsuche: Endfenster, Korb, «Otter-Spiel»", () => {
+  const root = rule(":root");
+  const natel = (() => { const s = css.indexOf("@media (max-width:600px){"); let d = 0; for (let i = css.indexOf("{", s); i < css.length; i++) { if (css[i] === "{") d++; if (css[i] === "}") { d--; if (d === 0) return css.slice(s, i + 1); } } return ""; })();
+  const flach = (() => { const k = css.indexOf("/* Muschelsuche, Endfenster auf niedrigen Fenstern"); const s = css.indexOf("@media", k); return css.slice(s, css.indexOf("} }", s) + 3); })();
+  it("AK-39.13: Endfenster bis 600 px Höhe ohne Plitsch, Freunde 32 px über ein Token, ohne feste Werte (UX-Review K3)", () => {
+    expect(root).toContain("--ende-tier-klein:32px");
+    expect(root).toContain("--ende-tier:40px");
+    expect(flach.startsWith("@media (max-height:600px){")).toBe(true);
+    expect(flach).toContain(".modal.m-ende{--ende-tier:var(--ende-tier-klein);");
+    expect(flach).toContain(".m-ende>.otter{display:none}");
+    // nur Variablen, keine Einzelwerte; gilt nicht für das iPad (alle iPad-Fenster sind höher als 600 px)
+    expect(flach.slice(flach.indexOf("{"))).not.toMatch(/\d+px|#[0-9a-fA-F]{3,8}\b/);
+    expect(flach).not.toMatch(/min-width|max-width:\d/);
+  });
+  it("AK-39.13: Freunde im Endfenster 72 px breit, damit «Schwan» und «Schnecke» nicht zusammenstossen (UX-Review K4)", () => {
+    expect(root).toContain("--ende-tier-b:72px");
+    expect(css).toContain(".m-freunde figure{margin:0;display:flex;flex-direction:column;align-items:center;font-size:var(--schrift-klein);font-weight:700;width:var(--ende-tier-b)}");
+  });
+  it("AK-39.15: am iPhone bleibt «Im Futterkorb:» für Bildschirmleser stehen (wie .sr-only, nicht display:none; Prüfbericht B1)", () => {
+    expect(natel).toContain(".m-titel,.m-ufer-lbl{display:none}");
+    expect(natel).not.toMatch(/\.m-korb-lang[^{]*\{display:none\}|,\.m-korb-lang[,{]/);
+    expect(natel).toContain(".m-korb-lang{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}");
+    const mui = readFileSync(new URL("../src/muschel-ui.ts", import.meta.url), "utf8");
+    expect(mui).toContain('<span class="m-korb-lang">Im Futterkorb: </span><span data-ms-korbzahl>');
+  });
+  it("AK-39.11: «Otter-Spiel» bricht nicht am Bindestrich um (white-space:nowrap, UX-Review K5)", () => {
+    expect(rule(".ganz")).toContain("white-space:nowrap");
+  });
+});

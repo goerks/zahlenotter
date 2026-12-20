@@ -8,7 +8,7 @@ export interface StationAnzeige { nummer: number; von: number; name: string }
 export interface StartDaten {
   fish: number;
   futter: number;
-  /** eine Flussfahrt ist offen (der Knopf erscheint nur zusammen mit Futter im Korb) */
+  /** ein Otter-Spiel ist offen (Name aus Ticket 13; der Knopf «Otter-Spiel» erscheint nur zusammen mit Futter im Korb, Ticket 39) */
   fahrtOffen: boolean;
   /** Satz in Plitschs Blase (Korb-Satz oder Gruss, wählt ui.ts) */
   gruss: string;
@@ -27,6 +27,10 @@ const GESCHENK_ZIEL = ["zum Schal", "zur Brille", "zur Krone"];
 
 export const esc = (s: unknown): string =>
   String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
+
+/** Ticket 39 (UX-Review K5): «Otter-Spiel», «Otter-Spiele», «Otter-Spielen» brechen nicht am Bindestrich um. Ein Span mit
+    white-space:nowrap statt eines geschützten Bindestrichs, damit Vorlesen und Suche das normale Wort sehen. Erwartet maskierten Text. */
+export const ganzeWoerter = (html: string): string => html.replace(/Otter-Spiel(?:en|e)?/g, '<span class="ganz">$&</span>');
 
 const fische = (n: number): string => (n === 1 ? "1 Fisch" : `${n} Fische`);
 
@@ -81,8 +85,9 @@ export function spielKarte(s: Spiel, d: StartDaten): string {
 /** Die ganze Startseite: Kopf, Liste der Spiele (Reihenfolge des Registers), «Für Erwachsene» */
 export function startHtml(d: StartDaten, spiele: readonly Spiel[] = SPIELE): string {
   const geschenk = geschenkText(d.fish);
-  const fahrt = d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="fluss">${d.korbBild}<span>Flussfahrt</span></button>` : "";
-  return `<header class="kopf">${d.plitsch}<div class="bubble">${esc(d.gruss)}</div>
+  // Ticket 39: der Knopf öffnet die Wahl zwischen den Otter-Spielen (gleiche Lage und Bedingung wie früher «Flussfahrt»)
+  const fahrt = d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="otterWahl">${d.korbBild}<span class="ganz">Otter-Spiel</span></button>` : "";
+  return `<header class="kopf">${d.plitsch}<div class="bubble">${ganzeWoerter(esc(d.gruss))}</div>
       <div class="werte"><span class="chip">${d.fischBild} ${fische(d.fish)} gesammelt</span>
       <div class="geschenk"><span class="geschenk-text">${esc(geschenk)}</span><div class="progress" aria-hidden="true"><i style="width:${geschenkAnteil(d.fish)}%"></i></div></div>
       <span class="chip korb noprint">${d.korbBild}<span>Im Futterkorb: ${d.futter}</span></span>${fahrt}</div></header>
