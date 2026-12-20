@@ -137,15 +137,19 @@ describe("AK-39.12 Elternseite", () => {
     expect(O.suchenText(0, 0)).toBe("0 Suchen");
     expect(d(3, 1)).toContain('<p class="otter-zeile">3 Suchen (davon 1 früher beendet)</p>');
   });
-  it("AK-39.12: Teil «Flussfahrt» mit Fahrten, Zählen und Tempo wie auf main 3e65f3e; keine neuen festen Stile (T-39.12.4)", () => {
-    const f = ui.slice(ui.indexOf("  function flussElternHtml"), ui.indexOf("  function otterElternHtml"));
-    expect(f).toContain('<div class="stat"><b>${f.fahrten}</b>Fahrten${f.frueh ? ` (davon ${f.frueh} früher beendet)` : ""}</div>');
-    expect(f).toContain('<div class="stat"><b>${f.gezaehlt ? `${f.gezaehltRichtig} von ${f.gezaehlt} richtig` : "0"}</b>Fische gezählt</div>');
-    expect(f).toContain('<b>Tempo</b><div class="seg" style="margin-top:6px">${pills}</div>');
-    expect(f).toContain('style="flex:0 0 auto;padding:0 18px" data-act="tempo"');
-    expect(f.split("style=").length - 1).toBe(3); // die drei bisherigen, #38 räumt sie auf
+  // Ticket 38: der Teil zieht nach otterspiele.ts (flussElternTeil), «Tempo» wird «Höchstes Tempo», die drei festen Stile fallen weg
+  // (T-38.13.1 bis T-38.13.6). Kennzahlen bleiben wörtlich.
+  it("AK-39.12: Teil «Flussfahrt» mit Fahrten, Zählen und Tempo wie auf main 3e65f3e; keine neuen festen Stile (T-39.12.4), abgelöst durch AK-38.13 (Ticket #38)", () => {
+    const f = O.flussElternTeil({ fahrten: 3, frueh: 1, gezaehlt: 2, gezaehltRichtig: 1, tempo: "" });
+    expect(f).toContain('<div class="stat"><b>3</b>Fahrten (davon 1 früher beendet)</div>');
+    expect(f).toContain('<div class="stat"><b>1 von 2 richtig</b>Fische gezählt</div>');
+    expect(O.flussElternTeil({ fahrten: 0, frueh: 0, gezaehlt: 0, gezaehltRichtig: 0, tempo: "" })).toContain('<div class="stat"><b>0</b>Fahrten</div><div class="stat"><b>0</b>Fische gezählt</div>');
+    expect(f).toContain("Höchstes Tempo");
+    expect(f).not.toContain("<b>Tempo</b>");
+    expect(f).not.toContain("style=");
+    expect(ui).not.toContain("function flussElternHtml");
     expect(osrc).not.toContain("style=");
-    expect(ui).toContain("Otter.otterElternHtml({ futter: S.futter, flussGegessen: S.fluss.gegessen, muschel: S.muschel, flussTeil: flussElternHtml() })");
+    expect(ui).toContain("Otter.otterElternHtml({ futter: S.futter, flussGegessen: S.fluss.gegessen, muschel: S.muschel, flussTeil: Otter.flussElternTeil(S.fluss) })");
   });
   it("AK-39.12: Zurücksetzen leert auch die Zähler der Muschelsuche (Oberfläche)", () => {
     expect(ui).toContain("S.fish = st.fish; S.futter = st.futter; S.fluss = st.fluss; S.muschel = st.muschel; S.hinweise = st.hinweise;");

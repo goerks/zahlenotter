@@ -684,7 +684,8 @@ describe("AK-18.13 Speicher", () => {
   it("AK-18.13: v3-Stand mit H ohne K lädt ohne Verlust, K wird leer ergänzt (T-18.13.2)", () => {
     const st = Store.load(mem({ [Store.KEY_V3]: V3_H }));
     const roh = JSON.parse(V3_H);
-    for (const k of ["M", "R", "H", "fluss", "fish", "futter", "adaptive", "hinweise"]) expect(st[k as keyof Store.State], k).toEqual(roh[k]);
+    // Ticket 38: im Block «fluss» wird «kindTempo» (Wahl des Kindes) leer ergänzt, sonst gleich (AK-38.14, T-38.14.8)
+    for (const k of ["M", "R", "H", "fluss", "fish", "futter", "adaptive", "hinweise"]) expect(st[k as keyof Store.State], k).toEqual(k === "fluss" ? { ...roh.fluss, kindTempo: "" } : roh[k]);
     expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, K: 0, U: 0, Z: 0 } });
     expect(st.K).toEqual(Store.emptyGame("K"));
   });

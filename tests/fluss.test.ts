@@ -16,7 +16,14 @@ const TEMPI = Store.TEMPI;
 const DICHTEN = [1, 0.85, 0.7];
 const frei = (g: readonly F.Spur[]) => ([0, 1, 2] as F.Spur[]).filter((s) => !g.includes(s));
 
-/** Prüft die Invarianten 1 bis 6 für die bei `dichte` aktiven Reihen. Gibt den ersten Verstoss zurück. */
+// Ticket 38: eigene Tabelle der Abstände (Grund, halbe Stufe, eine Stufe) und eigene Zonenrechnung, nicht aus fluss.ts
+const ABSTAND_38: Record<Store.Tempo, [number, number, number]> = { gemuetlich: [1.8, 1.6, 1.4], normal: [1.4, 1.3, 1.2], flott: [1.1, 1.05, 1.0] };
+const zone38 = (t: number) => Math.max(0, Math.floor((t - 4.5) / 18));
+/** Mindestabstand nach einer Reihe zur Zeit t: nach der geplanten Stufe ihrer Zone (0, ½, 1, 1, 1 mit Anstieg, sonst 0). */
+const minAbstand38 = (p: F.Fahrplan, t: number) => ABSTAND_38[p.tempo][p.steigt ? Math.min(2, zone38(t)) : 0];
+
+/** Prüft die Invarianten 1 bis 6 für die bei `dichte` aktiven Reihen. Gibt den ersten Verstoss zurück.
+    Ticket 38: der Mindestabstand folgt der geplanten Stufe der Zone der vorigen Reihe (T-38.5.9). */
 function verstoss(p: F.Fahrplan, dichte: number): string | null {
   const akt = p.reihen.filter((r) => F.aktiv(r, dichte));
   let vor: F.Reihe | null = null;
@@ -27,7 +34,7 @@ function verstoss(p: F.Fahrplan, dichte: number): string | null {
     if (r.gesperrt.length < 1 || r.gesperrt.length > 2) return "gesperrt: " + r.gesperrt.length;
     if (new Set(r.gesperrt).size !== r.gesperrt.length || r.art.length !== r.gesperrt.length) return "Reihe unsauber";
     if (!F.einWechselReicht(vor ? vor.gesperrt : null, r.gesperrt)) return "ein Wechsel reicht nicht bei t=" + r.t;
-    if (vor && r.t - vor.t < F.ABSTAND[p.tempo] - 1e-9) return "Abstand " + (r.t - vor.t);
+    if (vor && r.t - vor.t < minAbstand38(p, vor.t) - 1e-9) return "Abstand " + (r.t - vor.t);
     if (r.t < F.ABSCHNITT_S) {
       if (r.gesperrt.length !== 1) return "erster Abschnitt nicht ruhig";
       if (vor && r.t - vor.t < F.RUHIG_ABSTAND - 1e-9) return "ruhiger Abstand " + (r.t - vor.t);
@@ -71,12 +78,15 @@ describe("AK-13.7 Fahrplan: deterministisch und fair", () => {
       for (const d of DICHTEN) { const v = verstoss(p, d); if (v) throw new Error(`Seed ${s}, ${a} Abschnitte, Dichte ${d}: ${v}`); }
     }
   });
-  it("AK-13.7: Invarianten auf jeder Tempo-Stufe, Vorlauf immer mindestens 3 s (T-13.7.11)", () => {
+  // Ticket 38: Grenze 2,5 s statt 3 s, alle 9 Werte (Tier × Stufe); ABSTAND mit Fisch 1,1 s (T-38.5.3, T-38.5.4, T-38.9.2)
+  it("AK-13.7: Invarianten auf jeder Tempo-Stufe, Vorlauf immer mindestens 3 s (T-13.7.11), abgelöst durch AK-38.5 (Ticket #38): mindestens 2,5 s", () => {
     for (const t of TEMPI) {
       expect(F.SICHT[t]).toBeGreaterThanOrEqual(F.MIN_SICHT);
-      for (const s of SEEDS) { const p = F.fahrplan(s, 5, t); for (const d of DICHTEN) { const v = verstoss(p, d); if (v) throw new Error(`${t} ${s} ${d}: ${v}`); } }
+      for (const h of [0, 0.5, 1]) expect(F.sichtFuer(t, h)).toBeGreaterThanOrEqual(2.5);
+      for (const steigt of [false, true]) for (const s of SEEDS) { const p = F.fahrplan(s, 5, t, steigt); for (const d of DICHTEN) { const v = verstoss(p, d); if (v) throw new Error(`${t} ${steigt} ${s} ${d}: ${v}`); } }
     }
-    expect(F.ABSTAND).toEqual({ gemuetlich: 1.8, normal: 1.4, flott: 1.2 });
+    expect(F.MIN_SICHT).toBe(2.5);
+    expect(F.ABSTAND).toEqual({ gemuetlich: 1.8, normal: 1.4, flott: 1.1 });
   });
   it("AK-13.7: Invariante 2 gilt bei jeder Dichte zwischen 0,7 und 1 (weglassen macht den Weg nur freier)", () => {
     for (const s of SEEDS.slice(0, 500)) {
@@ -227,11 +237,19 @@ describe("AK-13.9 Kein Verlieren, kein Druck", () => {
     for (let i = 1; i < dichten.length; i++) expect(dichten[i]).toBeLessThanOrEqual(dichten[i - 1]); // steigt nie
     expect(f.ende === "ziel" || f.ende === "sicherung").toBe(true);
   });
-  it("AK-13.9: ohne Zusammenstoss bleibt die Dichte 1; es gibt kein Feld, das das Tempo erhöht (T-13.9.2)", () => {
+  // Ticket 38: das Tempo darf steigen (Entscheid von Michael 16.12.2026). Einziges Feld dafür ist «stufen», begrenzt durch 1;
+  // ohne Anstieg bleibt es 0 (T-38.12.7, T-38.6.2)
+  it("AK-13.9: ohne Zusammenstoss bleibt die Dichte 1; es gibt kein Feld, das das Tempo erhöht (T-13.9.2), abgelöst durch AK-38.6 und AK-38.12 (Ticket #38)", () => {
     const f = F.neueFahrt(SEEDS[3], 5)!;
     fahre(f, () => 1 / 60, loeser);
     expect(f.dichte).toBe(1);
     expect(Object.keys(f)).not.toContain("tempo");
+    expect(f.stufen).toEqual([0, 0, 0, 0, 0]); // Standard: ohne Anstieg
+    const g = F.neueFahrt(SEEDS[3], 5, "normal", true)!;
+    fahre(g, () => 1 / 60, loeser);
+    expect(g.dichte).toBe(1);
+    expect(g.stufen).toEqual([0, 0.5, 1, 1, 1]);
+    expect(Math.max(...g.stufen)).toBeLessThanOrEqual(1);
   });
   it("AK-13.9: die Fahrt führt keine Zahl der Zusammenstösse, die man anzeigen könnte (T-13.9.3)", () => {
     const f = F.neueFahrt(SEEDS[4], 5)!;

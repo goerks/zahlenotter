@@ -195,7 +195,8 @@ describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
     st = Store.abschnittGegessen(st);
     expect(st.futter).toBe(4);
   });
-  it("AK-13.1: kaputte Werte für Korb, Flussfahrt und Merker werden bereinigt, der Rest bleibt (T-13.1.7)", () => {
+  // Ticket 38: der Block «fluss» bekommt «kindTempo» (leer, wenn fehlend oder kaputt; AK-38.14, T-38.14.5)
+  it("AK-13.1: kaputte Werte für Korb, Flussfahrt und Merker werden bereinigt, der Rest bleibt (T-13.1.7), mit «kindTempo» nach AK-38.14 (Ticket #38)", () => {
     for (const futter of [-3, "12", NaN, undefined]) {
       const s = validateV3(JSON.parse(v3({ futter })))!;
       expect(s.futter).toBe(0);
@@ -205,6 +206,7 @@ describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
       const s = validateV3(JSON.parse(v3({ fluss })))!;
       expect(s.fluss.offen).toBe("");
       expect(s.fluss.tempo).toBe("");
+      expect(s.fluss.kindTempo).toBe("");
       expect(s.fluss.fahrten).toBe(0);
       expect(s.fluss.frueh).toBe(0); // nie mehr früh beendete als Fahrten
       expect(s.fluss.gegessen).toBe(0);
@@ -213,16 +215,16 @@ describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
     }
     const h = validateV3(JSON.parse(v3({ hinweise: { korb: "ja", ersteFahrt: 1 } })))!;
     expect(h.hinweise).toEqual({ korb: false, ersteFahrt: false, spiele: 1 });
-    expect(validateV3(JSON.parse(v3()))!.fluss).toEqual({ fahrten: 3, frueh: 1, gegessen: 12, entdeckt: 30, gezaehlt: 2, gezaehltRichtig: 1, offen: "R", tempo: "flott" });
+    expect(validateV3(JSON.parse(v3()))!.fluss).toEqual({ fahrten: 3, frueh: 1, gegessen: 12, entdeckt: 30, gezaehlt: 2, gezaehltRichtig: 1, offen: "R", tempo: "flott", kindTempo: "" });
   });
-  // Ticket 39: die Liste der Schlüssel bekommt «muschel» (additiv, T-39.9.6)
-  it("AK-13.1: zustandAus(S) enthält version 3, Fische, Korb, alle Felder der Flussfahrt und das Tempo (T-13.1.8), mit «muschel» nach AK-39.9 (Ticket #39)", () => {
+  // Ticket 39: die Liste der Schlüssel bekommt «muschel» (additiv, T-39.9.6); Ticket 38: der Block «fluss» bekommt «kindTempo» (T-38.14.8)
+  it("AK-13.1: zustandAus(S) enthält version 3, Fische, Korb, alle Felder der Flussfahrt und das Tempo (T-13.1.8), mit «muschel» nach AK-39.9 (Ticket #39) und «kindTempo» nach AK-38.14 (Ticket #38)", () => {
     const st = validateV3(JSON.parse(v3()))!;
     const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z }, fluss: st.fluss, muschel: st.muschel, hinweise: st.hinweise, screen: "home", tasks: [] };
     const z = Store.zustandAus(S);
     expect(z).toEqual(st);
     expect(Object.keys(z).sort()).toEqual(["H", "K", "M", "R", "U", "Z", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "muschel", "stats", "version"]);
-    expect(Object.keys(z.fluss).sort()).toEqual(["entdeckt", "fahrten", "frueh", "gegessen", "gezaehlt", "gezaehltRichtig", "offen", "tempo"]);
+    expect(Object.keys(z.fluss).sort()).toEqual(["entdeckt", "fahrten", "frueh", "gegessen", "gezaehlt", "gezaehltRichtig", "kindTempo", "offen", "tempo"]);
     expect(JSON.stringify(z)).not.toContain("screen");
   });
   it("AK-13.1: ui.ts speichert nur über zustandAus, kein Speicherobjekt mit version: 2 mehr (T-13.1.9)", () => {
@@ -244,7 +246,8 @@ describe("AK-13.2 Startwert des Futterkorbs nach dem Update", () => {
     for (const fish of [0, 7, 42, 999]) {
       const s = load(mem({ [KEY_V2]: v2({ fish }) }));
       expect(s.futter).toBe(fish);
-      expect(s.fluss).toEqual({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo: "" });
+      // Ticket 38: «kindTempo» leer (AK-38.14, T-38.14.4)
+      expect(s.fluss).toEqual({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo: "", kindTempo: "" });
       // Ticket 17: wer schon gespielt hat, kennt nur Mauer und Reihe (Stand 1) und sieht einmal «Neu: …»
       expect(s.hinweise).toEqual({ korb: false, ersteFahrt: false, spiele: 1 });
     }
@@ -324,12 +327,14 @@ describe("AK-13.4 Offene Fahrt", () => {
     save(st, m);
     expect(load(m).fluss.offen).toBe("R");
   });
-  it("AK-13.4: Zurücksetzen leert Korb, Zähler, offene Fahrt und Merker, das Tempo bleibt (T-13.4.5)", () => {
-    const st = validateV3(JSON.parse(v3()))!;
+  // Ticket 38: der Vergleich bekommt «kindTempo» (wird leer, Entscheid von Michael 20.12.2026; AK-38.14, T-38.14.12)
+  it("AK-13.4: Zurücksetzen leert Korb, Zähler, offene Fahrt und Merker, das Tempo bleibt (T-13.4.5), Wahl des Kindes leer nach AK-38.14 (Ticket #38)", () => {
+    const st = validateV3(JSON.parse(v3({ fluss: { fahrten: 3, frueh: 1, gegessen: 12, entdeckt: 30, gezaehlt: 2, gezaehltRichtig: 1, offen: "R", tempo: "flott", kindTempo: "normal" } })))!;
+    expect(st.fluss.kindTempo).toBe("normal");
     const r = Store.zuruecksetzen(st);
     expect(r.fish).toBe(0);
     expect(r.futter).toBe(0);
-    expect(r.fluss).toEqual({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo: "flott" });
+    expect(r.fluss).toEqual({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo: "flott", kindTempo: "" });
     // Ticket 17: nach dem Zurücksetzen kein Satz «Neu: …» (wie ein neues Kind)
     expect(r.hinweise).toEqual({ korb: false, ersteFahrt: false, spiele: NEUESTER_STAND });
     expect(r.M.station).toBe("1a");
@@ -338,14 +343,20 @@ describe("AK-13.4 Offene Fahrt", () => {
 });
 
 describe("AK-13.14 Elternseite: Kennzahlen und Tempo", () => {
-  it("AK-13.14: Tempo gemütlich, normal, flott; Standard normal; weniger Bewegung macht gemütlich nur ohne Wahl", () => {
+  // Ticket 38: tempoWirksam entfällt. Das Tempo der Eltern ist das höchste Tier (hoechstTier), die Vorwahl kommt aus tierVorwahl.
+  it("AK-13.14: Tempo gemütlich, normal, flott; Standard normal; weniger Bewegung macht gemütlich nur ohne Wahl, abgelöst durch AK-38.2 und AK-38.3 (Ticket #38)", () => {
     expect(Store.TEMPI).toEqual(["gemuetlich", "normal", "flott"]);
-    expect(Store.tempoWirksam("", false)).toBe("normal");
-    expect(Store.tempoWirksam("", true)).toBe("gemuetlich");
-    expect(Store.tempoWirksam("flott", true)).toBe("flott");
-    expect(Store.tempoWirksam("normal", true)).toBe("normal");
+    expect("tempoWirksam" in Store).toBe(false);
+    // ohne Wahl der Eltern sind alle drei Tiere erlaubt; vorgewählt ist der Otter, bei weniger Bewegung die Schildkröte
+    expect(Store.hoechstTier("")).toBe("flott");
+    expect(Store.tierVorwahl("", Store.hoechstTier(""), false)).toBe("normal");
+    expect(Store.tierVorwahl("", Store.hoechstTier(""), true)).toBe("gemuetlich");
+    // die Wahl der Eltern begrenzt nur noch das Tier; ein festes Tempo gibt es nicht mehr
+    expect(Store.tierVorwahl("", "flott", true)).toBe("gemuetlich");
+    expect(Store.tierVorwahl("flott", "normal", true)).toBe("normal");
   });
-  it("AK-13.14: das Tempo wird gespeichert, Kennzahlen zählen richtig", () => {
+  // Ticket 38: der Vergleich des Blocks «fluss» bekommt «kindTempo» (T-38.13.7, T-38.14.8)
+  it("AK-13.14: das Tempo wird gespeichert, Kennzahlen zählen richtig, mit «kindTempo» nach AK-38.14 (Ticket #38)", () => {
     const m = mem();
     let st = emptyState();
     st.fluss = { ...st.fluss, tempo: "gemuetlich" };
@@ -354,20 +365,21 @@ describe("AK-13.14 Elternseite: Kennzahlen und Tempo", () => {
     st.fluss = Store.gezaehlt(Store.gezaehlt(st.fluss, true), false);
     save(st, m);
     const l = load(m);
-    expect(l.fluss).toEqual({ fahrten: 2, frueh: 1, gegessen: 0, entdeckt: 13, gezaehlt: 2, gezaehltRichtig: 1, offen: "", tempo: "gemuetlich" });
+    expect(l.fluss).toEqual({ fahrten: 2, frueh: 1, gegessen: 0, entdeckt: 13, gezaehlt: 2, gezaehltRichtig: 1, offen: "", tempo: "gemuetlich", kindTempo: "" });
   });
 });
 
 describe("AK-13.17 Datenschutz: nur Zahlen und Ja/Nein", () => {
-  it("AK-13.17: gespeicherter v3-Stand nach Fahrten: nur Zahlen, Ja/Nein und kurze Kennungen, kein Datum, kein Seed (T-13.17.1)", () => {
+  // Ticket 38: die Schleife kennt «kindTempo» (eine von vier kurzen Kennungen, T-38.15.2)
+  it("AK-13.17: gespeicherter v3-Stand nach Fahrten: nur Zahlen, Ja/Nein und kurze Kennungen, kein Datum, kein Seed (T-13.17.1), mit «kindTempo» nach AK-38.15 (Ticket #38)", () => {
     const m = mem();
     let st = emptyState(); st = Store.fischeVerdienen(st, 9); st.fluss = Store.fahrtOeffnen(st.fluss, "M");
-    st.fluss = Store.fahrtBeginnt(st.fluss); st = Store.abschnittGegessen(st); st.fluss = Store.fahrtEnde(st.fluss, 6, false);
+    st.fluss = Store.fahrtBeginnt(st.fluss, "flott"); st = Store.abschnittGegessen(st); st.fluss = Store.fahrtEnde(st.fluss, 6, false);
     save(st, m);
     const raw = JSON.parse(m.data[KEY_V3]);
     for (const [k, v] of Object.entries(raw.fluss)) {
       if (k === "offen") expect(["", "M", "R", "H", "K"]).toContain(v);
-      else if (k === "tempo") expect(["", "gemuetlich", "normal", "flott"]).toContain(v);
+      else if (k === "tempo" || k === "kindTempo") expect(["", "gemuetlich", "normal", "flott"]).toContain(v);
       else expect(typeof v).toBe("number");
     }
     // Ticket 17: der Merker «spiele» ist eine kleine Zahl (Stand des Registers), sonst nur Ja/Nein
@@ -409,10 +421,11 @@ describe("AK-39.8 Merker «Otter-Spiel offen»", () => {
 });
 
 describe("AK-39.9 Speicher Version 3, additiv", () => {
-  it("AK-39.9: Probe P3 lädt ohne Verlust, Merker bleibt offen, «muschel» leer (T-39.9.1)", () => {
+  // Ticket 38: im Block «fluss» kommt «kindTempo» leer dazu, sonst gleich (AK-38.14, T-38.14.3)
+  it("AK-39.9: Probe P3 lädt ohne Verlust, Merker bleibt offen, «muschel» leer (T-39.9.1), «kindTempo» leer nach AK-38.14 (Ticket #38)", () => {
     const roh = JSON.parse(P3);
     const s = load(mem({ [KEY_V3]: P3 }));
-    for (const k of Object.keys(roh)) expect(s[k as keyof State], k).toEqual(roh[k]);
+    for (const k of Object.keys(roh)) expect(s[k as keyof State], k).toEqual(k === "fluss" ? { ...roh.fluss, kindTempo: "" } : roh[k]);
     expect(s.fluss.offen).toBe("M");
     expect(s.muschel).toEqual({ spiele: 0, frueh: 0, gegessen: 0 });
   });
@@ -498,14 +511,15 @@ describe("AK-39.9 Speicher Version 3, additiv", () => {
     expect(Store.zuruecksetzen(st).muschel).toEqual({ spiele: 0, frueh: 0, gegessen: 0 });
     expect(Store.zuruecksetzen(st).fluss.tempo).toBe("flott");
   });
-  it("AK-39.9: Rückschritt (bekannte Grenze): ein Stand mit «muschel» bleibt für eine ältere Fassung gültig; nur «muschel» fiele weg (T-39.9.11)", () => {
+  // Ticket 38: der gespeicherte Block «fluss» hat zusätzlich «kindTempo» (leer); eine ältere Fassung verwirft es (T-38.14.13)
+  it("AK-39.9: Rückschritt (bekannte Grenze): ein Stand mit «muschel» bleibt für eine ältere Fassung gültig; nur «muschel» fiele weg (T-39.9.11), mit «kindTempo» nach AK-38.14 (Ticket #38)", () => {
     // Die Bereinigung von main 3e65f3e ist hier nicht ladbar; geprüft wird, was sie liest: Version 3, alle alten Felder in alter Form.
     // Im Prüflauf der Sitzung wurde der Stand zusätzlich mit storage.ts von main geladen (Korb, Fische und Fortschritt gleich).
     const m = mem({ [KEY_V3]: P3 });
     let st = load(m); st = Store.sucheBeginnt(st); save(st, m);
     const raw = JSON.parse(m.data[KEY_V3]);
     const { muschel: _m, ...alt } = raw;
-    expect(alt).toEqual({ ...JSON.parse(P3), fluss: { ...JSON.parse(P3).fluss, offen: "" } });
+    expect(alt).toEqual({ ...JSON.parse(P3), fluss: { ...JSON.parse(P3).fluss, offen: "", kindTempo: "" } });
     expect(validateV3(alt)!.futter).toBe(7);
   });
 });

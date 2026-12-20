@@ -318,23 +318,47 @@ describe("AK-39.5 Futter je Runde", () => {
 describe("AK-39.18 Flussfahrt und Bestehendes unverändert", () => {
   // Berechnet vor der ersten Änderung auf main 3e65f3e (T-39.18.1): Fahrpläne für 300 Seeds × 1 bis 5 Abschnitte × 3 Tempi
   // und 270 Fahrten mit festen Tipps (Ereignisse, Ende, entdeckte Fische, Buchung je Abschnitt).
+  // Ticket 38: Dieser Wert gilt nicht mehr, weil der Fisch (früher «flott») bewusst einen neuen Vorlauf und Abstand hat. Er bleibt hier
+  // stehen, damit der Test zeigt, dass er abgelöst ist (T-38.18.3); geprüft werden jetzt FLUSS_ALT und FLUSS_NEU (AK-38.18).
   const FLUSS_FINGERABDRUCK = { fahrplan: "f2f03c2f", ablauf: "81639e44" };
+  // Ticket 38, T-38.18.1: vor der ersten Änderung auf dem Stand b1f3600 (Zweig feature/38-flussfahrt-tempo, Muschelsuche) berechnet,
+  // nur Schildkröte und Otter, nur die Felder seed, abschnitte, dauer und reihen (ohne das neue Feld «steigt»)
+  const FLUSS_ALT = { fahrplan: "d77cf1d3", ablauf: "5cc7080a" };
+  // Ticket 38, T-38.18.2: nach dem Bau über alle drei Tiere, ohne und mit Anstieg, festgehalten
+  const FLUSS_NEU = { fahrplan: "ac0b94c4", ablauf: "d7edec15" };
   const fnv = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } return h.toString(16).padStart(8, "0"); };
   const seed = (k: number) => { const r = ZO.rngFrom("fluss-fp" + k); return Array.from({ length: 5 }, () => ALPHA[Math.floor(r() * ALPHA.length)]).join(""); };
-  it("AK-39.18: Fluss-Fingerabdruck gleich wie auf main 3e65f3e (T-39.18.1)", () => {
+  /** Fingerabdruck über Fahrpläne (nur seed, abschnitte, dauer, reihen) und den Ablauf mit festen Tipps. */
+  const abdruck = (tiere: readonly Store.Tempo[], anstiege: readonly boolean[]) => {
     let a = "";
-    for (let k = 0; k < 300; k++) for (let n = 1; n <= 5; n++) for (const t of Store.TEMPI) a += JSON.stringify(F.fahrplan(seed(k), n, t)) + ";";
+    for (let k = 0; k < 300; k++) for (let n = 1; n <= 5; n++) for (const t of tiere) for (const st of anstiege) { const p = F.fahrplan(seed(k), n, t, st); a += JSON.stringify([p.seed, p.abschnitte, p.dauer, p.reihen]) + ";"; }
     let b = "";
-    for (let k = 0; k < 30; k++) for (const korb of [1, 3, 7]) for (const t of Store.TEMPI) {
-      const f = F.neueFahrt(seed(k), korb, t)!;
-      let st = { futter: korb, fluss: Store.emptyFluss() };
+    for (let k = 0; k < 30; k++) for (const korb of [1, 3, 7]) for (const t of tiere) for (const st of anstiege) {
+      const f = F.neueFahrt(seed(k), korb, t, st)!;
+      let stand = { futter: korb, fluss: Store.emptyFluss() };
       for (let i = 0; i < 4000 && !f.ende; i++) {
         if (i % 23 === 0) F.tippen(f, ((i / 23) % 3) === 1 ? 1 : -1);
-        for (const e of F.schritt(f, 1 / 30)) { b += JSON.stringify(e); if (e.art === "abschnitt") st = Store.abschnittGegessen(st); }
+        for (const e of F.schritt(f, 1 / 30)) { b += JSON.stringify(e); if (e.art === "abschnitt") stand = Store.abschnittGegessen(stand); }
       }
-      b += "|" + f.ende + "," + f.entdeckt + "," + f.abschnitt + "," + st.futter + "," + st.fluss.gegessen + ";";
+      b += "|" + f.ende + "," + f.entdeckt + "," + f.abschnitt + "," + stand.futter + "," + stand.fluss.gegessen + (st ? "," + f.stufen.join("/") : "") + ";";
     }
-    expect({ fahrplan: fnv(a), ablauf: fnv(b) }).toEqual(FLUSS_FINGERABDRUCK);
+    return { fahrplan: fnv(a), ablauf: fnv(b) };
+  };
+  it("AK-39.18: Fluss-Fingerabdruck gleich wie auf main 3e65f3e (T-39.18.1), abgelöst durch AK-38.18 (Ticket #38): Schildkröte und Otter ohne Anstieg gleich wie vor Ticket 38", () => {
+    expect(abdruck(["gemuetlich", "normal"], [false])).toEqual(FLUSS_ALT);
+    // Standardwerte = bisheriges Verhalten: ohne Angaben der Otter ohne Anstieg (T-38.18.4)
+    expect(F.fahrplan(seed(1), 5)).toEqual(F.fahrplan(seed(1), 5, "normal", false));
+  });
+  it("AK-38.18: neuer Fingerabdruck über alle Tiere, ohne und mit Anstieg (T-38.18.2); der alte über drei Tempi ist abgelöst, der Fisch ändert sich bewusst (T-38.18.3)", () => {
+    expect(abdruck(Store.TEMPI, [false, true])).toEqual(FLUSS_NEU);
+    // die alte Rechnung (ganzer Fahrplan, drei Tempi) ergibt den Wert von main 3e65f3e nicht mehr
+    let alt = "";
+    for (let k = 0; k < 300; k++) for (let n = 1; n <= 5; n++) for (const t of Store.TEMPI) { const p = F.fahrplan(seed(k), n, t); alt += JSON.stringify({ seed: p.seed, abschnitte: p.abschnitte, tempo: p.tempo, dauer: p.dauer, reihen: p.reihen }) + ";"; }
+    expect(fnv(alt)).not.toBe(FLUSS_FINGERABDRUCK.fahrplan);
+    // Schildkröte und Otter allein sind gleich geblieben, also liegt der Unterschied beim Fisch
+    let fisch = 0;
+    for (let k = 0; k < 50; k++) if (JSON.stringify(F.fahrplan(seed(k), 5, "flott").reihen) !== JSON.stringify(F.fahrplan(seed(k), 5, "flott", true).reihen)) fisch++;
+    expect(fisch).toBeGreaterThan(0);
   });
 });
 

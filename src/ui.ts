@@ -43,7 +43,8 @@ import "./style.css";
     // Hilfe oder Werkzeug eben benutzt (Ticket 18, Nachbesserung): gilt nur für das nächste Zeichnen des Bretts
     brettFrisch: false,
     // Testmodus der Flussfahrt, nur über die Adresse …/#fluss (für Michael, kein Knopf für das Kind): nichts wird gebucht
-    flussTest: false, testTempo: null,
+    // Ticket 38: im Testmodus die letzte Wahl im Test (nur Arbeitsspeicher, nie gespeichert); leer = noch keine
+    flussTest: false, testTempo: "",
     // Nach dem Lösen, bevor das Fenster kommt (Ticket 31, Zauberquadrat: die Linien leuchten); null = nein. Hält das Fenster bereit.
     leuchten: null,
     // Muschelsuche (Ticket 39): Zähler der Elternseite; Fenster «Otter-Spiel» auf der Startseite; Testmodus nur über …/#muscheln;
@@ -67,7 +68,8 @@ import "./style.css";
     S.fish = v.fish; S.futter = v.futter;
   }
   const wenigerBewegung = () => !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const tempo = () => Store.tempoWirksam(S.fluss.tempo, wenigerBewegung());
+  // Ticket 38: vorgewähltes Tier (letzte Wahl, sonst Otter, bei weniger Bewegung Schildkröte, höchstens die Grenze der Eltern)
+  const tierVorwahl = (kind, hoechst) => Store.tierVorwahl(kind, hoechst, wenigerBewegung());
 
   const fmt = (d) => (d < 0 ? "−" : "+") + Math.abs(d);
   const stageOf = (f) => STAGES.reduce((s, th, i) => (f >= th ? i : s), 0);
@@ -103,7 +105,7 @@ import "./style.css";
       <path d="M62 100 H44 M62 106 L46 114 M138 100 H156 M138 106 L154 114" stroke="${dark}" stroke-width="2" stroke-linecap="round" opacity=".55"/>
       ${eyes}${brow}${mouth}${scarf}${glasses}${crown}</svg>`;
   }
-  const fishIcon = (s) => `<svg width="${s || 22}" height="${s || 22}" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16 Q14 3 24 14 L30 8 V24 L24 18 Q14 29 3 16Z" fill="#4FB0C6"/><circle cx="9" cy="14" r="1.8" fill="#fff"/></svg>`;
+  const fishIcon = (s) => `<svg width="${s || 22}" height="${s || 22}" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16 Q14 3 24 14 L30 8 V24 L24 18 Q14 29 3 16Z" fill="var(--sammelfisch)"/><circle cx="9" cy="14" r="1.8" fill="#fff"/></svg>`;
   const starIcon = (on) => `<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" fill="${on ? "#F4B942" : "#E3E7EF"}" stroke="${on ? "#C98A12" : "#C9CFDB"}" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
   const copyIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
   const checkIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
@@ -432,17 +434,10 @@ import "./style.css";
     if (!rows.length) return '<p class="small muted">Noch keine Aufgaben im neuen Pfad gelöst.</p>';
     return `<div style="overflow-x:auto"><table class="fe"><tr><th>Station</th><th>Aufgaben</th><th>Zehnerfehler</th><th>Knapp daneben</th><th>Zahlendreher</th><th>Andere</th></tr>${rows.join("")}</table></div>`;
   }
-  // Teil «Flussfahrt» im Kasten «Otter-Spiele» (Ticket 39 hat Korb, «Gegessen insgesamt» und Absatz in den Kopf verschoben;
-  // Ticket 38 baut diesen Teil um)
-  function flussElternHtml() {
-    const f = S.fluss, t = tempo();
-    const pills = [["gemuetlich", "gemütlich"], ["normal", "normal"], ["flott", "flott"]].map(([v, l]) => `<button class="pill${t === v ? " on" : ""}" style="flex:0 0 auto;padding:0 18px" data-act="tempo" data-v="${v}" aria-pressed="${t === v}">${l}</button>`).join("");
-    return `<div class="grid2" style="margin-top:10px"><div class="stat"><b>${f.fahrten}</b>Fahrten${f.frueh ? ` (davon ${f.frueh} früher beendet)` : ""}</div><div class="stat"><b>${f.gezaehlt ? `${f.gezaehltRichtig} von ${f.gezaehlt} richtig` : "0"}</b>Fische gezählt</div></div>
-      <b>Tempo</b><div class="seg" style="margin-top:6px">${pills}</div>`;
-  }
   // Kasten «Otter-Spiele» der Elternseite (Ticket 39): Kopf und Muschelsuche aus otterspiele.ts, dazwischen der Teil Flussfahrt
+  // (seit Ticket 38 ebenfalls aus otterspiele.ts: Kennzahlen und «Höchstes Tempo»)
   function otterElternHtml() {
-    return Otter.otterElternHtml({ futter: S.futter, flussGegessen: S.fluss.gegessen, muschel: S.muschel, flussTeil: flussElternHtml() });
+    return Otter.otterElternHtml({ futter: S.futter, flussGegessen: S.fluss.gegessen, muschel: S.muschel, flussTeil: Otter.flussElternTeil(S.fluss) });
   }
   // Schalter «Automatisch weiterkommen» (Ticket 20): ganzer Knopf, Zustand auch als Wort, mindestens 48 px
   function schalterHtml() {
@@ -519,10 +514,12 @@ import "./style.css";
     $app.innerHTML = '<div class="fluss noprint"></div>';
     window.scrollTo(0, 0);
     if (S.flussTest) { flussCtl = flussTestStarten(); return; }
+    // Ticket 38: Tiere bis zur Grenze der Eltern, Vorwahl aus der letzten Wahl des Kindes; gespeichert wird die Wahl erst mit «Los»
+    const hoechst = Store.hoechstTier(S.fluss.tempo);
     flussCtl = Fluss.starteFluss($app.firstChild, {
-      seed: ZO.newSeed(5), futter: S.futter, tempo: tempo(), wenigerBewegung: wenigerBewegung(),
+      seed: ZO.newSeed(5), futter: S.futter, hoechst, vorwahl: tierVorwahl(S.fluss.kindTempo, hoechst), steigt: !wenigerBewegung(), wenigerBewegung: wenigerBewegung(),
       ersteFahrt: !S.hinweise.ersteFahrt, geschenke: stageOf(S.fish), plitsch: (m, g) => otter(m, stageOf(S.fish), g),
-      onStart: () => { S.fluss = Store.fahrtBeginnt(S.fluss); S.hinweise.ersteFahrt = true; save(); },
+      onStart: (wahl) => { S.fluss = Store.fahrtBeginnt(S.fluss, wahl); S.hinweise.ersteFahrt = true; save(); },
       onAbschnitt: () => {
         const v = Store.abschnittGegessen({ futter: S.futter, fluss: S.fluss });
         const gegessen = v.fluss.gegessen - S.fluss.gegessen; // was die Buchung wirklich abgezogen hat
@@ -538,20 +535,22 @@ import "./style.css";
     });
   }
   // Testmodus (nur über …/#fluss, auf jedem Host): immer 5 Abschnitte, beliebig oft, bucht nichts (kein Futter, keine Zähler, keine
-  // offene Fahrt, keine Merker), damit der echte Ablauf daneben unverändert testbar bleibt.
+  // offene Fahrt, keine Merker), damit der echte Ablauf daneben unverändert testbar bleibt. Ticket 38: alle drei Tiere; vorgewählt
+  // ist zuerst der Otter (bei weniger Bewegung die Schildkröte), danach die letzte Wahl im Test. Die Wahl des Kindes wird weder
+  // gelesen noch geschrieben.
   function flussTestStarten() {
     let korb = 5;
     const neu = () => { const c = flussCtl; flussCtl = null; c?.stoppen(); $app.innerHTML = '<div class="fluss noprint"></div>'; flussCtl = flussTestStarten(); };
     const raus = () => { S.flussTest = false; if (location.hash === "#fluss") history.replaceState(null, "", location.pathname + location.search); };
     return Fluss.starteFluss($app.firstChild, {
-      seed: ZO.newSeed(5), futter: 5, tempo: S.testTempo || tempo(), wenigerBewegung: wenigerBewegung(),
+      seed: ZO.newSeed(5), futter: 5, hoechst: "flott", vorwahl: S.testTempo || tierVorwahl("", "flott"), steigt: !wenigerBewegung(), wenigerBewegung: wenigerBewegung(),
       ersteFahrt: true, geschenke: stageOf(S.fish), plitsch: (m, g) => otter(m, stageOf(S.fish), g),
-      onStart: () => {}, onAbschnitt: () => { korb = Math.max(0, korb - 1); return { korb, gegessen: 1 }; },
+      onStart: (t) => { S.testTempo = t; }, onAbschnitt: () => { korb = Math.max(0, korb - 1); return { korb, gegessen: 1 }; },
       onEnde: () => {}, onGezaehlt: () => {},
       onZurueck: () => { raus(); S.screen = "home"; render(); },
       onAufgaben: () => { raus(); startSession(S.flussSpiel); render(); },
       onStartseite: () => { raus(); S.screen = "home"; render(); },
-      test: { wiederText: "Nochmals fahren (Test)", onWieder: neu, onTempo: (t) => { S.testTempo = t; neu(); } },
+      test: { wiederText: "Nochmals fahren (Test)", onWieder: neu },
     });
   }
   function flussTestOeffnen() {
@@ -913,7 +912,7 @@ import "./style.css";
       case "reset0": S.confirmReset = false; break;
       case "reset2":
       {
-        // Fortschritt, Korb, Fahrten und Merker zurück; das Tempo der Eltern bleibt.
+        // Fortschritt, Korb, Fahrten und Merker zurück; das Tempo der Eltern bleibt, die Wahl des Kindes wird leer (Ticket 38).
         const st = Store.zuruecksetzen(Store.zustandAus(S));
         S.fish = st.fish; S.futter = st.futter; S.fluss = st.fluss; S.muschel = st.muschel; S.hinweise = st.hinweise;
         S.game = proTyp((t) => st[t]); S.stats = st.stats; S.eltSel = proTyp(() => "");

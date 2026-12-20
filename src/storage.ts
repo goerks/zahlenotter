@@ -11,7 +11,11 @@
    Ticket 39: die Zähler der Muschelsuche (`muschel`) kommen ebenso additiv dazu (Version 3, kein neuer Schlüssel, keine
    Migration); fehlt der Block oder ist er kaputt, ist er leer. Der Merker `fluss.offen` bleibt im Format gleich und bedeutet
    seither «ein Otter-Spiel ist offen» (Flussfahrt oder Muschelsuche). Gleiche bekannte Grenze: Eine ältere App verwirft
-   beim Speichern `muschel` (nur Zähler der Elternseite). Vom Brett der Muschelsuche wird nichts gespeichert. */
+   beim Speichern `muschel` (nur Zähler der Elternseite). Vom Brett der Muschelsuche wird nichts gespeichert.
+   Ticket 38: `fluss.kindTempo` (die letzte Wahl des Kindes vor «Los») kommt ebenso additiv dazu (Version 3, kein neuer Schlüssel);
+   fehlt es oder ist es ungültig, ist es leer («noch nie gewählt»). `fluss.tempo` behält seine Werte und bedeutet seither «höchstes
+   Tier, das die Eltern erlauben»; es wird nicht umgeschrieben, nur neu gelesen (`hoechstTier`). Gleiche bekannte Grenze: Eine ältere
+   App verwirft beim Speichern `kindTempo` (nur die Vorwahl). Zusammenstösse, Stufen, Zeiten und Seeds werden nie gespeichert. */
 import type { ErrorKind, Level, TaskType } from "./logic";
 import { STATIONS, TYPEN, standardStation, stationIndex } from "./logic";
 import { NEUESTER_STAND } from "./spiele";
@@ -53,7 +57,7 @@ export interface StateV2 {
   /** Zauberquadrat (Ticket 31); in älteren Ständen fehlt es und wird leer ergänzt (Station 2a) */
   Z: GameProgress;
 }
-/** Tempo der Flussfahrt (Elternseite). Leer = von den Eltern noch nicht gewählt. */
+/** Tier der Flussfahrt (Ticket 38; früher «Tempo»): Schildkröte = `gemuetlich`, Otter = `normal`, Fisch = `flott`, langsam nach schnell. */
 export type Tempo = "gemuetlich" | "normal" | "flott";
 export const TEMPI: Tempo[] = ["gemuetlich", "normal", "flott"];
 /** Spiel der Einheit, die ein Otter-Spiel geöffnet hat; leer = keines offen (Name aus Ticket 13, seit Ticket 39 für alle Otter-Spiele). */
@@ -72,8 +76,10 @@ export interface Fluss {
   gezaehltRichtig: number;
   /** höchstens ein offenes Otter-Spiel (Flussfahrt oder Muschelsuche, Ticket 39), sammelt sich nicht an */
   offen: OffeneFahrt;
-  /** Einstellung der Eltern; bleibt beim Zurücksetzen */
+  /** Einstellung der Eltern: das höchste Tier, das das Kind wählen kann (Ticket 38; leer = alle drei); bleibt beim Zurücksetzen */
   tempo: Tempo | "";
+  /** Ticket 38: die letzte Wahl des Kindes, gesetzt nur mit «Los»; leer = noch nie gewählt. Wird beim Zurücksetzen leer. */
+  kindTempo: Tempo | "";
 }
 /** Muschelsuche (Ticket 39): nur Zähler für die Elternseite. */
 export interface Muschel {
@@ -106,7 +112,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const proTyp = <T>(f: (t: TaskType) => T): Record<TaskType, T> => Object.fromEntries(TYPEN.map((t) => [t, f(t)])) as Record<TaskType, T>;
 export const emptyStats = (): Stats => ({ solved: proTyp(() => 0), errors: { zehner: 0, knapp: 0, dreher: 0, andere: 0 }, hints: 0 });
 export const emptyGame = (type: TaskType): GameProgress => ({ station: STATIONS[type][0].id, geschafft: [], results: [] });
-export const emptyFluss = (tempo: Tempo | "" = ""): Fluss => ({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo });
+export const emptyFluss = (tempo: Tempo | "" = ""): Fluss => ({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo, kindTempo: "" });
 export const emptyMuschel = (): Muschel => ({ spiele: 0, frueh: 0, gegessen: 0 });
 export const emptyHinweise = (): Hinweise => ({ korb: false, ersteFahrt: false, spiele: 1 });
 const emptyStateV2 = (): StateV2 => ({ version: 2, adaptive: true, fish: 0, stats: emptyStats(), baseUrl: "", ...proTyp(emptyGame) });
@@ -199,6 +205,8 @@ function cleanFluss(raw: unknown): Fluss {
   f.gezaehlt = num(raw.gezaehlt); f.gezaehltRichtig = Math.min(num(raw.gezaehltRichtig), f.gezaehlt);
   f.offen = TYPEN.includes(raw.offen as TaskType) ? (raw.offen as TaskType) : "";
   f.tempo = TEMPI.includes(raw.tempo as Tempo) ? (raw.tempo as Tempo) : "";
+  // Ticket 38: fehlt in jedem älteren Stand; fehlend oder ungültig ergibt leer
+  f.kindTempo = TEMPI.includes(raw.kindTempo as Tempo) ? (raw.kindTempo as Tempo) : "";
   return f;
 }
 /** Ganze Zahl ≥ 0, sonst 0 (negativ, Bruch, Text, fehlend). */
@@ -285,9 +293,11 @@ export function spielOeffnen(fluss: Fluss, spiel: TaskType): Fluss {
 /** Früherer Name (Ticket 13), bleibt als Alias. */
 export const fahrtOeffnen = spielOeffnen;
 
-/** «Los»: die Fahrt beginnt, die offene Fahrt ist damit gefahren. */
-export function fahrtBeginnt(fluss: Fluss): Fluss {
-  return { ...fluss, fahrten: fluss.fahrten + 1, offen: "" };
+/** «Los»: die Fahrt beginnt, die offene Fahrt ist damit gefahren. Ticket 38: `wahl` ist das gewählte Tier, wenn eine Wahl zu
+    sehen war (mindestens zwei Tiere); sonst (leer oder ungültig) bleibt die frühere Wahl stehen. */
+export function fahrtBeginnt(fluss: Fluss, wahl: Tempo | "" = ""): Fluss {
+  const kindTempo = TEMPI.includes(wahl as Tempo) ? (wahl as Tempo) : fluss.kindTempo;
+  return { ...fluss, fahrten: fluss.fahrten + 1, offen: "", kindTempo };
 }
 
 /** Ein Abschnitt ist beendet: Plitsch isst 1 Fisch aus dem Korb. Der Korb wird nie negativ. */
@@ -324,9 +334,16 @@ export function gezaehlt(fluss: Fluss, richtig: boolean): Fluss {
   return { ...fluss, gezaehlt: fluss.gezaehlt + 1, gezaehltRichtig: fluss.gezaehltRichtig + (richtig ? 1 : 0) };
 }
 
-/** Wirksames Tempo: die Wahl der Eltern; ohne Wahl «gemütlich» bei weniger Bewegung, sonst «normal». */
-export function tempoWirksam(tempo: Tempo | "", wenigerBewegung: boolean): Tempo {
-  return tempo || (wenigerBewegung ? "gemuetlich" : "normal");
+/** Ticket 38 (ersetzt das frühere «wirksame Tempo»): das höchste Tier, das die Eltern erlauben. Leer oder ungültig = alle drei (Fisch). */
+export function hoechstTier(tempo: unknown): Tempo {
+  return TEMPI.includes(tempo as Tempo) ? (tempo as Tempo) : "flott";
+}
+/** Ticket 38: vorgewähltes Tier im Startfenster: die letzte Wahl des Kindes; ohne frühere Wahl der Otter, bei «Bewegung reduzieren»
+    die Schildkröte; liegt die Wahl über der Grenze der Eltern, das schnellste erlaubte Tier. Der gespeicherte Wert bleibt unberührt. */
+export function tierVorwahl(kindTempo: unknown, hoechst: unknown, wenigerBewegung: boolean): Tempo {
+  const grenze = hoechstTier(hoechst);
+  const wahl: Tempo = TEMPI.includes(kindTempo as Tempo) ? (kindTempo as Tempo) : wenigerBewegung ? "gemuetlich" : "normal";
+  return TEMPI.indexOf(wahl) > TEMPI.indexOf(grenze) ? grenze : wahl;
 }
 
 /** Der Zustand der Oberfläche, aus dem der Speicherstand gebaut wird. */
@@ -343,7 +360,8 @@ export function zustandAus(S: UiZustand): State {
 }
 
 /** Elternseite «Fortschritt zurücksetzen»: Fortschritt, Korb, Fahrten, Suchen (Ticket 39) und Merker auf Anfang.
-    Das Tempo ist eine Einstellung der Eltern und bleibt, ebenso «Automatisch weiterkommen» und die Adresse. */
+    Das Tempo ist eine Einstellung der Eltern und bleibt, ebenso «Automatisch weiterkommen» und die Adresse. Die Wahl des Kindes
+    (`kindTempo`) wird leer (Ticket 38, Entscheid von Michael 20.12.2026). */
 export function zuruecksetzen(st: State): State {
   const e = emptyState();
   return { ...e, adaptive: st.adaptive, baseUrl: st.baseUrl, fluss: emptyFluss(st.fluss.tempo) };
