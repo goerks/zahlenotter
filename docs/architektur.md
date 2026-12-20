@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3db7ce7), Ticket 5 (Hilfen nur auf Anfrage), Ticket 20 (Startbildschirm, Stand 87d3133) Ticket 17 (Hunderter-Puzzle, gemergt als 0e41259) Ticket 18 (Otter-Kiosk, gemergt als 70ad5ae), Ticket 24 (Pfeiltasten ↑/↓, gemergt als 2e74a78), Ticket 28 (Blätter ohne doppelte Aufgaben, gemergt als bd16445) Ticket 19 (Otter-Uhr, PR 30), Ticket 31 (Zauberquadrat, gemergt als b6dfefe) und Ticket 33 (Ziffernleiste, Zweig `feature/33-ziffernleiste`, PR 37, Stand 913807d). Diese Datei beschreibt, was im Code steht, nicht Pläne.
+Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3db7ce7), Ticket 5 (Hilfen nur auf Anfrage), Ticket 20 (Startbildschirm, Stand 87d3133) Ticket 17 (Hunderter-Puzzle, gemergt als 0e41259) Ticket 18 (Otter-Kiosk, gemergt als 70ad5ae), Ticket 24 (Pfeiltasten ↑/↓, gemergt als 2e74a78), Ticket 28 (Blätter ohne doppelte Aufgaben, gemergt als bd16445) Ticket 19 (Otter-Uhr, PR 30), Ticket 31 (Zauberquadrat, gemergt als b6dfefe) und Ticket 33 (Ziffernleiste, Zweig `feature/33-ziffernleiste`, PR 37, Stand 913807d). Diese Datei beschreibt, was im Code steht, nicht Pläne. Einzige Ausnahme: der Abschnitt zu Ticket 38 ist ein Entwurf vor der Freigabe und so überschrieben.
 
 ## Module
 
@@ -203,6 +203,125 @@ Die Abschnitte dauern auf jeder Stufe 18 s. Ohne Wahl der Eltern gilt «normal»
 **Testanker** (für Browserprüfungen in der Sitzung): am Wurzelelement `.fluss` die Attribute `data-zustand` (`bereit`, `faehrt`, `pause`, `ende`), `data-spur` (0 bis 2) und `data-abschnitt`; Knöpfe mit `data-fl` (`links` bzw. `pause` in der Leiste, `los`, `weiter`, `fertig`, `zahl`, `aufgaben`, `start`, im Testmodus `tempo` und `wieder`); `window.__ZO_APP.fahrt()` liefert die laufende Fahrt. Der Vorlesebereich (`aria-live="polite"`) sagt «Abschnitt n von m» und Plitschs Sätze.
 
 **Tests:** `tests/storage.test.ts` (Version 3, Kette, alte Schlüssel, Bereinigung, Verdienen, offene Fahrt, Zurücksetzen, Tempo, nur Zahlen gespeichert), `tests/fluss.test.ts` (Invarianten, Löser, Bildrate, Teilschritte, Sicherung auch bei wenigen Bildern, Dichte, Futter, Zählfrage, keine Netzwerkzugriffe, keine neue Abhängigkeit), `tests/fluss-ui.test.ts` (Texte, Steuerung, Pause, Bedienhilfen, Spielfeld-Grösse mit Rückfall, Vorlauf im Bild, Testmodus über `#fluss`, Bewegung von Plitsch, Zusammenstoss) und `tests/design.test.ts` (Farbvariablen, Tippziele, Natel-Block, nicht drucken).
+
+## Flussfahrt: Tempo wählbar und automatisch schneller (Ticket 38, Entwurf vom 20. Dezember 2026, noch nicht gebaut)
+
+**Dieser Abschnitt ist ein Entwurf vor der Freigabe.** Er beschreibt, was gebaut werden soll, nicht was im Code steht; nach dem Bau wird er nachgeführt. Grundlage: Michaels Entscheide vom 16. und 17. Dezember 2026 im Ticket, Vorschlag der Pädagogin, Detail-Design der UX. Gebaut wird auf dem Stand von Ticket 39 (Muschelsuche, PR 40).
+
+**Kurz:** Das Kind wählt vor «Los» ein Tier (Schildkröte, Otter, Fisch). Die Eltern legen das höchste Tier fest. Ab Abschnitt 2 wird der Fluss je Abschnitt eine halbe Stufe schneller, höchstens eine Stufe über der Wahl; nach Zusammenstössen bleibt er stehen oder geht eine halbe Stufe zurück. Bei «Bewegung reduzieren» gibt es keinen Anstieg.
+
+### Module und Schnitt
+
+| Datei | Änderung |
+|---|---|
+| `src/fluss.ts` | Tempomodell (Stufen, Werte, Regel an der Abschnittsgrenze), Fahrplan mit geplantem Anstieg, Vorlauf je Reihe, Weg des Ufers. Bleibt rein, ohne DOM |
+| `src/fluss-ui.ts` | Tierwahl im Startfenster (reine Funktionen für Text und HTML, dazu Klick und Tasten), Zeichnen mit Vorlauf je Reihe, Ufer und Wellen mit dem Tempo des Flusses, Bugwelle, drei Tierbilder (`tierBild`) |
+| `src/storage.ts` | neues Feld `fluss.kindTempo`, `cleanFluss`, `fahrtBeginnt(fluss, wahl)`, `hoechstTier`, `tierVorwahl`; `tempoWirksam` entfällt |
+| `src/otterspiele.ts` | der Teil «Flussfahrt» der Elternseite zieht aus `ui.ts` hierher (`flussElternTeil`, getypt, reiner HTML-Text; in `ElternDaten` schon so vorgesehen) |
+| `src/ui.ts` | nur Verdrahtung: Optionen an `starteFluss`, `onStart(wahl)`, Testmodus; `flussElternHtml` und `tempo()` entfallen |
+| `src/style.css` | Baustein `.tier` und Tokens aus dem Detail-Design, Klasse statt fester Stile für die Pillen |
+
+Kein neues Modul, keine neue Abhängigkeit, kein neuer Schritt in der Pipeline. Die Namen im Speicher bleiben: **Schildkröte = `gemuetlich`, Otter = `normal`, Fisch = `flott`** (Typ `Tempo`); nur die Beschriftung ändert sich.
+
+### Tempomodell
+
+**Stufe:** Jedes Tier hat ein Grundtempo und ein Höchsttempo (eine Stufe darüber). Dazwischen liegt die halbe Stufe als Mittelwert. Der **Versatz** `h` ist 0, ½ oder 1.
+
+| Tier (`Tempo`) | Vorlauf `SICHT` bei h = 0 / ½ / 1 | Mindestabstand `ABSTAND` bei h = 0 / ½ / 1 |
+|---|---|---|
+| Schildkröte (`gemuetlich`) | 3,8 / 3,55 / 3,3 s | 1,8 / 1,6 / 1,4 s |
+| Otter (`normal`) | 3,3 / 3,15 / 3,0 s | 1,4 / 1,3 / 1,2 s |
+| Fisch (`flott`) | 2,8 / 2,65 / 2,5 s | 1,1 / 1,05 / 1,0 s |
+
+- `SICHT` und `ABSTAND` bleiben `Record<Tempo, number>` mit den Grundwerten (neu Fisch 2,8 und 1,1; bisher 3,0 und 1,2), dazu `SICHT_HOECHST` und `ABSTAND_HOECHST`. `sichtFuer(tier, h)` und `abstandFuer(tier, h)` liefern den Wert (halbe Stufe = Mittelwert, auf 3 Stellen gerundet).
+- **`MIN_SICHT` sinkt von 3 auf 2,5 s** (Entscheid von Michael). Neu `MIN_ABSTAND` = 1,0 s als Wächter.
+- Die Sichtwerte sind von Michael entschieden. Die Abstände für den Fisch (1,1 bis 1,0 s) sind ein Vorschlag des Architekten im gleichen Verhältnis wie bisher (Abstand etwa 40 % des Vorlaufs); Rückfrage 2.
+- Unverändert: Abschnitt 18 s, höchstens 5 Abschnitte, letzte 3 s frei, erster Abschnitt ruhig (Abstand ab 2,5 s, ein Hindernis je Reihe), erste Reihe nach 4,2 bis 5,0 s, höchstens 20 Fische, 1 Fisch aus dem Korb je Abschnitt.
+
+**Regel an der Abschnittsgrenze** (`naechsteStufe(h, stoesse, steigt)`, rein): Am Ende von Abschnitt k (nicht am Ziel) zählt die Fahrt die Zusammenstösse dieses Abschnitts.
+
+| Zusammenstösse im Abschnitt | nächster Versatz |
+|---|---|
+| 0 | h + ½, höchstens 1 |
+| 1 | h bleibt |
+| 2 oder mehr | h − ½, nie unter 0 (Frustgrenze der Pädagogin) |
+
+Ohne Zusammenstoss ergibt das die Folge 0, ½, 1, 1, 1. Bei `steigt = false` («Bewegung reduzieren») bleibt h immer 0. Die Grenze der Eltern spielt hier keine Rolle: sie begrenzt nur das Tier. Die bisherige Reaktion auf einen Zusammenstoss bleibt daneben unverändert (2 s mit Faktor 0,6, 1 s Schonzeit, Dichte −0,05 bis 0,7).
+
+**Kein neuer Zähler:** Die Zahl kommt aus dem bestehenden Feld `getroffen` (Reihen des Abschnitts, deren Index darin steht). Die Fahrt bekommt nur `stufen: number[]` (Versatz je Zone, `stufen[0] = 0`). Beides lebt nur im Arbeitsspeicher der Fahrt.
+
+**Zonen: eine sichtbare Reihe wechselt ihr Tempo nie.** Der Vorlauf gehört zur Reihe, nicht zum Bild: Jede Reihe gleitet vom Erscheinen bis zu Plitsch mit ihrem eigenen, festen Vorlauf.
+- `EINPLAN_S` = 4,5 s. Zone einer Reihe: `zoneVon(t) = max(0, floor((t − EINPLAN_S) / ABSCHNITT_S))`. Zone 0 reicht bis 22,5 s, Zone 1 bis 40,5 s und so weiter.
+- Der Versatz der Zone z wird an der Grenze `18 · z` festgelegt. Ihre Reihen erreichen Plitsch frühestens 4,5 s später und kommen frühestens 0,24 s nach der Grenze ins Bild (längster Zeichen-Vorlauf 3,8 s × 1,121 = 4,26 s, weil das Wasser höchstens 3/4 so breit wie hoch ist). Reihen, die an der Grenze schon zu sehen sind, gehören zur alten Zone und behalten ihren Vorlauf.
+- `sichtDerReihe(f, reihe)` = `sichtFuer(tier, f.stufen[zoneVon(reihe.t)])`. `sichtbar(f, faktor, …)` rechnet je Reihe mit ihrem Vorlauf und gibt ihn mit zurück; `reiheY(vor, sicht, yP)` bleibt.
+- Eine spätere Reihe überholt eine frühere vor Plitsch nie (sie ist höchstens schneller, kommt aber später an; rechnerisch gezeigt, Test über alle Stufenfolgen).
+- Die Wirkung für das Kind: Das neue Tempo ist 1 bis 2 s nach der Grenze an den neuen Reihen zu sehen.
+
+**Ufer, Wellen, Bugwelle** (Detail-Design 2.): Das Bildtempo ist `1 / SICHT` der Stufe des laufenden Abschnitts, ab der Grenze über `UEBERGANG_S` = 2 s linear überblendet. `uferWeg(f)` rechnet den zurückgelegten Weg in geschlossener Form aus Spielzeit und `stufen` (keine aufsummierte Grösse, also ohne Sprung, unabhängig von der Bildrate, steht in der Pause). `bildStufe(f)` (0 bis 1, überblendet) steuert Wellenlänge (14 bis 24 px), Deckkraft (0,35 bis 0,45) und Länge der Bugwelle. Heute läuft das Ufer fest mit `f.t * H * 0.2`; neu ist es beim Otter im Grundtempo 0,74 / 3,3 = 0,224 Bildhöhen je Sekunde, also fast gleich. In den ersten 4,5 s nach einer Grenze sind alte Reihen bis etwa 7 % langsamer als das Ufer; sonst genau gleich schnell.
+
+**«Bewegung reduzieren»:** `steigt = false`: kein Anstieg, Fahrplan mit dem Grundabstand, die Wahl gilt die ganze Fahrt. Wasser und Ufer stehen wie bisher, keine Bugwelle. Der Satz «Unterwegs wird der Fluss etwas schneller.» erscheint dann nicht (er wäre falsch; Hinweis an UX).
+
+### Determinismus
+
+- **Fahrplan = Seed + Abschnitte + Tier + `steigt`**, vor der Fahrt vollständig bekannt: `fahrplan(seed, abschnitte, tier = "normal", steigt = false)`. Zufall weiter aus `rngFrom("F:" + seed + ":" + tier)`, gleicher Verbrauch je Reihe. Neu ist nur der Abstand: nach einer Reihe gilt `abstandFuer(tier, planStufe(zone))` ihrer Zone, mit `planStufe(z) = steigt ? min(1, z / 2) : 0`. Der Fahrplan ist also für den Verlauf **ohne Zusammenstoss** geplant.
+- **Vom Verlauf der Fahrt hängt nur ab:** der Vorlauf je Zone (`stufen`) und wie bisher die Dichte. Beides ändert nie, welche Spuren gesperrt sind oder wann eine Reihe ankommt. Darum gelten die Invarianten für jeden Verlauf: höchstens 2 von 3 Spuren gesperrt (**immer eine Spur frei**), **ein Spurwechsel je Reihe reicht** bei jeder Dichte, Fische nur auf freien Spuren.
+- **Bewusste Vereinfachung:** Geht das Tempo nach Zusammenstössen zurück, fliesst der Fluss langsamer und die Dichte ist schon gesunken (2 Zusammenstösse = 10 % weniger Reihen, mehr als der Unterschied einer halben Stufe im Abstand), aber die Mindestabstände werden nicht neu geplant. Verworfen: Fahrplan je Zone erst zur Laufzeit erzeugen (Fahrplan wäre nicht mehr im Voraus prüfbar, grösserer Umbau). Rückfrage 1.
+- Gleiche Tipps ergeben dieselbe Stufenfolge, unabhängig von der Bildrate (Entscheid nur an Ereignissen in Spielzeit). Kein `Math.random`, keine Uhrzeit.
+- **Standardwerte = bisheriges Verhalten:** `steigt = false` und die Tiere Schildkröte und Otter ergeben bitgleich die Reihen von heute. Der Fisch ändert sich bewusst (neuer Abstand). Seeds werden nicht gespeichert und nicht als Code gezeigt; es gibt keine alten Fahrten, die gleich bleiben müssten.
+
+### Oberfläche (technisch)
+
+- **`FlussOptionen`:** `tempo` entfällt; neu `hoechst: Tempo`, `vorwahl: Tempo`, `steigt: boolean`; `onStart(wahl: Tempo | "")` meldet das gewählte Tier (`""`, wenn keine Wahl gezeigt wurde). `test` behält `wiederText` und `onWieder`; `onTempo` entfällt.
+- **Fahrt:** Sie wird wie heute beim Start gebaut (mit der Vorwahl) und bei jedem Antippen eines Tiers aus demselben Seed neu gebaut (rein, billig). Die Zahl der Abschnitte hängt nicht vom Tier ab, die Punkte in der Leiste bleiben.
+- **Reine Funktionen in `fluss-ui.ts`** (in Vitest prüfbar): `erlaubteTiere(hoechst)`, `tempoSatz(anzahl, steigt)`, `tierWahlHtml(tiere, gewaehlt)` mit `data-fl="tier"`, `data-v`, `aria-pressed`, Name «Otter, Taste 2». Antippen wählt nur (Klassen und `aria-pressed` werden gesetzt, das Fenster wird nicht neu gezeichnet, der Fokus bleibt).
+- **Tasten im Zustand `bereit`:** 1 bis 3 und Pfeil links und rechts wählen; Enter oder Leertaste auf «Los» startet.
+- **Elternseite:** `flussElternTeil` in `otterspiele.ts` mit Überschrift «Höchstes Tempo», Pillen mit Tierbild, Hinweis, `aria-labelledby` und `aria-describedby`; Aktion `data-act="tempo"` bleibt. Gewählt ist die Pille von `hoechstTier(fluss.tempo)`.
+- **Testmodus `#fluss`:** die normale Tierwahl mit allen drei Tieren (`hoechst = "flott"`), Zeile «Testfahrt: nichts wird gespeichert» bleibt, die eigene Tempo-Reihe entfällt. Die Wahl lebt nur in `S.testTempo` und bleibt für «Nochmals fahren (Test)». Es wird weiter nichts gebucht und nichts gespeichert.
+- **Testanker:** `data-tier` (Wahl) und `data-stufe` (Versatz) am Wurzelelement `.fluss`, nicht sichtbar.
+
+### Datenformat
+
+**Speicher bleibt Version 3, Schlüssel `zahlenotter.v3`** (additiv wie H, K, U, Z und `muschel`). Begründung: Ein neuer Schlüssel würde einer älteren App den ganzen Fortschritt nach dem Update verbergen; hier kommt ein Feld dazu, und die Werte von `fluss.tempo` bleiben dieselben.
+
+| Feld | Bedeutung |
+|---|---|
+| `fluss.kindTempo` (neu) | `""` (noch nie gewählt), `"gemuetlich"`, `"normal"`, `"flott"`: letzte Wahl des Kindes, gesetzt nur mit «Los» |
+| `fluss.tempo` (neue Bedeutung) | höchstes Tier, das die Eltern erlauben. Gleiche Werte wie bisher: `"gemuetlich"` = nur Schildkröte, `"normal"` = Schildkröte und Otter, `"flott"` oder `""` = alle drei |
+
+- **Migration = Ergänzung beim Laden:** `cleanFluss` setzt ein fehlendes oder ungültiges `kindTempo` auf `""`. `fluss.tempo` wird nicht umgeschrieben; `hoechstTier(tempo) = tempo || "flott"` deutet es. `""` bleibt «Eltern haben nie gewählt».
+- **Vorwahl:** `tierVorwahl(kindTempo, hoechst, wenigerBewegung)`: die letzte Wahl, sonst Otter, bei «Bewegung reduzieren» Schildkröte; liegt sie über der Grenze, das schnellste erlaubte Tier.
+- **Schreiben:** `fahrtBeginnt(fluss, wahl = "")` setzt `kindTempo` nur, wenn eine Wahl gezeigt wurde (mindestens zwei Tiere). Antippen und «Zurück» speichern nichts. Bei Grenze «Schildkröte» bleibt die frühere Wahl stehen und gilt wieder, wenn die Eltern die Grenze heben.
+- **Zurücksetzen:** `fluss.tempo` bleibt (Einstellung der Eltern), `kindTempo` wird leer (Rückfrage 3).
+- **Ältere App (vor Ticket 38):** liest den Stand weiter, versteht `fluss.tempo` als festes Tempo wie früher und verwirft beim Speichern `kindTempo` (nur die Vorwahl geht verloren, nur bei einem Rückschritt der App). Gleiche bekannte Grenze wie bei `muschel`.
+- **Ohne Speicher:** Die Wahl gilt für die Fahrt, die Vorwahl ist beim nächsten Mal wieder der Otter.
+- **Tests mit altem Stand (Regel 1):** ein echter v3-Stand vom Stand Ticket 39 ohne `kindTempo` als feste Probe (alles gleich, `kindTempo` leer, Eltern-Tempo gleich), dazu v2 und v1 über die Kette, kaputte Werte, Rundreise, alte Schlüssel Byte für Byte, fehlender und werfender Speicher.
+
+### Datenschutz
+
+Gespeichert wird genau ein neuer Wert, lokal: die letzte Wahl des Kindes als eine von vier kurzen Kennungen. Zusammenstösse, Stufen, Zeiten und Seeds werden nie gespeichert und verlassen `fluss.ts` nicht (`onEnde` meldet weiter nur `entdeckt` und `frueh`). Keine Übertragung, keine neue Abhängigkeit, die drei Tierbilder sind SVG im Code.
+
+### Wirkung auf bestehende Tests und Kriterien
+
+| Bestehend | Wirkung |
+|---|---|
+| AK-13.9 «das Tempo steigt nie» | abgelöst durch AK-38.6, AK-38.7, AK-38.12. T-13.9.2 (kein Feld, das das Tempo erhöht) und der Satz dazu werden umgeschrieben; T-13.9.1 (Dichte), T-13.9.3 (kein Zähler der Zusammenstösse, weder Feld noch Anzeige) und T-13.9.4 bleiben wörtlich |
+| AK-13.7 «Vorlauf mindestens 3 s» (`fluss.test.ts`, `fluss-ui.test.ts`) | neu mindestens 2,5 s, für alle 9 Werte; die Tabelle `ABSTAND` im Test bekommt den neuen Fisch-Wert |
+| AK-13.14 `tempoWirksam` | abgelöst durch `hoechstTier` und `tierVorwahl` (AK-38.3, AK-38.13) |
+| AK-13.1, AK-13.4, AK-13.17 (`storage.test.ts`) und Proben in `kiosk`, `uhr`, `zauber`, `puzzle` | Vergleiche des Blocks `fluss` bekommen `kindTempo`; die Schleife «nur Zahlen und Kennungen» kennt das neue Feld |
+| AK-39.18 Fluss-Fingerabdruck (`muschel.test.ts`) | abgelöst durch AK-38.18: vor der ersten Änderung wird ein Fingerabdruck nur über Schildkröte und Otter berechnet (Reihen und Ablauf); er bleibt mit `steigt = false` gleich. Der bisherige über drei Tempi fällt weg, ein neuer über alle Tiere mit und ohne Anstieg wird festgehalten |
+| AK-39.12 T-39.12.4 (Teil «Flussfahrt» wörtlich, drei feste Stile) | abgelöst durch AK-38.13 (der Test sagt selbst «#38 räumt sie auf») |
+| Testmodus `#fluss` (`fluss-ui.test.ts`) | `onStart: () => {}` wird `onStart: (t) => { S.testTempo = t; }`; weiter kein `save(`, kein `Store.`, kein `S.fluss =` |
+| AK-13.15 «stilles Wasser» | die geprüfte Zeile `const scroll = weniger ? 0 :` bleibt |
+
+### Zusammenspiel mit Ticket 39
+
+Gemeinsamer Korb, Preis, `fluss.offen`, Wahlkasten und Fenster «Otter-Spiel» bleiben unverändert; die Tierwahl kommt erst danach im Startfenster der Flussfahrt. `OTTER_SPIELE`, `preis` und `ELTERN_ABSATZ` ändern sich nicht (die Fahrt dauert weiter 90 s, Sicherung 120 s). `otterElternHtml` bekommt den Teil «Flussfahrt» neu aus `flussElternTeil` statt aus `ui.ts`. Die Muschelsuche ist nicht berührt.
+
+### Grösse, Risiko, offen
+
+**Grösse: mittel. Risiko: mittel.** Speicher: klein (ein additives Feld). Logik: mittel (Kern eines gut getesteten Moduls; die Standardwerte halten das bisherige Verhalten). Spielgefühl: nur mit dem Kind prüfbar. Typcheck, Tests und Build prüft in der Cloud-Sitzung nur die Pipeline.
+
+**Handprüfungen (echtes iPad, mit dem Kind):** H-38.1 Fisch mit 2,5 s Vorlauf und 1,0 s Abstand: machbar oder wildes Tippen? H-38.2 Merkt sie das schnellere Wasser, ohne Stress? H-38.3 Wirkt der Übergang an der Abschnittsgrenze ruhig (keine Reihe ruckt)? H-38.4 Tierknöpfe mit dem Finger, Hochformat, Safari-Leisten. H-38.5 Wählt sie immer den Fisch, stösst sie oft an? H-38.6 Abschnitt 1 mit dem Fisch zu lang ruhig (spätere Frage der Pädagogin)? H-38.7 «Bewegung reduzieren» am Gerät.
 
 ## Startseite (Ticket 20)
 
@@ -577,6 +696,9 @@ Neue Spiele hängen sich über zwei getypte Register ein, statt neue Weichen in 
 | 9. Dezember 2026 | Ziffernleiste: eigenes reines Modul `src/leiste.ts`; Leiste als letztes Kind der Bildschirm-Hülle in `#app` (ein Klick-Zuhörer); Lage nur über CSS, keine Klasse `leiste-seite` und kein neuer Haken in `SpielAnsicht`, `:has()` nur für Polster und Rollrand; `--sicht-h` mit `100svh` über `@supports`; Rollen über `bereichFuer`/`rollWeg` mit eigenem Bereich je Element; globaler Fokusring; `viewport-fit=cover` mit Schutzregeln; Speicher bleibt Version 3 (Architekt, Ticket 33). |
 | 16. Dezember 2026 | Ziel iPad quer (1180 × 820 abzüglich Safari-Leisten) in allen Spielen und im Prüfmodus ohne Scrollen, iPad hoch wenn möglich; erlaubt: verdichten, ausblenden, Grössen variabel, nie unter 48 px für Touchziele und 72 px für Felder des Zauberquadrats (Michael, Befund, Ticket 33). |
 | 16. Dezember 2026 | Umsetzung des Befunds von Dev, **ändert den Entscheid vom 9. Dezember** (Mauer und Puzzle dort über die ganze Breite) und braucht Michaels Bestätigung bei der Abnahme: Mauer und Puzzle im Querformat zweispaltig mit Leiste rechts (Liste `QUER_ZWEISPALTIG` in `ui.ts`); Code-Zeile rechts unter Plitsch, bei der Uhr links; Uhr und Zauberquadrat am iPad hoch aus der Fensterhöhe (`--uhr-reserve-hoch`, `--zq-reserve-hoch`), quer `--uhr-reserve-quer` 240 px statt 210 px; Prüfmodus erreicht das Ziel «ohne Scrollen» nicht (Vorschlag eigenes Ticket) (Dev, vom Architekten im Review übernommen, Ticket 33). |
+| 16. Dezember 2026 | Flussfahrt: Das Kind wählt vor «Los» Schildkröte, Otter oder Fisch, die Eltern legen das höchste Tempo fest; Fisch 2,8 s, in der Fahrt bis 2,5 s; sanft schneller je Abschnitt, höchstens eine Stufe, nach Zusammenstössen wieder etwas langsamer; die letzte Wahl ist vorgewählt. Ändert AK-13.9 (Michael, Ticket 38). |
+| 17. Dezember 2026 | Flussfahrt: Tiere über dem Höchsttempo der Eltern sind ausgeblendet; bei «Bewegung reduzieren» unterwegs nicht schneller; das Höchsttempo begrenzt nur das Tier; Ticket 38 wird nach Ticket 39 auf deren Stand gebaut (Michael, Ticket 38). |
+| 20. Dezember 2026 | Entwurf Ticket 38, noch nicht gebaut: Speicher bleibt Version 3 mit dem additiven Feld `fluss.kindTempo`, `fluss.tempo` behält seine Werte und bedeutet «höchstes Tier»; Vorlauf je Reihe über Zonen (`EINPLAN_S` 4,5 s), damit keine sichtbare Reihe ihr Tempo wechselt; Fahrplan fest aus Seed, Tier und `steigt`, der Verlauf ändert nur Vorlauf und Dichte; kein Zähler der Zusammenstösse (Zahl aus `getroffen`); `MIN_SICHT` 2,5 s (Architekt, Ticket 38). |
 
 ## Datenschutz
 
@@ -613,3 +735,5 @@ Nichts wird übertragen, es gibt keine Drittanbieter und kein Konto. Das Datum j
 - Ziffernleiste: Mauer (4 Reihen, Basis 4 × 104 px) und Puzzle (Breite 4: 4 × 88 px + 3 Lücken à 30 px = 442 px) in der linken Spalte sind knapp: Bei 980 px Inhaltsbreite (iPad quer, alle Breiten ab 980 px) passt es rechnerisch (Spalte etwa 488 px, innen etwa 468 px), bei Fenstern von 900 bis etwa 935 px Breite reicht die linke Spalte für das breiteste Puzzle rechnerisch nicht (etwa 426 px innen). Messung durch den Tester offen.
 - Ziffernleiste: In der seitlichen Lage hat `#app` unten nur den Sicherheitsrand; was rechts unter der Leiste liegt (Plitsch, Code-Zeile mit Kopierknopf, Felder der Uhr), ist nur erreichbar, wenn die linke Spalte die Seite lang genug macht. Gemessen bis 1280 × 600 (Dev); die Untergrenze `min-height:501px` ist ein technischer Wert und wird angehoben, falls der Tester darunter Verdecktes findet.
 - Ziffernleiste: `QUER_ZWEISPALTIG` in `ui.ts` ist eine zweite Liste neben dem CSS; sie fällt mit dem Umstellen von Mauer und Puzzle auf die Schnittstelle weg.
+- Ticket 38 (Entwurf): drei Rückfragen an Michael stehen im Ticketkommentar «Architekt: Technischer Entwurf» (Tempo zurück mit festem Fahrplan, Abstand beim Fisch, Wahl des Kindes beim Zurücksetzen); Handprüfungen H-38.1 bis H-38.7 im Abschnitt zu Ticket 38.
+- Muschelsuche (Ticket 39): Diese Datei hat noch keinen Abschnitt dazu; er wird nach dem Merge von PR 40 nachgeführt.
