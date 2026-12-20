@@ -1,6 +1,6 @@
 ## Tester: Testfälle
 
-Flussfahrt: Tempo wählbar und automatisch schneller (Ticket #38), **vor dem Bau**. Gebaut ist nichts, geprüft ist nichts.
+Flussfahrt: Tempo wählbar und automatisch schneller (Ticket #38), geschrieben **vor dem Bau**. Nachgeführt am 20. Dezember 2026 nach dem Bau (PR #41, Stand c98c9c0): siehe Abschnitt «Nach dem Bau» am Ende. Die Ergebnisse stehen im Ticketkommentar «Tester: Prüfbericht».
 
 Grundlage: Ticket #38 mit allen Kommentaren (Vorschlag der Pädagogin, Entscheide von Michael vom 16., 17. und 20. Dezember 2026, Detail-Design der UX, «Architekt: Technischer Entwurf»), der Abschnitt «Flussfahrt: Tempo wählbar und automatisch schneller (Ticket 38, Entwurf …)» in `docs/architektur.md` (Zweig `feature/38-flussfahrt-tempo`, Stand 1521dfa) und die Abnahmekriterien AK-38.1 bis AK-38.19 aus dem Koordinator-Kommentar vom 20. Dezember 2026. Gelesen habe ich dazu den Stand der Muschelsuche (`origin/feature/39-muschelsuche`, 233667c), auf dem gebaut wird: `src/fluss.ts`, `src/fluss-ui.ts`, `src/storage.ts`, `src/otterspiele.ts`, `src/ui.ts`, `tests/`.
 
@@ -339,6 +339,8 @@ Der Testname behält die alte Nummer und bekommt den Hinweis «abgelöst durch A
 | `muschel.test.ts` «AK-39.18: Fluss-Fingerabdruck gleich wie auf main 3e65f3e (T-39.18.1)» | der Hash über drei Tempi fällt weg | T-38.18.1 (alt, zwei Tiere), T-38.18.2 (neu), T-38.18.3 |
 | `otterspiele.test.ts` «AK-39.12: Teil «Flussfahrt» … wie auf main 3e65f3e; keine neuen festen Stile (T-39.12.4)» | Teil zieht nach `otterspiele.ts`, «Tempo» wird «Höchstes Tempo», drei feste Stile fallen weg | T-38.13.1 bis T-38.13.6 |
 | `start.test.ts` «AK-20.12: Speicher bleibt Version 3 …» (falls dort der Block `fluss` verglichen wird) | `kindTempo` dazu | T-38.14.8 |
+| `storage.test.ts` «AK-39.9: Probe P3 lädt ohne Verlust … (T-39.9.1)» (nachgetragen nach dem Bau, fehlte vor dem Bau in dieser Tabelle) | Vergleich des Blocks `fluss` bekommt `kindTempo: ""`, sonst gleich streng | T-38.14.3 |
+| `storage.test.ts` «AK-39.9: Rückschritt (bekannte Grenze) … (T-39.9.11)» (nachgetragen nach dem Bau) | gespeicherter Block `fluss` hat zusätzlich `kindTempo: ""` | T-38.14.13 |
 
 `tests/muschel-ui.test.ts` bleibt ganz unverändert.
 
@@ -374,3 +376,14 @@ Ich habe nichts davon gelöst und nichts angenommen, wo ein Entscheid fehlt. Zah
    (b) Nein, bei jedem Tier sollen im Mittel gleich viele Fische kommen (mehr Umbau; die Fahrpläne von Schildkröte und Otter sind dann nicht mehr gleich wie heute, AK-38.18 müsste angepasst werden).
 
 Die übrigen Befunde (1, 3 bis 10) brauchen aus meiner Sicht keinen Entscheid von Michael, sondern eine Festlegung von UX, Pädagogin oder Architekt vor der Freigabe.
+
+## Nach dem Bau (20. Dezember 2026, PR #41, Stand c98c9c0)
+
+- **Ablage der Tests:** Dev hat die neuen Fälle gesammelt in `tests/fluss-tempo.test.ts` (149 Tests, Name mit AK- und T-Nummer) statt verteilt auf die oben genannten Dateien. Die Erwartungen sind gleich; die Liste oben gilt weiter.
+- **Namen:** Es gelten die Namen aus dem UX-Nachtrag vor dem Bau (`.tempotiere`, `.tempotier`, `.on`, `.tempotier-haken`, `.tempopille`, `.fluss-start`, Tokens `--tempo-…`, `--sammelfisch`), nicht die Namen aus dem Detail-Design.
+- **Satz zum Anstieg:** Er steht nur bei Anstieg und mindestens 2 Abschnitten (Entscheid von Michael 20.12.2026; Befund 11 erledigt). Bei Grenze Schildkröte ohne Anstieg gibt es keine Blase zum Tempo.
+- **Testmodus:** Erste Vorwahl ist der Otter (bei «Bewegung reduzieren» die Schildkröte), die Wahl des Kindes wird nicht gelesen (Befund 4 erledigt).
+- **Pipeline:** Lauf 50641306964 am Stand c98c9c0 grün (Typcheck, 1080 von 1080 Tests in 24 Dateien, Build).
+- **Browser (Sitzung, Bau mit Bun, Chromium):** B-38.1 bis B-38.4, B-38.6 (mit eigener Prüfseite und festem Seed, ohne Änderung an `src/`), B-38.8, B-38.9, B-38.10, B-38.11, B-38.13, B-38.14, B-38.15, B-38.16, B-38.17, B-38.18, B-38.19, B-38.20, B-38.22 (nur Flussfahrt nicht im Druck), B-38.27, B-38.28 (nur Startfenster) gemacht. Nicht gemacht: B-38.5 (ganze Fahrt je Tier mit Zählfrage im echten Ablauf), B-38.7 (Bildfolge an der Grenze), B-38.12 mit P3, B-38.21 (Bildvergleich mit der Basis), B-38.23 bis B-38.26.
+- **Gemessen, Abweichung zu B-38.18:** Testmodus scrollt auf iPad quer 1180 × 740 um 15 px (UX: «passt»), auf iPhone 390 × 664 um 52 px, auf Desktop 1280 × 800 um 53 px. Grund: Der Testmodus zeigt immer die Blase zur ersten Fahrt und die Testzeile.
+- **Gemessen, Abweichung zu B-38.15:** Tab-Reihenfolge Zurück, Spielfeld, Schildkröte, Otter, Fisch, Los (das Spielfeld `.fluss-feld` mit `tabindex="0"` liegt dazwischen).
