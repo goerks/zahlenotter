@@ -92,6 +92,18 @@
   --tempo-pille-bild:30px; --tempo-zwei:1.6;
   --tempo-kroete:#6BAF5B; --tempo-kroete-panzer:#3F7F45; --tempo-kroete-d:#2C5A31; --sammelfisch:#4FB0C6; --sammelfisch-d:#2F7F92;
   --fluss-plitsch-klein:64px;
+  /* Otter-Sudoku (Ticket 36): Zeichen in Form UND Farbe (nie orange oder grün, die Farben für falsch und richtig; dunkler Rand mit
+     mindestens 4,7 : 1 auf allen Feldfarben), Gitter (feine Linie als Lücke, dicker Rand und Kästchengrenze), aktives Feld teal
+     (Bezug #34), Band der Hilfe, Grössen aus dem Platz (Formeln im Abschnitt Otter-Sudoku), Zeichenwahl, Papierblatt */
+  --sd-kreis:#5B9BE0; --sd-kreis-d:#1F4E8C; --sd-dreieck:#A884DC; --sd-dreieck-d:#4F2C87; --sd-quadrat:#E585BC; --sd-quadrat-d:#8A2A5E; --sd-kreuz:#3D4A5C;
+  --sd-fisch:#5BBBD0; --sd-fisch-d:#1E5F70; --sd-muschel:#F4C6D3; --sd-muschel-d:#8A3A5C; --sd-stein:#A7AFBD; --sd-stein-d:#4E5668; --sd-stein-l:#D5DAE3;
+  --sd-seerose:#E3A6E0; --sd-seerose-d:#7E3479; --sd-seerose-mitte:#F5D04A; --sd-haken:#1D6B43;
+  --sd-linie-fein:var(--line); --sd-linie-dick:var(--ink); --sd-luecke:3px; --sd-rand:5px; --sd-kgrenze:calc(2 * var(--sd-rand) - 2 * var(--sd-luecke));
+  --sd-rund:10px; --sd-gitter-rund:4px; --sd-symbol:68%; --sd-ziffer:.5; --sd-strich:6;
+  --sd-aktiv:var(--teal-d); --sd-aktiv-ring:4px; --sd-aktiv-aussen:3px; --sd-band:4px; --sd-band-schein:3px; --sd-durch-deckkraft:.45; --sd-durch-strich:4px;
+  --sd-min:var(--touch); --sd-max-3:120px; --sd-max-4:112px; --sd-max-6:88px; --sd-reserve-quer:216px; --sd-reserve-hoch:570px; --sd-reserve-breit:28px;
+  --sd-wahl-symbol:26px; --sd-wahl-aus:.55;
+  --blatt-sd-3:20mm; --blatt-sd-4:18mm; --blatt-sd-6:15mm; --blatt-sd-dick:3px; --blatt-sd-zeichen:7mm; --sd-blatt-fuellung:#E6E6E6;
   font-family:"Trebuchet MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -230,6 +242,8 @@ button.cell{min-height:48px}
 .pill:active{transform:translateY(2px)}
 button.cell.blank:active{background:var(--orange-l)}
 @media (hover:hover){
+  /* Otter-Sudoku (Ticket 36): am Desktop (Maus) steht klein die Ziffer der Taste oben links */
+  .taste-ziffer{display:block;position:absolute;top:var(--abstand-xs);left:var(--abstand-s);font-size:var(--leiste-schild-schrift);font-weight:800;color:var(--muted);line-height:1}
   .btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
   .btn.alt:hover,.copybtn:hover{background:var(--teal-l);border-color:#B7DEDC;filter:none}
   .btn:hover:active{transform:translateY(2px);filter:none}
@@ -475,15 +489,15 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   /* Zauberquadrat (Ticket 31): dasselbe Raster wie der Kiosk (Selektor ergänzt, nicht kopiert). Ticket 33: Spalten 1,1 zu 1
      (--spalten-quer, gleiche Zahl), Bühne links über die volle Höhe, Plitsch rechts oben; Knöpfe und Ziffern sind in der Leiste.
      Mauer und Puzzle (Befund von Michael 16.12.2026: iPad quer ohne Scrollen) stehen im selben Raster. */
-  .spiel-z,.spiel-m,.spiel-h,.spiel-k{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;column-gap:var(--abstand-l);align-items:start}
-  .spiel-z>.topbar,.spiel-z>.banner,.spiel-m>.topbar,.spiel-m>.banner,.spiel-h>.topbar,.spiel-h>.banner,.spiel-k>.topbar,.spiel-k>.banner{grid-column:1 / -1}
-  .spiel-z>.stage,.spiel-m>.stage,.spiel-h>.stage,.spiel-k>.stage{grid-column:1;grid-row:3 / span 2}
-  .spiel-z>.coach,.spiel-m>.coach,.spiel-h>.coach,.spiel-k>.coach{grid-column:2;grid-row:3}
+  .spiel-z,.spiel-m,.spiel-h,.spiel-k,.spiel-s{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;column-gap:var(--abstand-l);align-items:start}
+  .spiel-z>.topbar,.spiel-z>.banner,.spiel-m>.topbar,.spiel-m>.banner,.spiel-h>.topbar,.spiel-h>.banner,.spiel-k>.topbar,.spiel-k>.banner,.spiel-s>.topbar,.spiel-s>.banner{grid-column:1 / -1}
+  .spiel-z>.stage,.spiel-m>.stage,.spiel-h>.stage,.spiel-k>.stage,.spiel-s>.stage{grid-column:1;grid-row:3 / span 2}
+  .spiel-z>.coach,.spiel-m>.coach,.spiel-h>.coach,.spiel-k>.coach,.spiel-s>.coach{grid-column:2;grid-row:3}
   /* Code-Zeile links (Leiste über die ganze Breite, iPhone quer); bei «Leiste seitlich» rechts unter Plitsch, siehe unten */
-  .spiel-z>.code-tag,.spiel-m>.code-tag,.spiel-h>.code-tag,.spiel-k>.code-tag,.spiel-u>.code-tag{grid-column:1}
+  .spiel-z>.code-tag,.spiel-m>.code-tag,.spiel-h>.code-tag,.spiel-k>.code-tag,.spiel-u>.code-tag,.spiel-s>.code-tag{grid-column:1}
   /* Plitsch hat Platz für fünf Zeilen, damit die Uhr (Mitte der linken Spalte) nicht springt, wenn sein Satz länger wird
      (Otter-Uhr: längster Satz vier Zeilen, eine Zeile Reserve) */
-  .spiel-m>.coach,.spiel-h>.coach,.spiel-z>.coach,.spiel-u>.coach,.spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);align-items:flex-start}
+  .spiel-m>.coach,.spiel-h>.coach,.spiel-z>.coach,.spiel-u>.coach,.spiel-k>.coach,.spiel-s>.coach{margin-top:0;min-height:var(--coach-quer-min);align-items:flex-start}
   .spiel-k .weg{flex-wrap:nowrap}
   /* Zauberquadrat (Ticket 31, Ticket 33): Felder wie am Tablet hoch (höchstens 104 px, nie unter 72 px); die Leiste liegt rechts,
      darum ohne ihre Höhe */
@@ -498,6 +512,9 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .spiel-u .uhr-antwort{grid-column:2;grid-row:4;background:var(--card);border-radius:var(--rund-karte);padding:var(--abstand-m) var(--abstand-s);box-shadow:var(--schatten-karte);margin-top:var(--abstand-m)}
   /* Zeitspanne: zwei Uhren nebeneinander brauchen eine breitere linke Spalte (--spalten-paar, gleiche Zahl) */
   .spiel-u:has(.uhr-paar){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);--uhr-paar:.56}
+  /* Otter-Sudoku (Ticket 36): Felder aus der Breite der linken Spalte (--spalten-quer) und der Fensterhöhe ohne die Leiste (sie steht
+     rechts bzw. im iPhone quer unten über die ganze Breite: dort setzt das Feld die Untergrenze) */
+  .spiel-s .sd-gitter{--sd-reserve:var(--sd-reserve-quer);--sd-platz-b:calc((min(100vw,var(--leiste-max)) - 2 * var(--app-rand-x) - var(--abstand-l)) * var(--spalten-quer) / (1 + var(--spalten-quer)) - var(--sd-reserve-breit))}
   /* Ziffernleiste (Ticket 33, Klärung UX): im Querformat flacher, Tasten 56 px */
   :root{--taste-h:56px;--taste-schrift:28px;--taste-symbol:28px;--leiste-polster-y:var(--abstand-s);--leiste-knopf-h:56px}
 }
@@ -506,15 +523,15 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
    Spalte kommt aus denselben Tokens wie das Raster. Niedrigere Fenster (iPhone quer) behalten die Leiste über die ganze Breite.
    Die Otter-Uhr erst ab 620 px Höhe (eigener Block unten, Befund B1 des Testers). */
 @media (orientation:landscape) and (min-width:900px) and (min-height:501px) and (max-height:1000px){
-  .spiel-k>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste{--app-innen:calc(min(100%,var(--leiste-max)) - 2 * var(--app-rand-x));left:calc(50% + var(--app-innen) / 2 - var(--leiste-rechts) - var(--leiste-polster-x));right:calc(50% - var(--app-innen) / 2 - var(--leiste-polster-x))}
-  .spiel-k>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste{--leiste-rechts:calc((var(--app-innen) - var(--abstand-l)) / (1 + var(--spalten-quer)))}
+  .spiel-k>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste,.spiel-s>.leiste{--app-innen:calc(min(100%,var(--leiste-max)) - 2 * var(--app-rand-x));left:calc(50% + var(--app-innen) / 2 - var(--leiste-rechts) - var(--leiste-polster-x));right:calc(50% - var(--app-innen) / 2 - var(--leiste-polster-x))}
+  .spiel-k>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste,.spiel-s>.leiste{--leiste-rechts:calc((var(--app-innen) - var(--abstand-l)) / (1 + var(--spalten-quer)))}
   .spiel-k>.leiste .leiste-in,.spiel-z>.leiste .leiste-in,.spiel-m>.leiste .leiste-in,.spiel-h>.leiste .leiste-in{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 z5 lo lo" "z6 z7 z8 z9 z0 zu vo" "kn kn kn kn kn kn kn"}
-  .spiel-k>.leiste .knoepfe>.btn,.spiel-z>.leiste .knoepfe>.btn,.spiel-m>.leiste .knoepfe>.btn,.spiel-h>.leiste .knoepfe>.btn{flex:1 1 0;font-size:var(--schrift-klein);padding:var(--abstand-xs);flex-wrap:wrap;gap:var(--abstand-xs)}
-  .spiel-k>.leiste .knoepfe>[data-act="check"],.spiel-z>.leiste .knoepfe>[data-act="check"],.spiel-m>.leiste .knoepfe>[data-act="check"],.spiel-h>.leiste .knoepfe>[data-act="check"]{min-width:0;flex:1.1 1 0}
+  .spiel-k>.leiste .knoepfe>.btn,.spiel-z>.leiste .knoepfe>.btn,.spiel-m>.leiste .knoepfe>.btn,.spiel-h>.leiste .knoepfe>.btn,.spiel-s>.leiste .knoepfe>.btn{flex:1 1 0;font-size:var(--schrift-klein);padding:var(--abstand-xs);flex-wrap:wrap;gap:var(--abstand-xs)}
+  .spiel-k>.leiste .knoepfe>[data-act="check"],.spiel-z>.leiste .knoepfe>[data-act="check"],.spiel-m>.leiste .knoepfe>[data-act="check"],.spiel-h>.leiste .knoepfe>[data-act="check"],.spiel-s>.leiste .knoepfe>[data-act="check"]{min-width:0;flex:1.1 1 0}
   /* Code-Zeile rechts unter Plitsch, über der Leiste: links bleibt die volle Höhe für die Bühne (Befund von Michael 16.12.2026) */
-  .spiel-k>.code-tag,.spiel-z>.code-tag,.spiel-m>.code-tag,.spiel-h>.code-tag{grid-column:2;grid-row:4;align-self:start}
-  html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}
-  html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}
+  .spiel-k>.code-tag,.spiel-z>.code-tag,.spiel-m>.code-tag,.spiel-h>.code-tag,.spiel-s>.code-tag{grid-column:2;grid-row:4;align-self:start}
+  html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h,#app>.spiel-s) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}
+  html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h,#app>.spiel-s){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}
 }
 /* Leiste seitlich, Otter-Uhr (Ticket 33, Befund B1 des Testers): rechts stehen Plitsch und die Felder übereinander, darunter die
    Leiste. Unter 620 px Höhe läge das Feld «Stunde» der Zeitspanne (3c, 3d) unter der Leiste, unter 580 px auch die Felder der
@@ -612,6 +629,82 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 /* Durchsichtige Fläche über der Bühne während dem Leuchten: Tippen zeigt das Fenster sofort */
 .stage.leuchtet{position:relative}
 .leuchten-weiter{position:absolute;inset:0;z-index:2;width:100%;height:100%;background:transparent;border-radius:var(--rund-karte)}
+/* Otter-Sudoku (Ticket 36): Gitter als Raster (feine Linien = Lücke, dicke Rahmen .sd-kasten über den Lücken, zwischen den Kästchen
+   eine schmale Spur), Felder quadratisch aus dem Platz, Zeichen als SVG (Farben über Klassen), Bänder der Hilfe und des Doppels als
+   gestrichelte gelbe Rahmen über den Feldern (auch über grünen sichtbar), aktives Feld mit teal Ring (orange heisst nur «stimmt noch
+   nicht»), Zeichenwahl im Auftrag, Leiste mit 3, 4 oder 6 Zeichen. Nur Variablen aus :root. Querformat, iPhone und Druck in ihren
+   Blöcken. Feldgrösse: --sd-feld = clamp(--sd-min, min((Breite − Linien) / n, (Fensterhöhe − Reserve − Linien) / n), --sd-max-n) */
+.sd-buehne{display:flex;justify-content:center;width:100%}
+.sd-gitter{--sd-max:var(--sd-max-4);--sd-reserve:var(--sd-reserve-hoch);--sd-platz-b:calc(min(100vw,var(--leiste-max)) - 2 * var(--app-rand-x) - var(--sd-reserve-breit));
+  --sd-feld:clamp(var(--sd-min),min(calc((var(--sd-platz-b) - var(--sd-linien)) / var(--sd-n)),calc((var(--sicht-h) - env(safe-area-inset-bottom) - var(--sd-reserve) - var(--sd-linien-h)) / var(--sd-n))),var(--sd-max));
+  position:relative;isolation:isolate;display:grid;gap:var(--sd-luecke);padding:var(--sd-rand);background:var(--sd-linie-fein);border-radius:var(--sd-gitter-rund)}
+.sd-gitter.sd-n3{--sd-max:var(--sd-max-3)}
+.sd-gitter.sd-n6{--sd-max:var(--sd-max-6)}
+.sd-zeile{display:contents}
+/* Farben von leer, vorgegeben, richtig und falsch kommen aus den gemeinsamen Regeln .cell, .cell.given, .cell.ok, .cell.bad */
+.sd-gitter .cell{position:relative;z-index:0;width:var(--sd-feld);height:var(--sd-feld);min-height:0;padding:0;border-radius:var(--sd-rund);font-size:calc(var(--sd-feld) * var(--sd-ziffer));line-height:1}
+.sd-gitter .cell.bad{border-width:var(--sd-band);border-style:dashed}
+.sd-gitter .cell.sd-hilfe{background:var(--hilfe-l);border:3px dashed var(--hilfe-ink)}
+.sd-gitter .cell.active{z-index:2;outline:none;box-shadow:inset 0 0 0 var(--sd-aktiv-ring) var(--sd-aktiv),0 0 0 var(--sd-aktiv-aussen) var(--sd-aktiv)}
+.sd-gitter .cell.puls{animation:sd-puls 1s ease-in-out 3}
+@keyframes sd-puls{50%{transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.sd-gitter .cell.puls{animation:none}}
+.sd-kasten{pointer-events:none;z-index:1;margin:calc(-1 * var(--sd-rand));border:var(--sd-rand) solid var(--sd-linie-dick)}
+.sd-gitter.geloest .sd-kasten{border-color:var(--green)}
+.sd-band{pointer-events:none;z-index:3;margin:calc(-1 * var(--sd-rand));border:var(--sd-band) dashed var(--hilfe-ink);border-radius:var(--sd-rund);box-shadow:0 0 0 var(--sd-band-schein) var(--hilfe),inset 0 0 0 var(--sd-band-schein) var(--hilfe)}
+.sd-haken{position:absolute;top:var(--abstand-xs);right:var(--abstand-xs);width:calc(var(--sd-feld) * .24);height:calc(var(--sd-feld) * .24);fill:none;stroke:var(--sd-haken);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
+.sd-ziffer{line-height:1}
+.sd-z{width:var(--sd-symbol);height:var(--sd-symbol);overflow:visible}
+.sd-z .f{stroke-width:var(--sd-strich);stroke-linejoin:round}
+.sd-kreis .f{fill:var(--sd-kreis);stroke:var(--sd-kreis-d)}
+.sd-dreieck .f{fill:var(--sd-dreieck);stroke:var(--sd-dreieck-d)}
+.sd-quadrat .f{fill:var(--sd-quadrat);stroke:var(--sd-quadrat-d)}
+.sd-kreuz .f{fill:var(--sd-kreuz);stroke:var(--sd-kreuz)}
+.sd-fisch .f{fill:var(--sd-fisch);stroke:var(--sd-fisch-d)}
+.sd-fisch .a{fill:var(--sd-fisch-d)}
+.sd-muschel .f{fill:var(--sd-muschel);stroke:var(--sd-muschel-d)}
+.sd-muschel .r{fill:none;stroke:var(--sd-muschel-d);stroke-width:4;stroke-linecap:round}
+.sd-stein .f{fill:var(--sd-stein);stroke:var(--sd-stein-d)}
+.sd-stein .l{fill:var(--sd-stein-l)}
+.sd-seerose .f{fill:var(--sd-seerose);stroke:var(--sd-seerose-d)}
+.sd-seerose .m{fill:var(--sd-seerose-mitte);stroke:var(--sd-seerose-d);stroke-width:4}
+/* Zeichenwahl rechts im Auftrag: zwei Knöpfe in einer hellen Mulde; gewählt mit weisser Fläche, teal Rand und Kante, sonst flach und blass */
+.banner.mit-zusatz{display:flex;align-items:center;justify-content:space-between;gap:var(--abstand-s) var(--abstand-m);flex-wrap:wrap;padding-top:var(--abstand-xs);padding-bottom:var(--abstand-xs)}
+.banner-zusatz{flex:0 0 auto;margin-left:auto}
+.sd-wahl{display:inline-flex;gap:var(--abstand-xs);background:var(--leiste-flaeche);border-radius:var(--rund-ico);padding:var(--abstand-xs)}
+.sd-wahl-knopf{min-width:var(--touch);min-height:var(--touch);display:inline-flex;align-items:center;justify-content:center;gap:var(--abstand-xs);padding:var(--abstand-xs) var(--abstand-m);border-radius:var(--rund-ico);border:3px solid transparent;font-size:var(--schrift-klein);font-weight:800;color:var(--muted)}
+.sd-wahl-knopf .sd-wahl-bild{width:var(--sd-wahl-symbol);height:var(--sd-wahl-symbol);opacity:var(--sd-wahl-aus)}
+.sd-wahl-knopf.on{background:var(--card);border-color:var(--teal);color:var(--teal-d);box-shadow:0 3px 0 var(--line)}
+.sd-wahl-knopf.on .sd-wahl-bild{opacity:1}
+/* Leiste nur mit den Zeichen des Rätsels (Entscheid von Michael): zwei Reihen, Löschen bei 3 und 4 Zeichen doppelt breit; die Tasten
+   behalten ihre Bereiche z1 … z6 aus dem Abschnitt Ziffernleiste. Durchgestrichen (Hilfe 2): blass mit schrägem Strich, antippbar */
+.leiste.zeichen-3 .leiste-in{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-areas:"z1 z2 z3 lo lo" "zu vo kn kn kn"}
+.leiste.zeichen-4 .leiste-in{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 lo lo" "zu vo kn kn kn kn"}
+.leiste.zeichen-6 .leiste-in{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 z5 z6 lo" "zu vo kn kn kn kn kn"}
+.taste.zeichen{position:relative}
+.taste.zeichen .sd-z{width:calc(var(--taste-symbol) * 1.3);height:calc(var(--taste-symbol) * 1.3)}
+.taste.zeichen.durch>*{opacity:var(--sd-durch-deckkraft)}
+.taste.zeichen.durch:after{content:"";position:absolute;left:18%;right:18%;top:50%;border-top:var(--sd-durch-strich) solid var(--ink);transform:rotate(-35deg);border-radius:var(--sd-durch-strich)}
+.taste-ziffer{display:none}
+/* Papierblatt: immer Formen, schwarz umrandet und hell gefüllt; feine Linien, dicke Kästchengrenzen und Rand; Lösung blau */
+.sheet .tasks.s{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--blatt-luecke) var(--abstand-l)}
+.sheet .tasks.s>div{display:flex;gap:var(--abstand-s);align-items:flex-start}
+.sheet .tasks.s .tasknum{margin:0}
+.sheet .tasks.s .stage{background:none;box-shadow:none;padding:0}
+.sd-blatt{--sd-bf:var(--blatt-sd-4);display:grid;grid-template-columns:repeat(var(--sd-n),var(--sd-bf));border:var(--blatt-sd-dick) solid var(--druck)}
+.sd-blatt.sd-n3{--sd-bf:var(--blatt-sd-3)}
+.sd-blatt.sd-n6{--sd-bf:var(--blatt-sd-6)}
+.sheet .sd-blatt .cell,.sheet .sd-blatt .cell.blank{width:var(--sd-bf);height:var(--sd-bf);min-width:0;border:0;border-radius:0;border-right:var(--blatt-linie-fein) solid var(--druck);border-bottom:var(--blatt-linie-fein) solid var(--druck);background:var(--card);color:var(--druck);font-size:calc(var(--sd-bf) * .55);font-weight:700}
+.sheet .sd-blatt .cell.kr{border-right-width:var(--blatt-sd-dick)}
+.sheet .sd-blatt .cell.ku{border-bottom-width:var(--blatt-sd-dick)}
+.sheet .sd-blatt .cell.letzte-spalte{border-right:0}
+.sheet .sd-blatt .cell.letzte-zeile{border-bottom:0}
+.sd-blatt .sd-z .f,.sd-zeichenzeile .sd-z .f{fill:var(--sd-blatt-fuellung);stroke:var(--druck)}
+.sd-blatt .sol{color:var(--blatt-loesung);display:contents}
+.sd-blatt .sol .sd-z .f{fill:none;stroke:var(--blatt-loesung)}
+.sd-zeichenzeile{display:flex;flex-wrap:wrap;align-items:center;gap:var(--abstand-xs) var(--abstand-l);font-size:var(--schrift-klein);font-weight:700;margin-bottom:var(--abstand-s)}
+.sd-zz{display:inline-flex;align-items:center;gap:var(--abstand-xs)}
+.sd-zz .sd-z{width:var(--blatt-sd-zeichen);height:var(--blatt-sd-zeichen)}
 /* Pfad: leere Zeile «Klasse 1» mit der Pille «ab Klasse 2» (gestrichelt, nicht antippbar) */
 .ab-klasse{position:absolute;left:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:var(--abstand-s);background:var(--card);border:var(--rand-fein) dashed var(--teal);color:var(--teal-d);font-weight:800;border-radius:var(--rund-pille);padding:var(--abstand-s) var(--abstand-l);font-size:var(--schrift-blase);white-space:nowrap}
 
@@ -760,6 +853,15 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
      Zeitspanne je 46 % der Breite; seit Ticket 33 klebt nichts mehr ausser der Ziffernleiste */
   :root{--uhr:clamp(240px,min(88vw,42vh),300px);--uhr-paar-luecke:var(--abstand-s);--uhr-lbl-schrift:14px;--uhr-dp-schrift:34px;--uhr-cap-schrift:18px;--uhr-klein:180px}
   .uhr-paar .uhr{width:calc(46vw - var(--abstand-s));height:calc(46vw - var(--abstand-s))}
+  /* Otter-Sudoku (Ticket 36): Felder nur aus der Breite, Linien etwas feiner (6×6 ab 375 px Breite mit Feld ab 54 px); Leiste
+     ohne ← (wie überall am iPhone), bei 6 Zeichen Löschen in der zweiten Reihe; Zeichenwahl nur mit Bildern */
+  :root{--sd-reserve-breit:0px;--sd-luecke:2px;--sd-rand:4px;--sd-wahl-symbol:24px}
+  .sd-gitter{--sd-feld:clamp(var(--sd-min),calc((var(--sd-platz-b) - var(--sd-linien)) / var(--sd-n)),var(--sd-max))}
+  .leiste.zeichen-3 .leiste-in{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"z1 z2 z3 lo" "vo kn kn kn"}
+  .leiste.zeichen-4 .leiste-in{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 lo" "vo kn kn kn kn"}
+  .leiste.zeichen-6 .leiste-in{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-areas:"z1 z2 z3 z4 z5 z6" "lo vo kn kn kn kn"}
+  .sd-wahl-wort{display:none}
+  .sd-wahl-knopf{padding:var(--abstand-xs)}
   /* Zauberquadrat (Ticket 31): Felder 72 px, schmalerer Rand (seit Ticket 33 klebt nur noch die Ziffernleiste) */
   :root{--zq-feld:72px;--zq-rand:40px;--zq-luecke:var(--abstand-s);--zq-halo:6px;--zq-summe-schrift:18px;--zq-schild-zahl:34px;--zq-stern:24px}
   :root{--mm:2.55px;--nm:.82px;--feld-b:76px;--einheit-schrift:24px;--schild-schrift:24px;--markise-h:24px;--tresen-polster:22px 8px 12px;--geld-luecke:10px 10px;--zs-schrift:12px;--kauf-luecke:10px;--weg-halt-schrift:17px;--weg-halt-polster:3px 6px}
@@ -893,6 +995,9 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .sheet{border:2px solid #000;border-radius:0;max-width:none;margin:0;padding:6mm;page-break-inside:avoid}
   .sheet .cell{--cw:15mm}
   .sheet .tasks.r .cell{--cw:14mm}
+  /* Otter-Sudoku (Ticket 36): zwei 6×6-Gitter zu 15 mm stehen untereinander; damit das Blatt auf einer Seite bleibt, weniger Abstand */
+  .sheet .sd-zeichenzeile{margin-bottom:0}
+  .sheet .tasks.s{row-gap:var(--abstand-xs)}
   .sheet .puzzle{--pz:13mm;--pz-gap:1.2mm}
   .sheet .tasks.h{gap:3mm 6mm}
   .sheet footer svg{width:30mm;height:30mm}
