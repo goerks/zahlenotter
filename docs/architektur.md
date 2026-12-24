@@ -1,6 +1,6 @@
 # Architektur
 
-Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3db7ce7), Ticket 5 (Hilfen nur auf Anfrage), Ticket 20 (Startbildschirm, Stand 87d3133) Ticket 17 (Hunderter-Puzzle, gemergt als 0e41259) Ticket 18 (Otter-Kiosk, gemergt als 70ad5ae), Ticket 24 (Pfeiltasten ↑/↓, gemergt als 2e74a78), Ticket 28 (Blätter ohne doppelte Aufgaben, gemergt als bd16445) Ticket 19 (Otter-Uhr, PR 30), Ticket 31 (Zauberquadrat, gemergt als b6dfefe) und Ticket 33 (Ziffernleiste, Zweig `feature/33-ziffernleiste`, PR 37, Stand 913807d). Diese Datei beschreibt, was im Code steht, nicht Pläne. Einzige Ausnahme: der Abschnitt zu Ticket 38 ist ein Entwurf vor dem Bau (freigegeben am 20. Dezember 2026) und so überschrieben.
+Stand: Ticket 13 (Plitschs Flussfahrt, Speicher Version 3; Nachbesserungen bis 3db7ce7), Ticket 5 (Hilfen nur auf Anfrage), Ticket 20 (Startbildschirm, Stand 87d3133) Ticket 17 (Hunderter-Puzzle, gemergt als 0e41259) Ticket 18 (Otter-Kiosk, gemergt als 70ad5ae), Ticket 24 (Pfeiltasten ↑/↓, gemergt als 2e74a78), Ticket 28 (Blätter ohne doppelte Aufgaben, gemergt als bd16445) Ticket 19 (Otter-Uhr, PR 30), Ticket 31 (Zauberquadrat, gemergt als b6dfefe) und Ticket 33 (Ziffernleiste, Zweig `feature/33-ziffernleiste`, PR 37, Stand 913807d). Diese Datei beschreibt, was im Code steht, nicht Pläne. Ausnahmen: der Abschnitt zu Ticket 38 war ein Entwurf vor dem Bau (freigegeben am 20. Dezember 2026; inzwischen mit PR 41 gemergt als e55a9d4, auf den Code noch nicht nachgeführt), und der Abschnitt zum Otter-Sudoku (Ticket 36) ist ein Entwurf vor dem Bau, abgeglichen mit `main` e55a9d4 am 24. Dezember 2026; beide sind so überschrieben.
 
 ## Module
 
@@ -662,6 +662,87 @@ Wiederverwendet: `--ebene-pad`, `--rund-ico`, `--rund-karte`, `--abstand-*`, `--
 
 **Speicher:** keine Änderung, Version 3 bleibt, keine Migration. `mit-leiste` und `--leiste-h` leben nur im DOM.
 
+## Otter-Sudoku (Ticket 36, Entwurf vor dem Bau, Abgleich mit `main` e55a9d4 vom 24. Dezember 2026, noch nicht gebaut)
+
+Dieser Abschnitt ist ein Plan, kein Code. Grundlage: Technischer Entwurf des Architekten vom 16. Dezember 2026 im Ticket (auf `main` b6dfefe und der Leiste aus PR 37), Michaels Entscheide vom 24. Dezember 2026, die Klärungen der Pädagogin vom 24. Dezember 2026 und der heutige `main` e55a9d4 (nach Ziffernleiste #37, Muschelsuche #40 und Flussfahrt-Tempo #41). Nach dem Bau wird er wie die Abschnitte der anderen Spiele auf den Code nachgeführt.
+
+**Schnitt (unverändert gegenüber dem Entwurf):** viertes Spiel über die Spielmodul-Schnittstelle, Typ `S`. Neu `src/sudoku.ts` (rein, getypt, importiert aus `logic.ts` nur Typen, Zufall als Argument), `src/sudoku-vorlagen.ts` (nur Daten), `src/sudoku-ui.ts` (HTML-Text, `SUDOKU_ANSICHT`), `scripts/sudoku-vorlagen.mjs` (erzeugt die Vorlagen einmal, Node ohne Abhängigkeit), `tests/sudoku.test.ts`. Geändert: `logic.ts`, `spielansicht.ts`, `leiste.ts`, `spiele.ts`, `storage.ts`, `ui.ts`, `style.css`. Keine neue Abhängigkeit, nichts wird übertragen, Basispfad und Offline-Betrieb nicht berührt. Ein Pull Request.
+
+### Was der Abgleich mit `main` ergeben hat
+
+- **Kern unverändert:** `src/logic.ts`, `kiosk.ts`, `uhr.ts`, `zauber.ts` und `puzzle.ts` sind zwischen b6dfefe und e55a9d4 gleich geblieben. `SpielLogik`, `SpielAnsicht`, `checkTask` mit `folgefehler`, `applyHint`, `tippeZiffer`, die Regex `^([MRHKUZ])…` und `classifyError` sind so, wie der Entwurf sie voraussetzt. Die geplanten Haken (`erlaubt`, `aufdeckFeld`, `tasten`, `bannerZusatz`, `anzeigeSatz`, `eingabeSatz`, Regel «`maxStellen` 1 ersetzt») gelten unverändert.
+- **`NEUESTER_STAND` bleibt 5:** Die Muschelsuche steht nicht in `SPIELE`, sondern im eigenen Register `OTTER_SPIELE` (`src/otterspiele.ts`). Das Sudoku bekommt darum wie geplant `seit: 6`. Kommt vorher ein anderes Spiel mit Pfad (zum Beispiel #27), rückt es eins weiter.
+- **Feste Listen in Tests:** `NEUESTER_STAND` 5, `TYPEN`, `PFAD_SPIELE` und die Ids von `SPIELE` sind in `tests/kiosk.test.ts`, `tests/puzzle.test.ts`, `tests/uhr.test.ts` und `tests/start.test.ts` fest eingetragen. Diese Erwartungen ändern sich im Pull Request bewusst (wie bei Ticket 31); die Fingerabdruck-Konstanten der anderen Spiele bleiben unverändert.
+- **Speicher:** Der Stand hat seit #40 und #41 den Block `muschel` und `fluss.kindTempo`. `anzeige` und `doppelt` kommen als dritter additiver Teil daneben (Version 3, ohne Migration). `fluss.offen` nimmt `"S"` von selbst an (`OffeneFahrt` = `""` oder ein Wert aus `TYPEN`, `cleanFluss` prüft über `TYPEN`). Die Wahl des Otter-Spiels nach der Einheit hängt nicht vom Spiel ab; «Noch 5 Aufgaben» startet über `S.flussSpiel` das Sudoku ohne Weiche.
+- **Zwei Stellen in `ui.ts` kopieren Felder einzeln:** das Laden (`S.futter = st.futter; …`) und «Fortschritt zurücksetzen» (`reset2`). Beide brauchen `S.anzeige`, sonst wirkt das Zurücksetzen erst nach dem Neuladen. `UiZustand` und `zustandAus` bekommen `anzeige`.
+- **Fehlertabelle der Elternseite** zählt die vier Fehlerarten in `ui.ts` fest auf (nicht über `KINDS`); die Spalte «Doppelt» muss dort dazu, ebenso die Zeile in `ERR_LABEL` und der Satz der Empfehlung (Texte der Pädagogin, 24. Dezember 2026).
+- **Leiste:** Mit #37 gemergt (3e65f3e). `leisteHtml(knoepfe, z)` hat genau die Form, an die das dritte, freiwillige Argument `tasten` anschliesst; zwei Aufrufe in `ui.ts` (Spiel und Prüfmodus). Der Vergleich «ohne drittes Argument bytegleich» gilt gegen `main` e55a9d4. `tests/leiste.test.ts` hält die Selektorlisten des Querrasters wörtlich fest (`.spiel-k>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste{`, Code-Zeile) und zählt die `:has(#app>…)`-Regeln (5). **Vorgabe:** `.spiel-s` am Ende der bestehenden Listen anhängen (Erweiterungspunkt 9), keinen neuen Block; die Zahl 5 bleibt, die wörtlichen Erwartungen ändern sich bewusst. Die Tasten mit 3, 4 oder 6 Zeichen bekommen eigene `grid-template-areas` je Block über die Klassen `zeichen-3`, `zeichen-4`, `zeichen-6`; die Leiste der anderen Spiele bleibt bytegleich.
+- **Tokens:** `--sd-*` stösst mit `--tier-…`, `--tempo-…`, `--sammelfisch` und `--muschel-…` nicht zusammen. Das Otter-Bild «Muschel» bekommt eigene Tokens `--sd-muschel…`; `sudoku-ui.ts` importiert `muschel-ui.ts` nicht (keine Abhängigkeit eines Lernspiels vom Belohnungsspiel). Soll die Muschel wie in der Muschelsuche aussehen, ist das Sache von UX (Form kopieren, nicht importieren). #34 ist offen und kann `--sd-aktiv` später ändern.
+- **Fingerabdrücke:** Bezug für «Bisheriges bitgleich» (Aufgaben, `checkTask`, `applyHint`, Blätter von M, R, H, K, U, Z) ist `main` e55a9d4. Weil die Logik seit b6dfefe gleich ist, bleiben `Z_FINGERABDRUCK`, `U_FINGERABDRUCK`, `K_FINGERABDRUCK` und ihre Blatt-Werte gleich. `FLUSS_FINGERABDRUCK` (Muschelsuche) ist nicht berührt. Neu: `S_FINGERABDRUCK`, `S_BLATT_FINGERABDRUCK`.
+- **Wächter:** In `ui.ts` heisst der Zustand `S`. Ein Wächter `not.toContain('"S"')` und `not.toMatch(/\bS:/)` passt heute (kein Treffer); `S.` bleibt erlaubt.
+- **Zweig:** `feature/36-sudoku` (nicht `feature/36-otter-sudoku` wie im Entwurf).
+
+### Entscheide vom 24. Dezember 2026 und ihre Folgen
+
+1. **Nur echte Doppel zählen** (Michael). `folgefehler(t)` liefert die orangen Felder, deren Zeichen in keiner ihrer Einheiten noch einmal steht (Vorgabe, grün oder getippt). Sie werden orange, setzen `seen`, zählen aber nicht. `fehlerArt` wird nur für gezählte Felder gefragt und liefert darum immer `"doppelt"`; `"andere"`, `"zehner"`, `"knapp"`, `"dreher"` kommen aus dem Sudoku nie. Stehen zwei falsche Felder gegenseitig doppelt, zählen beide. Wie beim Zauberquadrat: Ein Feld, das einmal als Folgefehler gesehen wurde, zählt mit demselben Wert später nicht mehr. Weil das Rätsel eindeutig ist, hat ein volles, falsches Gitter immer mindestens ein gezähltes Feld.
+2. **Prüfmodus immer Formen** (Michael). Eine Quelle: Die Ansicht liest nur `t.anzeige`; `ui.ts` setzt es beim Zeichnen des Spiels aus `S.anzeige` (über eine getypte Funktion, zum Beispiel `anzeigeVon(stand, typ)` mit Rückfall auf den ersten Wert in `anzeigen`), im Prüfmodus nie. Dort fehlt `t.anzeige`, also Formen in Brett und Leiste, und `bannerZusatz` (Zeichenwahl) wird dort nicht gezeigt. Gegenüber dem Entwurf (Setzen beim Erzeugen und beim Umschalten) ist das einfacher und kann nicht veralten.
+3. **Zurücksetzen setzt die Zeichenwahl auf Formen** (Michael). `zuruecksetzen` baut auf `emptyState` auf, `anzeige` ist dort leer, also gilt Formen ohne eigenen Code; gleiches Muster wie `fluss.kindTempo` (Wahl des Kindes wird leer, Einstellungen der Eltern bleiben). Dazu `S.anzeige` in `reset2` (siehe oben). Test: Stand mit `anzeige.S = "otter"` → nach `zuruecksetzen` Formen; Tempo, «Automatisch weiterkommen» und Adresse bleiben.
+4. **Entf löscht in allen Spielen** (Michael). Im `keydown` von `ui.ts` wirkt `Delete` wie `Backspace` (`act("back")`). Das gilt nur in `play` und `check` (früher Rücksprung für andere Bildschirme), nicht im Codefeld (`INPUT` kehrt vorher zurück), nicht in Flussfahrt und Muschelsuche. Test über den Text von `ui.ts`.
+5. **Ein Pull Request** (Koordinator nach der Empfehlung des Architekten; Michael kann das ändern).
+
+### Stationen (Pädagogin, 24. Dezember 2026) und Messung
+
+| Id | Name | n | Kästchen | Zeichen | Lücken | Schritte | nötig |
+|---|---|---|---|---|---|---|---|
+| 1a | Drei Zeichen | 3 | – | Formen/Otter | 3, je Zeile 1 | A | – |
+| 1b | Vier Zeichen | 4 | – | Formen/Otter | 4 bis 5 | A | – |
+| **1c** | Zeile und Spalte | 4 | – | Formen/Otter | 6 bis 7 | A, B | B |
+| 2a | Zahlen 1 bis 4 | 4 | – | Zahlen | 6 bis 7 | A, B | B |
+| 2b | Mehr Lücken | 4 | – | Zahlen | 8 bis 9 | A, B | B |
+| **2c** | Kästchen dazu | 4 | 2×2 | Zahlen | **8 bis 9** | A, B | – |
+| 2d | Viele Lücken | 4 | 2×2 | Zahlen | **10 bis 12** | A, B | – |
+| 3a | Zahlen 1 bis 6 | 6 | 3 breit × 2 hoch | Zahlen | 14 | A, B | B |
+| 3b | Wo kann es hin? | 6 | 3×2 | Zahlen | **19 bis 20** | A, B, C | C |
+| **3c** | Grosses Rätsel | 6 | 3×2 | Zahlen | 22 | A, B, C | C |
+
+Fett = Standard-Station, **für immer fest** (1c, 2c, 3c), samt Lückenbereich, Vorlagen und Reihenfolge der Züge.
+
+**Nachgemessen am 24. Dezember 2026** (eigenes Node-Skript in der Sitzung, ohne App, nach der Regel des Entwurfs: volle Lösung, Felder in Zufallsreihenfolge wegnehmen, solange der Löser der Station alles füllt, bis zur gezogenen Lückenzahl; nötiger Schritt geprüft; Eindeutigkeit per Rückverfolgung; 3000 Seeds je Station):
+
+| Station | Erfolg je Versuch | verschiedene Rätsel | Lücken |
+|---|---|---|---|
+| 2c (8 bis 9) | 100 % | 2997 | 8: 1545, 9: 1455 |
+| 2d (10 bis 12) | 90 % | 2693 | 10: 1040, 11: 985, 12: 678 |
+| 3b (19 bis 20, C nötig) | 0,4 % | 13 (bei 20 000 Seeds: 79) | 19: 24, 20: 55 (bei 20 000) |
+| übrige | wie im Entwurf (1c, 2a 42 %; 1b, 2b, 3a 100 %; 3c 2,5 %) | | |
+
+Alle gefundenen Rätsel waren eindeutig. Für etwa 24 Vorlagen je Station reicht das bei allen Stationen; 3b braucht im Skript einige zehntausend Versuche (wenige Sekunden). Zur Laufzeit gibt es keine Suche (Vorlagen mal Symmetrie, wie im Entwurf). Ob Typcheck, Tests und Build grün sind, prüft nur die Pipeline.
+
+**Regel «eine Stellschraube»** (Test über `n`, `kaestchen`, `zeichen`, `luecken`, `noetig`): erlaubte Ausnahmen genau 1a → 1b, 1b → 1c, 2b → 2c, 2d → 3a, 3a → 3b (Pädagogin, 24. Dezember 2026). Alle anderen Schritte ändern genau eine. Die Namen stehen nicht in den Codes; ein Test prüft, dass keiner doppelt vorkommt.
+
+### Speicher (Version 3, additiv, ohne Migration)
+
+| Feld | Bedeutung |
+|---|---|
+| `S` | Fortschritt im Otter-Sudoku (`GameProgress`), leer beginnt bei 1a |
+| `stats.solved.S` | gelöste Sudokus |
+| `stats.errors.doppelt`, `results[].errs.doppelt` | neue Fehlerart (`KINDS` in `storage.ts` und `ErrorKind`); fehlt sie, gilt 0 |
+| `anzeige` | `{ "S": "formen" \| "otter" }`; fehlt, kaputt oder unbekannt → erster Wert aus `anzeigen` im Register (Formen); unbekannte Spiele fallen beim Bereinigen weg; geschrieben nur über `anzeigeWaehlen(stand, typ, wert)` |
+| `fluss.offen` | darf auch `"S"` sein (von selbst über `TYPEN`) |
+| `hinweise.spiele` | `NEUESTER_STAND` wird 6: einmal «Neu: das Otter-Sudoku!» |
+
+Bekannte Grenze (nur bei einem Rückschritt der App): Eine ältere App liest den Stand weiter und verwirft beim Speichern `S`, `anzeige` und die Zahlen `doppelt`. Ohne Speicher gilt die Zeichenwahl bis zum Neuladen. **Tests:** feste Probe eines echten v3-Stands von `main` e55a9d4 (mit `muschel` und `fluss.kindTempo`, ohne `S`, `anzeige`, `doppelt`); v3 ohne H, K, U, Z, S; v2 und v1; Rundreise mit `"otter"` und `doppelt`; kaputte Werte; fehlender, werfender, kaputter Speicher mit spielbarem Sudoku; Zurücksetzen (Entscheid 3); Zeichenwahl ändert weder Code noch Seed noch Schlüssel; nichts vom Gitter im JSON; alte Schlüssel unverändert.
+
+### Risiken (ergänzt)
+
+- Grösster Brocken bleibt die Leiste mit 3, 4 oder 6 Zeichen in allen Layout-Blöcken; die Leiste der anderen Spiele darf sich nicht ändern (bytegleiches HTML, CSS nur in neuen Selektoren mit `zeichen-N`).
+- `ui.ts` ist auf 1069 Zeilen gewachsen und ungetypt; neue Eingänge nur über Haken, Prüfung über den Text von `ui.ts`.
+- Vorlagen für immer fest: jede Vorlage wird vor dem Merge vollständig geprüft. Die Lückenbereiche der Standard-Station 2c (8 bis 9) sind damit ebenfalls fest.
+- Sprung 3a → 3b (Pädagogin) und Dauer einer 6×6-Aufgabe nur mit dem Kind prüfbar; Erkennbarkeit der Zeichen, Druck A4, Drehen des iPads, Safari-Leisten und ↑/↓ mit echter Tastatur nur von Hand.
+- Parallel offene Tickets #34 (Farbe des aktiven Felds) und #27 (kann `seit` verschieben).
+
+**Grösse:** gross. **Risiko:** mittel.
+
 ## Spielmodul-Schnittstelle (seit Ticket 18)
 
 Neue Spiele hängen sich über zwei getypte Register ein, statt neue Weichen in `logic.ts` und `ui.ts` zu brauchen. Heute laufen der Kiosk, die Uhr und das Zauberquadrat darüber; Mauer, Reihe und Puzzle bleiben auf den bisherigen Weichen (Liste `ALTE_WEICHEN = ["M", "R", "H"]`).
@@ -681,7 +762,7 @@ Neue Spiele hängen sich über zwei getypte Register ein, statt neue Weichen in 
 **Neues Spiel (Muster sind der Otter-Kiosk, die Otter-Uhr und das Zauberquadrat):**
 1. Eigenes Spielmodul nach Regel 4 (Aufgabe = Typ + Stufe + Seed): Generator, Löser (Eindeutigkeit), Prüfung, Darstellung, Druckblatt. Muster: `src/kiosk.ts` (Logik, rein, getypt, importiert aus `logic.ts` nur Typen, Zufall als Argument) und `src/kiosk-ui.ts` (Darstellung als HTML-Text).
 2. **Ein Eintrag in `SPIELE`** (`src/spiele.ts`) an seinem Platz in der festen Reihenfolge, im selben Pull Request wie das Spiel, mit `seit` = nächster Stand (nach dem Zauberquadrat 6) und `artikel`. Dann sagt Plitsch einmal «Neu: …» ohne weitere Änderung, und `NEUESTER_STAND` steigt von selbst. Bild nach dem Muster oben (Klassen `linie`, `akzent`, `flaeche`, `luecke`, `ziffer`; neue Klassen mit Regel in `style.css`).
-3. Hat das Spiel Stationen (`pfad: true`): Typ-Buchstabe in `TaskType` und `TYPEN` (`logic.ts`), Eintrag in `STATIONS`, Buchstabe in `parseCode`, ein Objekt `SpielLogik` im Register `LOGIK` (ersetzt den Zweig in `makeTask` und die Zahl in `BLATT_ANZAHL`, die aus `blattAnzahl` abgeleitet wird). Speicher, Statistik, `S.game`, `eltSel`, Elternseite und Fehlertabelle folgen dann von selbst über `TYPEN` bzw. `PFAD_SPIELE`; ein fehlendes Spiel wird beim Laden leer ergänzt (Version 3 bleibt, Test wie AK-17.5). Ohne Pfad zeigt die Karte nur «Los geht’s». **Beginnt ein Spiel erst in einer höheren Klasse** (wie das Zauberquadrat ab Klasse 2), bleibt die Klasse in `STATIONS` einfach leer: Codes dieser Stufe sind ungültig, `stufenVon` blendet sie im Bildschirm «Papierblatt» aus, der Pfad zeigt die Zeile mit der Pille «ab Klasse N», der Speicher beginnt bei der ersten Station. Vergebene Typ-Buchstaben: M, R, H, K, U, Z; `Z` bleibt beim Zauberquadrat (Vorschlag für künftige Spiele: S Zahlenstrahl, E Ergänzen, D Rechendreieck).
+3. Hat das Spiel Stationen (`pfad: true`): Typ-Buchstabe in `TaskType` und `TYPEN` (`logic.ts`), Eintrag in `STATIONS`, Buchstabe in `parseCode`, ein Objekt `SpielLogik` im Register `LOGIK` (ersetzt den Zweig in `makeTask` und die Zahl in `BLATT_ANZAHL`, die aus `blattAnzahl` abgeleitet wird). Speicher, Statistik, `S.game`, `eltSel`, Elternseite und Fehlertabelle folgen dann von selbst über `TYPEN` bzw. `PFAD_SPIELE`; ein fehlendes Spiel wird beim Laden leer ergänzt (Version 3 bleibt, Test wie AK-17.5). Ohne Pfad zeigt die Karte nur «Los geht’s». **Beginnt ein Spiel erst in einer höheren Klasse** (wie das Zauberquadrat ab Klasse 2), bleibt die Klasse in `STATIONS` einfach leer: Codes dieser Stufe sind ungültig, `stufenVon` blendet sie im Bildschirm «Papierblatt» aus, der Pfad zeigt die Zeile mit der Pille «ab Klasse N», der Speicher beginnt bei der ersten Station. Vergebene Typ-Buchstaben: M, R, H, K, U, Z; `Z` bleibt beim Zauberquadrat (`S` ist für das Otter-Sudoku vorgesehen, Ticket 36, Entwurf; Vorschlag für künftige Spiele: L Zahlenstrahl, E Ergänzen, D Rechendreieck).
 4. Ein Objekt `SpielAnsicht` im Register `ANSICHT` (`src/spielansicht.ts`). `ui.ts` bleibt unverändert, ausser das Spiel braucht einen Eingang, den es noch nicht gibt (dann ein neues, freiwilliges Feld in der Schnittstelle, nie ein `if` auf den Typ). Der Wächter-Test verlangt `LOGIK` und `ANSICHT` für jeden Typ ausserhalb von `ALTE_WEICHEN`. Braucht das Spiel eigene Daten an `Task`, kommen sie als ein gebündeltes, nicht gespeichertes Feld dazu (`task.kiosk`, `task.uhr`); `sol` bleibt eine Liste von Zahlen je Feld. Weicht die Antwortregel ab (mehrere richtige Werte, eigene Fehlerart, mehrere Hilfestufen, andere Blattgrösse je Station), genügen die freiwilligen Haken von Ticket 19; für Folgefehler, Fokus nach «falsch», Hilfe am gewählten Feld, eigenen Satz und Wartezeit nach dem Lösen die von Ticket 31; neue Haken nur freiwillig und mit Standard gleich dem bisherigen Verhalten.
 5. Start über die bestehende Aktion `data-act="start"` mit `data-type="<id>"`; der Test der Reihenfolge in `tests/start.test.ts` und `PFAD_SPIELE` im Test werden erweitert.
 6. **Tasten ↑/↓ mit Test** (Vorgabe von Michael, AK-24.1): Normalfall über `feldSenkrecht` und die Lage der Felder (liegt ein Feld nicht dort, wo es für das Kind steht, genügen `data-lage-x="rahmen"` und `data-lage-rahmen`), sonst eine eigene reine Nachbarfunktion im Spielmodul (siehe «Pfeiltasten ↑/↓ (Ticket 24)»).
@@ -732,6 +813,8 @@ Neue Spiele hängen sich über zwei getypte Register ein, statt neue Weichen in 
 | 20. Dezember 2026 | Entwurf Ticket 38, noch nicht gebaut: Speicher bleibt Version 3 mit dem additiven Feld `fluss.kindTempo`, `fluss.tempo` behält seine Werte und bedeutet «höchstes Tier»; Vorlauf je Reihe über Zonen (`EINPLAN_S` 4,5 s), damit keine sichtbare Reihe ihr Tempo wechselt; Fahrplan fest aus Seed, Tier und `steigt`, der Verlauf ändert nur Vorlauf und Dichte; kein Zähler der Zusammenstösse (Zahl aus `getroffen`); `MIN_SICHT` 2,5 s (Architekt, Ticket 38). |
 | 20. Dezember 2026 | Flussfahrt: nach Zusammenstössen nur langsamer, Fahrplan bleibt fest; Fisch Abstand 1,1 s bis 1,0 s; «Fortschritt zurücksetzen» leert nur die Wahl des Kindes; bei 1 Abschnitt fehlt der Satz «Unterwegs wird der Fluss etwas schneller.»; etwas mehr Fische beim schnelleren Tier sind in Ordnung (gleiche Chance je Reihe, höchstens 20); Freigabe zum Bau auf dem Stand von Ticket 39 (Michael, Ticket 38). |
 | 20. Dezember 2026 | Nachtrag Ticket 38 vor dem Bau: `wirdSchneller(steigt, abschnitte)`; Testmodus wählt beim ersten Öffnen ohne Speicher vor (Otter, bei «Bewegung reduzieren» Schildkröte); eine Reihe genau auf der Grenze 18 · k zählt zum alten Abschnitt (`abschnittDerReihe`, rechts geschlossen); `wellenBild(stufe)` mit Konstanten als Testanker; keine Namen `--tier-…`/`tierBild` für die Flussfahrt (Architekt, Ticket 38). |
+| 24. Dezember 2026 | Otter-Sudoku: nur echte Doppel zählen als Fehler (Folgefehler werden orange, zählen nicht); Prüfmodus des Papierblatts immer mit Formen, ohne Zeichenwahl; «Fortschritt zurücksetzen» setzt die Zeichenwahl auf Formen; die Taste Entf löscht in allen Spielen (Michael, Ticket 36). Ein Pull Request (Koordinator nach Empfehlung des Architekten). |
+| 24. Dezember 2026 | Abgleich Ticket 36 mit `main` e55a9d4, noch nicht gebaut: `seit: 6` bleibt (Muschelsuche steht in `OTTER_SPIELE`, nicht in `SPIELE`); `anzeige` und `doppelt` additiv in Version 3 neben `muschel` und `fluss.kindTempo`; `t.anzeige` setzt `ui.ts` nur beim Zeichnen des Spiels aus `S.anzeige` (eine Quelle, im Prüfmodus nie); `folgefehler` liefert die orangen Felder ohne eigenes Doppel, `fehlerArt` dann immer `doppelt`; `.spiel-s` am Ende der bestehenden Selektorlisten der Leiste; Lückenbereiche der Pädagogin (2c 8 bis 9, 2d 10 bis 12, 3b 19 bis 20) nachgemessen (Architekt, Ticket 36). |
 
 ## Datenschutz
 
