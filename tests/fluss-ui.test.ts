@@ -221,13 +221,14 @@ describe("AK-13.15 Spielfeld in jedem Browser sichtbar (Meldung von Michael zur 
 });
 
 describe("AK-13.7 Vorlauf im Bild (Tester G4)", () => {
-  it("AK-13.7: auf jeder Stufe, auch «flott», ist ein Hindernis mindestens 3 s vor Plitsch im Bild zu sehen", () => {
-    for (const t of ["gemuetlich", "normal", "flott"] as const) {
-      const sicht = F.SICHT[t];
+  // Ticket 38: Grenze 2,5 s statt 3 s, alle 9 Werte (Tier × Stufe, eigene Tabelle) (T-38.5.8)
+  it("AK-13.7: auf jeder Stufe, auch «flott», ist ein Hindernis mindestens 3 s vor Plitsch im Bild zu sehen, abgelöst durch AK-38.5 (Ticket #38): mindestens 2,5 s", () => {
+    for (const sicht of [3.8, 3.55, 3.3, 3.3, 3.15, 3.0, 2.8, 2.65, 2.5]) {
       for (const [W, H] of [[600, 800], [370, 700], [300, 400], [820, 1100]]) {
         const yP = H * 0.74, s = W * 0.085;
         // flachstes Hindernis: Ast mit halber Höhe 0,38 s
-        expect(U.sichtbarVorher(sicht, yP, s * 0.38)).toBeGreaterThanOrEqual(3);
+        expect(U.sichtbarVorher(sicht, yP, s * 0.38)).toBeGreaterThanOrEqual(2.5);
+        expect(U.sichtbarVorher(sicht, yP, s * 0.38)).toBeGreaterThanOrEqual(sicht);
         // bei vor = Sichtzeit liegt die Mitte am oberen Rand, gezeichnet wird schon vorher (gleitet herein)
         expect(U.reiheY(sicht, sicht, yP)).toBeCloseTo(0, 9);
         expect(U.reiheY(0, sicht, yP)).toBeCloseTo(yP, 9);
@@ -254,11 +255,12 @@ describe("Testmodus der Flussfahrt nur über …/#fluss (Abnahme von Michael mit
     expect(o).toContain("S.flussTest = true; S.screen = \"fluss\";");
     expect(o).not.toMatch(/return false|hostname|if \(/);
   });
-  it("der Testmodus bucht nichts: kein Speichern, kein Futter, keine Zähler, keine Merker; immer 5 Abschnitte", () => {
+  // Ticket 38: «Los» merkt die Wahl im Test nur im Arbeitsspeicher (S.testTempo), sonst gleich (T-38.17.2)
+  it("der Testmodus bucht nichts: kein Speichern, kein Futter, keine Zähler, keine Merker; immer 5 Abschnitte (onStart nach AK-38.17, Ticket #38)", () => {
     const t = ui.slice(ui.indexOf("function flussTestStarten"), ui.indexOf("function flussTestOeffnen"));
     expect(t).not.toMatch(/save\(|Store\.|S\.futter\s*=|S\.fluss\s*=|S\.hinweise/);
     expect(t).toContain("futter: 5");
-    expect(t).toContain("onStart: () => {}");
+    expect(t).toContain("onStart: (t) => { S.testTempo = t; }");
     expect(t).toContain("onEnde: () => {}, onGezaehlt: () => {}");
     expect(t).toContain('wiederText: "Nochmals fahren (Test)"');
     expect(fui).toContain("Testfahrt: nichts wird gespeichert");

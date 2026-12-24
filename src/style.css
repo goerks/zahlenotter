@@ -85,6 +85,13 @@
   --tier-libelle:#3C8FD6; --tier-libelle-fluegel:#CFE7FA; --tier-schwan:#FFFFFF; --tier-schwan-rand:#8A93A6;
   --tier-schnecke:#8E6CC4; --tier-schnecke-koerper:#CDBBA7; --tier-maus:#9AA3B2; --tier-maus-ohr:#F2B8C6;
   --tier-kaefer:#D63B3B; --tier-kaefer-punkt:#23232B; --tier-fledermaus:#4A4658; --tier-fledermaus-d:#33303F; --tier-wurm:#F2A7BE; --tier-wurm-d:#B4567A;
+  /* Flussfahrt-Tempo (Ticket 38): Tierknopf im Startfenster (Grösse, Bild, Wort, Rand, Rand gewählt, Lücke), Tierbild in der Pille
+     der Elternseite, Schildkröte, blauer Sammelfisch (auch fishIcon in ui.ts), kleiner Plitsch im Startfenster auf niedrigen Fenstern.
+     Der Haken benutzt --haken-gr und --haken-versatz der Muschelsuche. */
+  --tempo-knopf:104px; --tempo-bild:56px; --tempo-schrift:18px; --tempo-rand:3px; --tempo-rand-on:4px; --tempo-luecke:var(--abstand-m);
+  --tempo-pille-bild:30px; --tempo-zwei:1.6;
+  --tempo-kroete:#6BAF5B; --tempo-kroete-panzer:#3F7F45; --tempo-kroete-d:#2C5A31; --sammelfisch:#4FB0C6; --sammelfisch-d:#2F7F92;
+  --fluss-plitsch-klein:64px;
   font-family:"Trebuchet MS","Segoe UI Rounded","Arial Rounded MT Bold",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
@@ -229,6 +236,8 @@ button.cell.blank:active{background:var(--orange-l)}
   .taste:hover{border-color:var(--taste-hover-rand)}
   button.cell.blank:not(.ok):not(.bad):hover{border-color:var(--teal-d);background:var(--teal-l)}
   .pill:not(.on):hover{background:var(--teal-l);border-color:#B7DEDC}
+  /* Flussfahrt-Tempo (Ticket 38): Rand des nicht gewählten Tierknopfs türkis beim Darüberfahren */
+  .tempotier:not(.on):hover{border-color:var(--teal)}
   .tdot:hover{transform:translate(-50%,-50%) scale(1.06)}
   /* Muschelsuche (Ticket 39): Rand der zugedeckten Muschel türkis beim Darüberfahren */
   .mkarte:not(.offen):not(.gefunden):hover .zu{border-color:var(--teal)}
@@ -309,7 +318,6 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .fluss-blase{flex:0 0 auto;width:100%;text-align:center;background:var(--teal-l);box-shadow:none}
 .fluss-blase:before{display:none}
 .fluss-knoepfe{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-.fluss-test{display:flex;flex-direction:column;align-items:center;gap:8px}
 .badge-test{padding:4px 12px;border-radius:999px;border:2px dashed var(--ink);background:var(--card);font-size:15px;font-weight:700}
 .fische{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;background:var(--bg);border-radius:16px;padding:10px 14px}
 .fblock{display:flex;flex-direction:column;gap:6px}
@@ -322,6 +330,30 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .zahl.ok svg{color:var(--teal-d)}
 .zahl.falsch{border:4px dashed var(--orange);background:var(--orange-l)}
 @media (prefers-reduced-motion:reduce){.chip.hupf{animation:none}.fluss-modal{animation:none}}
+
+/* Flussfahrt-Tempo (Ticket 38): Tierknöpfe im Startfenster (Bild und Wort, gewählt mit Fläche, dickerem Rand und Haken, nie orange),
+   Pillen mit Tierbild auf der Elternseite. Nur Variablen aus :root; iPhone-Werte im Natel-Block, niedrige Fenster im Block darunter. */
+.tempotiere{display:flex;justify-content:center;gap:var(--tempo-luecke);width:100%}
+.tempotier{position:relative;flex:1 1 0;min-width:var(--tempo-knopf);min-height:var(--tempo-knopf);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--abstand-xs);padding:var(--abstand-s) var(--abstand-xs);border-radius:var(--rund-karte);border:var(--tempo-rand) solid var(--line);background:var(--card);box-shadow:var(--schatten-karte);color:var(--ink);font-size:var(--tempo-schrift);font-weight:800}
+.tempotiere.zwei .tempotier{flex:0 1 calc(var(--tempo-knopf) * var(--tempo-zwei))}
+.tempotier.on{background:var(--teal-l);border:var(--tempo-rand-on) solid var(--teal);padding:calc(var(--abstand-s) - var(--tempo-rand-on) + var(--tempo-rand)) calc(var(--abstand-xs) - var(--tempo-rand-on) + var(--tempo-rand))}
+.tempotier:active{transform:translateY(var(--rand-fein))}
+.tempotier-bild{width:var(--tempo-bild);height:var(--tempo-bild);flex:0 0 auto}
+.tempotier-wort{white-space:nowrap;hyphens:manual;-webkit-hyphens:manual;line-height:1.1}
+.tempotier-haken{position:absolute;right:var(--haken-versatz);top:var(--haken-versatz);width:var(--haken-gr);height:var(--haken-gr);border-radius:50%;background:var(--teal);color:var(--card);display:none;align-items:center;justify-content:center}
+.tempotier.on .tempotier-haken{display:flex}
+.fluss-start .badge-test{align-self:center}
+.tempo-titel{display:block;margin-top:var(--abstand-m)}
+.seg.tempo-seg{margin-top:var(--abstand-s)}
+.pill.tempopille{flex:0 0 auto;display:inline-flex;align-items:center;gap:var(--abstand-s);padding:0 var(--abstand-l)}
+.tempopille-bild{width:var(--tempo-pille-bild);height:var(--tempo-pille-bild);flex:0 0 auto}
+.tempo-hinweis{margin:var(--abstand-s) 0 0}
+/* Niedrige Fenster ab 601 px Breite (iPad quer mit Safari-Leisten, kleine Desktopfenster): Startfenster der Flussfahrt kompakter,
+   Plitsch kleiner; die Tierknöpfe bleiben gleich gross. iPad hoch und iPad quer im Vollbild bleiben unverändert (UX-Nachtrag 3.). */
+@media (min-width:601px) and (max-height:760px){
+  .fluss-start{gap:var(--abstand-s);padding:var(--abstand-l)}
+  .fluss-start>.otter{width:var(--fluss-plitsch-klein);height:var(--fluss-plitsch-klein)}
+}
 
 /* Startseite (Ticket 20): Kopf, Raster der Spielkarten, «Für Erwachsene»; Schalter auf der Elternseite.
    Nur Variablen aus :root, keine festen Farben. Natel-Werte stehen im Natel-Block. */
@@ -697,6 +729,11 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   .fluss-modal{padding:14px}
   .fluss-modal .otter{width:64px;height:64px}
   :root{--pfeil:64px;--zahl:68px;--zaehlfisch-b:30px;--zaehlfisch-h:20px}
+  /* Flussfahrt-Tempo (Ticket 38): Tierknöpfe 88 px, alle drei in einer Reihe; Startfenster mit kleiner Lücke */
+  :root{--tempo-knopf:88px;--tempo-bild:44px;--tempo-schrift:16px;--tempo-luecke:var(--abstand-s)}
+  .fluss-start{gap:var(--abstand-s)}
+  /* Elternseite: die drei Pillen bleiben in einer Reihe, Bild über dem Wort (wie die Tierknöpfe) */
+  .pill.tempopille{flex:1 1 0;min-width:0;flex-direction:column;gap:var(--abstand-xs);padding:var(--abstand-xs);font-size:var(--schrift-klein)}
   /* Startseite (Ticket 20): eine Spalte, kleinere Kachel und kleinerer Plitsch, Werte unter Plitsch und Blase */
   :root{--ico-b:72px;--ico-h:56px;--schrift-spiel:21px;--schrift-blase:16px;--plitsch-start:72px}
   .kopf{grid-template-areas:"otter blase" "werte werte";padding:var(--abstand-m)}

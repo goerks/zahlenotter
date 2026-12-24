@@ -258,7 +258,8 @@ describe("AK-17.5 Speicher", () => {
     const roh = JSON.parse(altV3);
     expect(s.M).toEqual(roh.M);
     expect(s.R).toEqual(roh.R);
-    expect(s.fluss).toEqual(roh.fluss);
+    // Ticket 38: «kindTempo» (Wahl des Kindes) wird leer ergänzt, sonst ist der Block gleich (AK-38.14, T-38.14.8)
+    expect(s.fluss).toEqual({ ...roh.fluss, kindTempo: "" });
     expect(s.fish).toBe(23);
     expect(s.futter).toBe(7);
     expect(s.stats.solved).toEqual({ M: 14, R: 9, H: 0, K: 0, U: 0, Z: 0 }); // K ab Ticket 18, U ab Ticket 19, Z ab Ticket 31

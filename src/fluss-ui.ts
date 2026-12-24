@@ -1,6 +1,8 @@
 /* Zahlenotter – Plitschs Flussfahrt: Bildschirm mit Zeichenfläche (Ticket 13).
    Die Spielregeln stehen in `fluss.ts`; hier nur Zeichnen, Eingabe, Pause und die Fenster.
-   Farben kommen aus den Variablen in `style.css` (`:root`), nicht als Einzelwerte. */
+   Farben kommen aus den Variablen in `style.css` (`:root`), nicht als Einzelwerte.
+   Ticket 38: Im Startfenster wählt das Kind ein Tier (Schildkröte, Otter, Fisch); Antippen wählt nur, gestartet wird mit «Los».
+   Ufer und Wellen ziehen im Tempo des Flusses, Wellen und Bugwelle werden mit der Stufe länger. Keine Zahl, kein Ton, keine Ansage. */
 import * as F from "./fluss";
 import type { Tempo } from "./storage";
 
@@ -9,7 +11,12 @@ export interface FlussOptionen {
   seed: string;
   /** Futterkorb beim Einstieg */
   futter: number;
-  tempo: Tempo;
+  /** Ticket 38: höchstes Tier, das die Eltern erlauben (darüber fehlen die Tiere ganz) */
+  hoechst: Tempo;
+  /** Ticket 38: vorgewähltes Tier (aus `tierVorwahl`) */
+  vorwahl: Tempo;
+  /** Ticket 38: der Fluss darf unterwegs schneller werden (nicht bei «Bewegung reduzieren») */
+  steigt: boolean;
   /** Gerät wünscht weniger Bewegung */
   wenigerBewegung: boolean;
   /** Satz «Die Fische im Fluss gehören dem Fluss …» nur beim ersten Mal */
@@ -18,8 +25,8 @@ export interface FlussOptionen {
   geschenke: number;
   /** Plitsch als Bild für die Fenster (aus der Oberfläche) */
   plitsch: (stimmung: Stimmung, groesse: number) => string;
-  /** «Los»: die Fahrt beginnt (Fahrten +1, offene Fahrt geschlossen) */
-  onStart: () => void;
+  /** «Los»: die Fahrt beginnt (Fahrten +1, offene Fahrt geschlossen). `wahl`: das gewählte Tier, leer, wenn keine Wahl zu sehen war */
+  onStart: (wahl: Tempo | "") => void;
   /** ein Abschnitt ist beendet; gibt den neuen Korb und die gebuchte Zahl gegessener Fische zurück (schon gespeichert) */
   onAbschnitt: (nr: number, von: number) => { korb: number; gegessen: number };
   onEnde: (e: { entdeckt: number; frueh: boolean }) => void;
@@ -28,8 +35,8 @@ export interface FlussOptionen {
   onZurueck: () => void;
   onAufgaben: () => void;
   onStartseite: () => void;
-  /** Testmodus über …/#fluss (Ticket 13): nichts wird gebucht, am Ende eine weitere Fahrt, Tempo-Wahl vor «Los» */
-  test?: { wiederText: string; onWieder: () => void; onTempo: (t: Tempo) => void };
+  /** Testmodus über …/#fluss (Ticket 13): nichts wird gebucht, am Ende eine weitere Fahrt (seit Ticket 38 mit der normalen Tierwahl) */
+  test?: { wiederText: string; onWieder: () => void };
 }
 export type Zustand = "bereit" | "faehrt" | "pause" | "ende";
 export interface FlussSteuerung { stoppen: () => void; zustand: () => Zustand; fahrt: () => F.Fahrt | null }
@@ -67,6 +74,82 @@ export function startSaetze(futter: number, ersteFahrt: boolean): string[] {
     ersteFahrt ? "Die Fische im Fluss gehören dem Fluss. Aus deinem Korb esse ich nur einen pro Abschnitt." : "",
   ].filter(Boolean);
 }
+// ---------- Tierwahl im Startfenster (Ticket 38) ----------
+const TIERE: readonly Tempo[] = ["gemuetlich", "normal", "flott"];
+/** Sichtbare Namen der Tiere (Speicher-Kennungen bleiben `gemuetlich`, `normal`, `flott`). */
+export const TEMPO_TIER_NAME: Record<Tempo, string> = { gemuetlich: "Schildkröte", normal: "Otter", flott: "Fisch" };
+/** Name der Gruppe und Frage von Plitsch */
+export const TEMPO_FRAGE = "Wie schnell schwimmen wir?";
+export const TEMPO_ANSTIEG = "Unterwegs wird der Fluss etwas schneller.";
+/** Tiere bis zur Grenze der Eltern, langsam nach schnell. Darüber fehlen sie ganz (Entscheid von Michael 17.12.2026). */
+export function erlaubteTiere(hoechst: Tempo): Tempo[] {
+  const i = TIERE.indexOf(hoechst);
+  return TIERE.slice(0, (i < 0 ? TIERE.length - 1 : i) + 1);
+}
+/** Blase zum Tempo (UX-Nachtrag 2.): `anzahl` Tiere im Fenster, `schneller` = `wirdSchneller(steigt, abschnitte)`.
+    Leer heisst: keine Blase. */
+export function tempoSatz(anzahl: number, schneller: boolean): string {
+  if (anzahl >= 2) return schneller ? `${TEMPO_FRAGE} ${TEMPO_ANSTIEG}` : TEMPO_FRAGE;
+  return schneller ? TEMPO_ANSTIEG : "";
+}
+/** Tierbilder als SVG im Code, Farben nur über Variablen: Schildkröte grün, Otter wie Plitsch, Fisch blau wie der Sammelfisch. */
+export function tempoTierBild(t: Tempo, klasse = "tempotier-bild"): string {
+  const k = `class="${klasse}" viewBox="0 0 64 64" aria-hidden="true"`;
+  if (t === "gemuetlich") return `<svg ${k}><path d="M9 40 L2 43 L9 45Z" fill="var(--tempo-kroete)"/><ellipse cx="17" cy="45" rx="5" ry="4" fill="var(--tempo-kroete)"/><ellipse cx="41" cy="45" rx="5" ry="4" fill="var(--tempo-kroete)"/><circle cx="53" cy="35" r="7" fill="var(--tempo-kroete)"/><circle cx="55.5" cy="33" r="1.5" fill="var(--ink)"/><path d="M7 43 C8 20 48 20 49 43 Z" fill="var(--tempo-kroete-panzer)" stroke="var(--tempo-kroete-d)" stroke-width="2" stroke-linejoin="round"/><path d="M19 34 L28 28 L37 34 L34 41 L22 41 Z" fill="var(--tempo-kroete)" stroke="var(--tempo-kroete-d)" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  if (t === "normal") return `<svg ${k}><circle cx="16" cy="18" r="7" fill="var(--otter)"/><circle cx="48" cy="18" r="7" fill="var(--otter)"/><circle cx="16" cy="18" r="3.2" fill="var(--otter-belly)"/><circle cx="48" cy="18" r="3.2" fill="var(--otter-belly)"/><circle cx="32" cy="35" r="20" fill="var(--otter)"/><ellipse cx="32" cy="43" rx="11" ry="8" fill="var(--otter-belly)"/><circle cx="24" cy="31" r="2.6" fill="var(--ink)"/><circle cx="40" cy="31" r="2.6" fill="var(--ink)"/><ellipse cx="32" cy="39" rx="3.6" ry="2.6" fill="var(--maul)"/><path d="M28 45 Q32 48 36 45" fill="none" stroke="var(--maul)" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+  return `<svg ${k}><path d="M5 32 Q25 13 43 30 L58 20 V44 L43 34 Q25 51 5 32Z" fill="var(--sammelfisch)" stroke="var(--sammelfisch-d)" stroke-width="2" stroke-linejoin="round"/><circle cx="15" cy="30" r="3" fill="var(--card)"/><circle cx="15" cy="30" r="1.4" fill="var(--ink)"/></svg>`;
+}
+const hakenKlein = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>';
+/** Tierknöpfe (mindestens zwei Tiere, sonst keine Gruppe). Gewählt: Klasse `on`, `aria-pressed`, Haken (nur Bild). */
+export function tierWahlHtml(tiere: readonly Tempo[], gewaehlt: Tempo): string {
+  if (tiere.length < 2) return "";
+  const knoepfe = tiere.map((t, i) => {
+    const on = t === gewaehlt;
+    return `<button class="tempotier${on ? " on" : ""}" data-fl="tier" data-v="${t}" aria-pressed="${on}" aria-label="${TEMPO_TIER_NAME[t]}, Taste ${i + 1}">${tempoTierBild(t)}<span class="tempotier-wort">${TEMPO_TIER_NAME[t]}</span><span class="tempotier-haken" aria-hidden="true">${hakenKlein}</span></button>`;
+  }).join("");
+  return `<div class="tempotiere${tiere.length === 2 ? " zwei" : ""}" role="group" aria-label="${TEMPO_FRAGE}">${knoepfe}</div>`;
+}
+export interface StartFenster {
+  /** Plitsch als SVG-Text */
+  plitsch: string;
+  /** bisherige Sätze aus `startSaetze` */
+  saetze: string[];
+  tiere: readonly Tempo[];
+  gewaehlt: Tempo;
+  /** `wirdSchneller(steigt, abschnitte)` */
+  schneller: boolean;
+  /** Testmodus: Zeile «Testfahrt: nichts wird gespeichert» ganz oben */
+  test: boolean;
+}
+const blasenHtml = (t: string) => `<div class="bubble fluss-blase">${t}</div>`;
+/** Inhalt des Startfensters: (Testzeile), Plitsch, bisherige Blasen, Blase zum Tempo, Tierknöpfe, «Los». */
+export function startFensterHtml(d: StartFenster): string {
+  const satz = tempoSatz(d.tiere.length, d.schneller);
+  return `${d.test ? '<span class="badge-test">Testfahrt: nichts wird gespeichert</span>' : ""}${d.plitsch}${d.saetze.map((x) => blasenHtml(x)).join("")}${satz ? blasenHtml(satz) : ""}${tierWahlHtml(d.tiere, d.gewaehlt)}<div class="fluss-knoepfe"><button class="btn orange" data-fl="los">Los</button></div>`;
+}
+/** Ansage beim Öffnen: die bisherigen Sätze, dann die Blase zum Tempo, falls es sie gibt. */
+export function startAnsage(saetze: readonly string[], anzahl: number, schneller: boolean): string {
+  return [...saetze, tempoSatz(anzahl, schneller)].filter(Boolean).join(" ");
+}
+
+// ---------- Wellen und Bugwelle (Ticket 38) ----------
+/** Halbe Länge einer Welle in CSS-Pixeln, Deckkraft und Bugwelle (Länge bei Stufe 1 geteilt durch Länge bei Stufe 0). */
+export const WELLE_HALB = { grund: 14, hoechst: 24 } as const;
+export const WELLE_DECKKRAFT = { grund: 0.35, hoechst: 0.45 } as const;
+export const BUGWELLE_FAKTOR = 2;
+/** Länge der Bugwelle im Grundtempo als Anteil an Plitschs Grösse (UX: «kurz», eine Stufe schneller etwa doppelt so lang). */
+export const BUGWELLE_GRUND = 0.8;
+/** Wellen und Bugwelle zum Versatz `stufe` (0 bis 1, sonst begrenzt; NaN ergibt 0), linear, auf 3 Stellen gerundet. */
+export function wellenBild(stufe: number): { halb: number; deckkraft: number; bug: number } {
+  const s = Number.isFinite(stufe) ? Math.max(0, Math.min(1, stufe)) : 0;
+  const r = (x: number) => Math.round(x * 1000) / 1000;
+  return {
+    halb: r(WELLE_HALB.grund + (WELLE_HALB.hoechst - WELLE_HALB.grund) * s),
+    deckkraft: r(WELLE_DECKKRAFT.grund + (WELLE_DECKKRAFT.hoechst - WELLE_DECKKRAFT.grund) * s),
+    bug: r(1 + (BUGWELLE_FAKTOR - 1) * s),
+  };
+}
+
 export function korbSatz(gegessen: number): string {
   return gegessen === 0 ? "Aus dem Korb habe ich nichts gegessen." : `Aus dem Korb habe ich ${fische(gegessen)} gegessen. Danke!`;
 }
@@ -193,10 +276,13 @@ interface Farben { [k: string]: string }
 const FARBEN = ["water", "bank", "bank-d", "stone", "stone-l", "log", "log-l", "leaf", "leaf-l", "hindernis-rand", "gold", "fisch-rand", "otter", "otter-d", "otter-belly", "ink", "card", "schal", "korb-ink", "maul", "glitzer", "blase", "spritzer"];
 
 export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung {
-  const fahrt = F.neueFahrt(o.seed, o.futter, o.tempo);
+  // Ticket 38: Tiere bis zur Grenze der Eltern; die Vorwahl liegt immer darin
+  const tiere = erlaubteTiere(o.hoechst);
+  let wahl: Tempo = tiere.includes(o.vorwahl) ? o.vorwahl : tiere[tiere.length - 1];
+  const fahrt = F.neueFahrt(o.seed, o.futter, wahl, o.steigt);
   if (!fahrt) { o.onZurueck(); return { stoppen: () => {}, zustand: () => "ende", fahrt: () => null }; }
-  const f: F.Fahrt = fahrt;
-  const sicht = F.SICHT[o.tempo];
+  // Die Fahrt wird beim Antippen eines Tiers aus demselben Seed neu gebaut (vor «Los»; die Zahl der Abschnitte bleibt)
+  let f: F.Fahrt = fahrt;
   const test = o.test;
   let zustand: Zustand = "bereit";
   let korb = o.futter, gegessen = 0, raf = 0, last = 0, laufend = true;
@@ -242,6 +328,9 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   const setZustand = (z: Zustand) => { zustand = z; root.dataset.zustand = z; };
   setZustand("bereit");
   root.dataset.spur = String(f.spur);
+  // Testanker (nicht sichtbar): gewähltes Tier und Versatz des laufenden Abschnitts
+  root.dataset.tier = wahl;
+  root.dataset.stufe = "0";
 
   let ansageWechsel = false;
   function sag(text: string, aufBild = true) {
@@ -261,22 +350,37 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   }
 
   // ---------- Fenster ----------
-  function fenster(html: string, fokus?: string) {
-    ov.innerHTML = `<div class="modal fluss-modal" role="dialog" aria-modal="true">${html}</div>`;
+  /** `start`: Startfenster (Ticket 38, UX-Nachtrag 3.): öffnet oben, der Fokus liegt auf «Los», ohne mitzuscrollen. */
+  function fenster(html: string, fokus?: string, start = false) {
+    ov.innerHTML = `<div class="modal fluss-modal${start ? " fluss-start" : ""}" role="dialog" aria-modal="true">${html}</div>`;
     ov.hidden = false;
     const el = fokus ? ov.querySelector<HTMLElement>(fokus) : null;
+    if (start) { ov.scrollTop = 0; (el || ov.querySelector<HTMLElement>(".modal"))?.focus({ preventScroll: true }); return; }
     (el || ov.querySelector<HTMLElement>(".modal"))?.focus();
   }
   function fensterZu() { ov.hidden = true; ov.innerHTML = ""; feld.focus(); }
   const blase = (t: string) => `<div class="bubble fluss-blase">${t}</div>`;
 
+  // Ticket 38: der Satz zum Anstieg nur, wenn der Fluss wirklich schneller werden kann
+  const schneller = F.wirdSchneller(o.steigt, f.abschnitte);
   function zeigeBereit() {
     const saetze = startSaetze(o.futter, o.ersteFahrt);
-    const tempoWahl = test
-      ? `<div class="fluss-test" role="group" aria-label="Tempo (nur Test)"><span class="badge-test">Testfahrt: nichts wird gespeichert</span><div class="fluss-knoepfe">${(["gemuetlich", "normal", "flott"] as Tempo[]).map((t) => `<button class="pill${t === o.tempo ? " on" : ""}" data-fl="tempo" data-v="${t}" aria-pressed="${t === o.tempo}">${{ gemuetlich: "gemütlich", normal: "normal", flott: "flott" }[t]}</button>`).join("")}</div></div>`
-      : "";
-    fenster(`${o.plitsch("happy", 96)}${saetze.map((s) => blase(s)).join("")}${tempoWahl}<div class="fluss-knoepfe"><button class="btn orange" data-fl="los">Los</button></div>`, '[data-fl="los"]');
-    sag(saetze.join(" "), false);
+    fenster(startFensterHtml({ plitsch: o.plitsch("happy", 96), saetze, tiere, gewaehlt: wahl, schneller, test: !!test }), '[data-fl="los"]', true);
+    sag(startAnsage(saetze, tiere.length, schneller), false);
+  }
+  /** Antippen, Taste oder Pfeil: wählt nur. Kein Start, nichts gespeichert, das Fenster bleibt, der Fokus bleibt, wo er ist. */
+  function waehle(t: Tempo) {
+    if (zustand !== "bereit" || tiere.length < 2 || !tiere.includes(t) || t === wahl) return;
+    const neu = F.neueFahrt(o.seed, o.futter, t, o.steigt);
+    if (!neu) return;
+    wahl = t; f = neu;
+    root.dataset.tier = wahl;
+    ov.querySelectorAll<HTMLElement>('[data-fl="tier"]').forEach((b) => {
+      const on = b.dataset.v === wahl;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    zeichne();
   }
   function zeigePause() {
     fenster(`${o.plitsch("happy", 84)}${blase("Ich warte auf dich.")}<div class="fluss-knoepfe"><button class="btn orange" data-fl="weiter">Weiter fahren</button><button class="btn alt" data-fl="fertig">Fertig für heute</button></div>`, '[data-fl="weiter"]');
@@ -331,7 +435,7 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
   // ---------- Ablauf ----------
   function los() {
     if (zustand !== "bereit") return;
-    o.onStart();
+    o.onStart(tiere.length >= 2 ? wahl : "");
     setZustand("faehrt");
     leiste.innerHTML = "Pause";
     leiste.dataset.fl = "pause";
@@ -395,6 +499,7 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
       ereignisse(F.schritt(f, roh));
       root.dataset.spur = String(f.spur);
       root.dataset.abschnitt = String(f.abschnitt);
+      root.dataset.stufe = String(f.stufen[f.stufen.length - 1]);
       vx += (f.spur - vx) * Math.min(1, dt * 12);
       satzZeit = Math.max(0, satzZeit - dt);
       if (sprung >= 0) { sprung += dt / 0.8; if (sprung >= 1) sprung = -1; }
@@ -433,7 +538,7 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     else if (a === "aufgaben") o.onAufgaben();
     else if (a === "start") o.onStartseite();
     else if (a === "wieder" && test) test.onWieder();
-    else if (a === "tempo" && test && zustand === "bereit") { const t = b.dataset.v as Tempo; if (t in F.SICHT) test.onTempo(t); }
+    else if (a === "tier") waehle(b.dataset.v as Tempo);
   };
   const istLeer = (e: KeyboardEvent) => e.key === " " || e.key === "Spacebar";
   const onKey = (e: KeyboardEvent) => {
@@ -449,6 +554,14 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     } else if (zustand === "ende" && frage && !beantwortet && /^[1-3]$/.test(e.key)) {
       e.preventDefault();
       antworten(frage.optionen[Number(e.key) - 1]);
+    } else if (zustand === "bereit" && /^[1-3]$/.test(e.key)) {
+      // Ticket 38: Tasten 1 bis 3 wählen Schildkröte, Otter, Fisch (nur, wenn es das Tier gibt); kein Start
+      e.preventDefault();
+      if (!e.repeat) waehle(tiere[Number(e.key) - 1]);
+    } else if (zustand === "bereit" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      // Pfeile wählen das langsamere oder schnellere Tier; am Ende der Reihe bleibt die Wahl stehen (kein Umlauf)
+      e.preventDefault();
+      if (!e.repeat) waehle(tiere[Math.max(0, Math.min(tiere.length - 1, tiere.indexOf(wahl) + (e.key === "ArrowLeft" ? -1 : 1)))]);
     } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") e.preventDefault();
   };
   const onKeyUp = (e: KeyboardEvent) => { if (istLeer(e) && (zustand === "faehrt" || zustand === "pause")) e.preventDefault(); };
@@ -605,17 +718,27 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
     }
     c.globalAlpha = 1;
   }
+  // Bugwelle (Ticket 38): zwei feine Striche in V-Form hinter Plitsch, mit der Stufe länger; nicht bei weniger Bewegung
+  function bugwelle(c: CanvasRenderingContext2D, x: number, y: number, wb: { deckkraft: number; bug: number }) {
+    if (weniger || zustand === "ende") return;
+    const so = W * 0.075, len = wb.bug * BUGWELLE_GRUND * so, y0 = y + so * 1.25;
+    c.strokeStyle = farbe.card; c.globalAlpha = Math.min(1, wb.deckkraft + 0.25); c.lineWidth = 2; c.lineCap = "round";
+    for (const d of [-1, 1]) { c.beginPath(); c.moveTo(x + d * so * 0.45, y0); c.lineTo(x + d * (so * 0.45 + len * 0.45), y0 + len); c.stroke(); }
+    c.globalAlpha = 1;
+  }
   function zeichne() {
     const c = ctx;
     if (!c || !W || !H) return;
     const b = bankW(), s = W * 0.085;
-    const scroll = weniger ? 0 : ((f.t * H * 0.2) % 60);
+    // Ticket 38: Ufer und Wellen ziehen im Tempo des Flusses (Weg in geschlossener Form aus Spielzeit und Stufen)
+    const scroll = weniger ? 0 : ((F.uferWeg(f) * yP()) % 60);
+    const wb = wellenBild(weniger ? 0 : F.bildStufe(f));
     c.fillStyle = farbe.water; c.fillRect(0, 0, W, H);
     c.fillStyle = farbe.bank; c.fillRect(0, 0, b, H); c.fillRect(W - b, 0, b, H);
     c.fillStyle = farbe["bank-d"];
     for (let y = -60 + scroll; y < H + 60; y += 60) { c.beginPath(); c.arc(b * 0.45, y, b * 0.32, 0, 7); c.fill(); c.beginPath(); c.arc(W - b * 0.5, y + 30, b * 0.3, 0, 7); c.fill(); }
-    c.strokeStyle = farbe.card; c.globalAlpha = 0.35; c.lineWidth = 2; c.lineCap = "round";
-    for (let y = -60 + scroll; y < H + 60; y += 60) for (let l = 0; l < 3; l++) { const x = spurX(l) + (l - 1) * 6, yy = y + ((l * 17) % 60); c.beginPath(); c.moveTo(x - 14, yy); c.quadraticCurveTo(x, yy - 6, x + 14, yy); c.stroke(); }
+    c.strokeStyle = farbe.card; c.globalAlpha = wb.deckkraft; c.lineWidth = 2; c.lineCap = "round";
+    for (let y = -60 + scroll; y < H + 60; y += 60) for (let l = 0; l < 3; l++) { const x = spurX(l) + (l - 1) * 6, yy = y + ((l * 17) % 60); c.beginPath(); c.moveTo(x - wb.halb, yy); c.quadraticCurveTo(x, yy - 6, x + wb.halb, yy); c.stroke(); }
     c.globalAlpha = 1;
     // Plitschs Bau in den letzten Sekunden
     const rest = f.plan.dauer - f.t;
@@ -624,14 +747,15 @@ export function starteFluss(root: HTMLElement, o: FlussOptionen): FlussSteuerung
       c.fillStyle = farbe.log; c.beginPath(); c.ellipse(W / 2, y, W * 0.3, W * 0.12, 0, Math.PI, 0); c.fill();
       c.fillStyle = farbe["otter-d"]; c.beginPath(); c.ellipse(W / 2, y, W * 0.1, W * 0.07, 0, Math.PI, 0); c.fill();
     }
-    // Reihen: von oben her mit gleichem Tempo bis zu Plitsch und darüber hinaus
+    // Reihen: von oben her bis zu Plitsch und darüber hinaus, jede mit ihrem eigenen, festen Vorlauf (Ticket 38)
     const yp = yP(), ueberRand = s * 1.4;
-    const nach = (sicht * (H - yp + ueberRand)) / yp;
-    for (const { reihe, i, vor } of F.sichtbar(f, zeichenVorlauf(sicht, yp, ueberRand), nach)) {
+    const vorFaktor = zeichenVorlauf(1, yp, ueberRand), nachFaktor = (H - yp + ueberRand) / yp;
+    for (const { reihe, i, vor, sicht } of F.sichtbar(f, vorFaktor, nachFaktor)) {
       const y = reiheY(vor, sicht, yp);
       if (F.aktiv(reihe, f.dichte) || vor < 0 && f.getroffen.includes(i)) reihe.gesperrt.forEach((sp, k) => hindernis(c, reihe.art[k], spurX(sp) + wackeln(i), y, s));
       if (reihe.fisch !== null && !f.gefangen.includes(i)) fisch(c, spurX(reihe.fisch), y, s * 0.55);
     }
+    bugwelle(c, spurX(vx), yP(), wb);
     plitsch(c, spurX(vx), yP());
     if (biss) schnappen(c, biss, s);
     if (stoss) spritzen(c, stoss);

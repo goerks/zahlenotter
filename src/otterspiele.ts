@@ -5,6 +5,8 @@
    kommt mit einem Eintrag dazu. */
 import { esc, ganzeWoerter } from "./start";
 import { muschelBild } from "./muschel-ui";
+import { TEMPO_TIER_NAME, tempoTierBild } from "./fluss-ui";
+import { TEMPI, hoechstTier, type Fluss } from "./storage";
 import { MAX_ABSCHNITTE } from "./fluss";
 import { MAX_RUNDEN } from "./muschel";
 
@@ -89,8 +91,19 @@ export interface ElternDaten {
   /** gegessen in der Flussfahrt und in der Muschelsuche */
   flussGegessen: number;
   muschel: { spiele: number; frueh: number; gegessen: number };
-  /** Teil «Flussfahrt» (Fahrten, Zählen, Tempo) aus ui.ts; Ticket 38 baut ihn um */
+  /** Teil «Flussfahrt» (Fahrten, Zählen, Höchstes Tempo), seit Ticket 38 aus `flussElternTeil` */
   flussTeil: string;
+}
+/** Ticket 38: Hinweis unter «Höchstes Tempo» (UX-Nachtrag vor dem Bau, 2., wörtlich). */
+export const TEMPO_HINWEIS = "Dein Kind wählt vor jeder Fahrt ein Tier: Schildkröte (ruhig), Otter (mittel) oder Fisch (flott). Hier legst du fest, wie schnell es höchstens wählen kann. Unterwegs wird der Fluss je Abschnitt etwas schneller, höchstens eine Stufe. Nach Zusammenstössen wird er wieder ruhiger. Ist am Gerät «Bewegung reduzieren» eingeschaltet, bleibt das Tempo die ganze Fahrt gleich.";
+/** Ticket 38: Teil «Flussfahrt» der Elternseite (zieht aus ui.ts hierher): Fahrten, Zählen und «Höchstes Tempo» mit drei Pillen mit
+    Tierbild. Gewählt ist die Pille von `hoechstTier(tempo)` (leer = Fisch). Keine festen Stile, nur Klassen. */
+export function flussElternTeil(f: Pick<Fluss, "fahrten" | "frueh" | "gezaehlt" | "gezaehltRichtig" | "tempo">): string {
+  const t = hoechstTier(f.tempo);
+  const pills = TEMPI.map((v) => `<button class="pill tempopille${t === v ? " on" : ""}" data-act="tempo" data-v="${v}" aria-pressed="${t === v}">${tempoTierBild(v, "tempopille-bild")}<span>${TEMPO_TIER_NAME[v]}</span></button>`).join("");
+  return `<div class="grid2 otter-werte"><div class="stat"><b>${f.fahrten}</b>Fahrten${f.frueh ? ` (davon ${f.frueh} früher beendet)` : ""}</div><div class="stat"><b>${f.gezaehlt ? `${f.gezaehltRichtig} von ${f.gezaehlt} richtig` : "0"}</b>Fische gezählt</div></div>
+      <b class="tempo-titel" id="fluss-tempo-titel">Höchstes Tempo</b><div class="seg tempo-seg" role="group" aria-labelledby="fluss-tempo-titel" aria-describedby="fluss-tempo-hinweis">${pills}</div>
+      <p class="small muted tempo-hinweis" id="fluss-tempo-hinweis">${esc(TEMPO_HINWEIS)}</p>`;
 }
 export function otterElternHtml(d: ElternDaten): string {
   return `<div class="panel otter-eltern"><h3>Otter-Spiele</h3>
