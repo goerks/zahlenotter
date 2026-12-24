@@ -7,14 +7,15 @@ import * as Pfad from "../src/pfad";
 import * as P from "../src/progress";
 import * as Store from "../src/storage";
 import { SPIELE, spielName, type Spiel } from "../src/spiele";
-import { startHtml, spielKarte, geschenkText, geschenkAnteil, stationsAnteil, esc, GESCHENK_STUFEN, GESCHENKE, type StartDaten } from "../src/start";
+import { startHtml, spielKarte, geschenkText, geschenkAnteil, stationsAnteil, esc, ganzeWoerter, GESCHENK_STUFEN, GESCHENKE, type StartDaten } from "../src/start";
 
 const ui = readFileSync(new URL("../src/ui.ts", import.meta.url), "utf8");
 const startSrc = readFileSync(new URL("../src/start.ts", import.meta.url), "utf8");
 const spieleSrc = readFileSync(new URL("../src/spiele.ts", import.meta.url), "utf8");
 const css = readFileSync(new URL("../src/style.css", import.meta.url), "utf8").replace(/\s+/g, " ");
 
-const KORB_SATZ = "Neu: mein Futterkorb! Die Fische darin esse ich auf der Flussfahrt. Deine gesammelten Fische bleiben immer.";
+// Ticket 39: Wortlaut nach dem UX-Nachtrag 7820559661, Punkt 2 (der Korb gilt für alle Otter-Spiele)
+const KORB_SATZ = "Neu: mein Futterkorb! Die Fische darin esse ich bei den Otter-Spielen. Deine gesammelten Fische bleiben immer.";
 const GRUSS = "Hallo! Ich bin Plitsch. Was wollen wir heute knobeln?";
 
 // Zustand wie in ui.ts: Station über Pfad.nummer, STATIONS und stationInfo
@@ -223,36 +224,49 @@ describe("AK-20.5 Kopf", () => {
     expect(startHtml(daten({ fish: 23 }))).toContain(" 23 Fische gesammelt</span>");
     expect(startHtml(daten({ futter: 12 }))).toContain("<span>Im Futterkorb: 12</span>");
   });
-  it("AK-20.5: Blase mit Korb-Satz oder Gruss, nie beide (T-20.5c)", () => {
+  it("AK-20.5: Blase mit Korb-Satz oder Gruss, nie beide (T-20.5c), Wortlaut abgelöst durch Ticket 39 (UX-Nachtrag 2.)", () => {
     // Ticket 17: dazwischen steht der Satz «Neu: …» zu neuen Spielen (Vorrang: Korb-Satz, dann «Neu: …», dann Gruss)
     expect(ui).toContain(`const gruss = S.korbSatz ? "${KORB_SATZ}" : S.neuSatz || "${GRUSS}";`);
     const h = startHtml(daten({ gruss: KORB_SATZ }));
-    expect(h).toContain(`<div class="bubble">${KORB_SATZ}</div>`);
+    // Ticket 39 (UX-Review K5): «Otter-Spielen» bricht nicht am Bindestrich um
+    expect(h).toContain(`<div class="bubble">${KORB_SATZ.replace("Otter-Spielen", '<span class="ganz">Otter-Spielen</span>')}</div>`);
     expect(h).not.toContain(GRUSS);
     expect(startHtml(daten())).toContain(`<div class="bubble">${GRUSS}</div>`);
     // Merker-Logik in render() unverändert: gemerkt erst nach dem Zeichnen der Startseite
     expect(ui).toContain("else if (!S.hinweise.korb && S.futter > 0) S.korbSatz = true;");
   });
-  it("AK-20.5: Reihenfolge im Kopf: Plitsch, Blase, Fische, Geschenk, Korb (Quelltext = Leserichtung)", () => {
+  // Ticket 39: Anker data-act="fluss" → data-act="otterWahl" (T-39.11.3)
+  it("AK-20.5: Reihenfolge im Kopf: Plitsch, Blase, Fische, Geschenk, Korb (Quelltext = Leserichtung), Anker «Otter-Spiel» nach AK-39.11 (Ticket #39)", () => {
     const h = startHtml(daten({ fahrtOffen: true }));
-    const pos = ['class="otter"', 'class="bubble"', "Fische gesammelt", 'class="geschenk-text"', "Im Futterkorb", 'data-act="fluss"'].map((x) => h.indexOf(x));
+    const pos = ['class="otter"', 'class="bubble"', "Fische gesammelt", 'class="geschenk-text"', "Im Futterkorb", 'data-act="otterWahl"'].map((x) => h.indexOf(x));
     expect(pos.every((p) => p >= 0)).toBe(true);
     expect([...pos].sort((a, b) => a - b)).toEqual(pos);
   });
 });
 
+// Ticket 39: der Knopf heisst «Otter-Spiel» und öffnet die Wahl (abgelöst durch AK-39.11 und AK-39.10, T-39.11.1, T-39.11.2,
+// T-39.11.4, T-39.10.8); die Aktion «fluss» aus der Wahl bleibt unverändert
 describe("AK-20.6 Knopf «Flussfahrt»", () => {
-  it("AK-20.6: offene Fahrt und Futter: oranger Knopf mit Korb-Bild (T-20.6a)", () => {
+  it("AK-20.6: offene Fahrt und Futter: oranger Knopf mit Korb-Bild (T-20.6a), abgelöst durch AK-39.11 (Ticket #39)", () => {
     const h = startHtml(daten({ fahrtOffen: true, futter: 3 }));
-    expect(h).toContain('<button class="btn orange small fahrt noprint" data-act="fluss"><svg class="korb-ico"></svg><span>Flussfahrt</span></button>');
+    expect(h).toContain('<button class="btn orange small fahrt noprint" data-act="otterWahl"><svg class="korb-ico"></svg><span class="ganz">Otter-Spiel</span></button>');
+    expect(h).not.toContain(">Flussfahrt<");
   });
-  it("AK-20.6: ohne Futter oder ohne offene Fahrt kein Knopf (T-20.6b)", () => {
-    expect(startHtml(daten({ fahrtOffen: true, futter: 0 }))).not.toContain('data-act="fluss"');
-    expect(startHtml(daten({ fahrtOffen: false, futter: 12 }))).not.toContain('data-act="fluss"');
-    expect(startHtml(daten({ fahrtOffen: false, futter: 12 }))).not.toContain(">Flussfahrt<");
+  it("AK-20.6: ohne Futter oder ohne offene Fahrt kein Knopf (T-20.6b), abgelöst durch AK-39.11 (Ticket #39)", () => {
+    for (const h of [startHtml(daten({ fahrtOffen: true, futter: 0 })), startHtml(daten({ fahrtOffen: false, futter: 12 }))]) {
+      expect(h).not.toContain('data-act="otterWahl"');
+      expect(h).not.toContain(">Otter-Spiel<");
+      expect(h).not.toContain('data-act="fluss"');
+      expect(h).not.toContain(">Flussfahrt<");
+    }
   });
-  it("AK-20.6: der Knopf öffnet die Fahrt wie heute (Aktion fluss unverändert)", () => {
+  it("AK-20.6: der Knopf öffnet die Fahrt wie heute (Aktion fluss unverändert), abgelöst durch AK-39.10 und AK-39.11 (Ticket #39)", () => {
     expect(ui).toContain('case "fluss": if (S.fluss.offen && S.futter > 0) { S.flussTest = false; S.flussSpiel = S.fluss.offen; S.screen = "fluss"; } break;');
+    expect(ui).toContain('case "otterWahl": if (S.fluss.offen && S.futter > 0) S.otterFenster = true; break;');
+    const wahl = ui.slice(ui.indexOf('case "otterSpiel":'), ui.indexOf('case "flussSpaeter"'));
+    expect(wahl).toContain('if (d.v === "fluss") S.screen = "fluss";');
+    expect(wahl).toContain("S.flussTest = false;");
+    expect(wahl).toContain("S.flussSpiel = S.fluss.offen;");
   });
 });
 
@@ -399,10 +413,11 @@ describe("AK-20.11 Bedienhilfen", () => {
   it("AK-20.11: Fokusrahmen bei :focus-visible (T-20.11c)", () => {
     expect(rule(":focus-visible")).toContain("outline:4px solid var(--teal)");
   });
-  it("AK-20.11: Tab-Reihenfolge folgt dem Quelltext: Flussfahrt, je Karte Pfad und Los, dann Für Erwachsene; kein order und kein tabindex", () => {
+  it("AK-20.11: Tab-Reihenfolge folgt dem Quelltext: Flussfahrt, je Karte Pfad und Los, dann Für Erwachsene; kein order und kein tabindex, erster Halt abgelöst durch AK-39.11 (Ticket 39)", () => {
     const h = startHtml(daten({ fahrtOffen: true }));
     const acts = [...h.matchAll(/<button[^>]*data-act="([^"]+)"(?: data-(?:type|to)="([^"]+)")?/g)].map((m) => m[1] + (m[2] ? ":" + m[2] : ""));
-    expect(acts).toEqual(["fluss", "pfad:M", "start:M", "pfad:R", "start:R", "pfad:H", "start:H", "pfad:K", "start:K", "pfad:U", "start:U", "pfad:Z", "start:Z", "go:sheets", "go:code", "go:parents"]);
+    // Ticket 39: an erster Stelle steht der Knopf «Otter-Spiel» (AK-39.11, gleiche Lage wie früher «Flussfahrt»)
+    expect(acts).toEqual(["otterWahl", "pfad:M", "start:M", "pfad:R", "start:R", "pfad:H", "start:H", "pfad:K", "start:K", "pfad:U", "start:U", "pfad:Z", "start:Z", "go:sheets", "go:code", "go:parents"]);
     expect(h).not.toContain("tabindex");
     expect(startCss).not.toMatch(/[{;]order:/);
   });
@@ -414,8 +429,9 @@ describe("AK-20.12 Unverändert", () => {
     expect(ui).toContain("if (c && openCheck(c.code)) { render(); return true; }");
     expect(ui).toContain("if (!fromHash()) render();");
   });
-  it("AK-20.12: Speicher bleibt Version 3, einziges neues Spielfeld H (Ticket 17); ohne Speicher und mit defektem Speicher ein leerer Stand (T-20.12b)", () => {
-    expect(Object.keys(Store.emptyState()).sort()).toEqual(["H", "K", "M", "R", "U", "Z", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "stats", "version"]);
+  it("AK-20.12: Speicher bleibt Version 3, einziges neues Spielfeld H (Ticket 17); ohne Speicher und mit defektem Speicher ein leerer Stand (T-20.12b), Schlüssel «muschel» nach AK-39.9 (abgelöst durch Ticket 39)", () => {
+    // Ticket 39: dazu der Block «muschel» (Zähler der Muschelsuche, additiv in Version 3, AK-39.9)
+    expect(Object.keys(Store.emptyState()).sort()).toEqual(["H", "K", "M", "R", "U", "Z", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "muschel", "stats", "version"]);
     expect(Store.emptyState().version).toBe(3);
     expect(Store.load(null).fish).toBe(0);
     const wirft: Store.StorageLike = { getItem: () => { throw new Error("gesperrt"); }, setItem: () => { throw new Error("gesperrt"); } };
@@ -431,5 +447,46 @@ describe("AK-20.12 Unverändert", () => {
     expect(h).toContain('class="btn orange small fahrt noprint"');
     expect(h).toContain('class="erwachsene noprint"');
     expect(css).toContain(".noprint{display:none!important}");
+  });
+});
+
+// ---------- Ticket 39: Knopf «Otter-Spiel» ----------
+describe("AK-39.11 Knopf «Otter-Spiel» auf der Startseite", () => {
+  it("AK-39.11: «Otter-Spiel», «Otter-Spiele», «Otter-Spielen» brechen nicht am Bindestrich um, in Gruss und Knopf (UX-Review K5)", () => {
+    expect(ganzeWoerter("ein Otter-Spiel. Die Otter-Spiele, bei den Otter-Spielen")).toBe('ein <span class="ganz">Otter-Spiel</span>. Die <span class="ganz">Otter-Spiele</span>, bei den <span class="ganz">Otter-Spielen</span>');
+    expect(ganzeWoerter("Hallo! Ich bin Plitsch.")).toBe("Hallo! Ich bin Plitsch.");
+    expect(startSrc).toContain('<div class="bubble">${ganzeWoerter(esc(d.gruss))}</div>');
+    expect(startSrc).toContain('<span class="ganz">Otter-Spiel</span></button>');
+  });
+  it("AK-39.11: Tab bleibt im Fenster «Otter-Spiel» (Flussfahrt, Muschelsuche, Später, wieder Flussfahrt; UX-Nachtrag)", () => {
+    const zweig = ui.slice(ui.indexOf('if (S.screen === "home" && S.otterFenster) {'), ui.indexOf("if (e.target.tagName === \"TEXTAREA\""));
+    expect(zweig).toContain('else if (e.key === "Tab") otterFokusFalle(e);');
+    const falle = ui.slice(ui.indexOf("function otterFokusFalle"), ui.indexOf('document.addEventListener("keydown"'));
+    expect(falle).toContain('document.querySelectorAll(".otter-ov .modal button")');
+    expect(falle).toContain("e.preventDefault();");
+    expect(falle).toContain("e.shiftKey");
+  });
+  it("AK-39.11: offenes Otter-Spiel und Futter: «Otter-Spiel» mit Korb-Bild, nicht gedruckt (T-39.11.1)", () => {
+    const h = startHtml(daten({ fahrtOffen: true, futter: 3 }));
+    expect(h).toContain('<button class="btn orange small fahrt noprint" data-act="otterWahl"><svg class="korb-ico"></svg><span class="ganz">Otter-Spiel</span></button>');
+  });
+  it("AK-39.11: Korb 0 oder kein Merker: kein Knopf, auch kein «Flussfahrt» (T-39.11.2)", () => {
+    for (const h of [startHtml(daten({ fahrtOffen: true, futter: 0 })), startHtml(daten({ fahrtOffen: false, futter: 12 }))]) {
+      expect(h).not.toContain("otterWahl");
+      expect(h).not.toContain("Otter-Spiel");
+      expect(h).not.toContain('data-act="fluss"');
+      expect(h).not.toContain(">Flussfahrt<");
+    }
+  });
+  it("AK-39.11: gleiche Lage im Kopf: Plitsch, Blase, Fische, Geschenk, Korb, Knopf (T-39.11.3)", () => {
+    const h = startHtml(daten({ fahrtOffen: true }));
+    const pos = ['class="otter"', 'class="bubble"', "Fische gesammelt", 'class="geschenk-text"', "Im Futterkorb", 'data-act="otterWahl"'].map((x) => h.indexOf(x));
+    expect(pos.every((p) => p >= 0)).toBe(true);
+    expect([...pos].sort((a, b) => a - b)).toEqual(pos);
+  });
+  it("AK-39.11: der Knopf öffnet die Wahl aus derselben Quelle; «Später» und Esc schliessen, Fokus zurück (T-39.11.4)", () => {
+    expect(ui).toContain('case "otterWahl": if (S.fluss.offen && S.futter > 0) S.otterFenster = true; break;');
+    expect(ui).toContain("Otter.wahlKastenHtml({ futter: S.futter, zustand: \"fragt\", plitsch: otter(\"happy\", stageOf(S.fish), 64), korbBild: Fluss.korbIcon, fenster: true })");
+    expect(ui).toContain("fokusNach = '[data-act=\"otterWahl\"]'");
   });
 });

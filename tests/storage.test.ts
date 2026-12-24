@@ -137,11 +137,12 @@ const v3 = (o: object = {}) => {
 };
 
 describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
-  it("AK-13.1: ein echter v2-Stand wird zu v3, jedes v2-Feld bleibt gleich (T-13.1.1)", () => {
+  it("AK-13.1: ein echter v2-Stand wird zu v3, jedes v2-Feld bleibt gleich (T-13.1.1), «muschel» ausgenommen nach AK-39.9 (abgelöst durch Ticket 39)", () => {
     const alt = validateV2(JSON.parse(v2()))!;
     const s = load(mem({ [KEY_V2]: v2() }));
     expect(s.version).toBe(3);
-    const { version: _a, futter: _f, fluss: _l, hinweise: _h, ...rest } = s;
+    // Ticket 39: der Block «muschel» gehört wie Korb und Fahrt nur zu Version 3 (additiv, AK-39.9)
+    const { version: _a, futter: _f, fluss: _l, muschel: _m, hinweise: _h, ...rest } = s;
     const { version: _b, ...restAlt } = alt;
     expect(rest).toEqual(restAlt);
     expect(s.M.geschafft).toEqual(["1a", "1b", "2a"]);
@@ -214,12 +215,13 @@ describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
     expect(h.hinweise).toEqual({ korb: false, ersteFahrt: false, spiele: 1 });
     expect(validateV3(JSON.parse(v3()))!.fluss).toEqual({ fahrten: 3, frueh: 1, gegessen: 12, entdeckt: 30, gezaehlt: 2, gezaehltRichtig: 1, offen: "R", tempo: "flott" });
   });
-  it("AK-13.1: zustandAus(S) enthält version 3, Fische, Korb, alle Felder der Flussfahrt und das Tempo (T-13.1.8)", () => {
+  // Ticket 39: die Liste der Schlüssel bekommt «muschel» (additiv, T-39.9.6)
+  it("AK-13.1: zustandAus(S) enthält version 3, Fische, Korb, alle Felder der Flussfahrt und das Tempo (T-13.1.8), mit «muschel» nach AK-39.9 (Ticket #39)", () => {
     const st = validateV3(JSON.parse(v3()))!;
-    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z }, fluss: st.fluss, hinweise: st.hinweise, screen: "home", tasks: [] };
+    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z }, fluss: st.fluss, muschel: st.muschel, hinweise: st.hinweise, screen: "home", tasks: [] };
     const z = Store.zustandAus(S);
     expect(z).toEqual(st);
-    expect(Object.keys(z).sort()).toEqual(["H", "K", "M", "R", "U", "Z", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "stats", "version"]);
+    expect(Object.keys(z).sort()).toEqual(["H", "K", "M", "R", "U", "Z", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "muschel", "stats", "version"]);
     expect(Object.keys(z.fluss).sort()).toEqual(["entdeckt", "fahrten", "frueh", "gegessen", "gezaehlt", "gezaehltRichtig", "offen", "tempo"]);
     expect(JSON.stringify(z)).not.toContain("screen");
   });
@@ -372,5 +374,138 @@ describe("AK-13.17 Datenschutz: nur Zahlen und Ja/Nein", () => {
     expect(Object.entries(raw.hinweise).every(([k, v]) => (k === "spiele" ? Number.isInteger(v) : typeof v === "boolean"))).toBe(true);
     expect(typeof raw.futter).toBe("number");
     expect(JSON.stringify(raw)).not.toMatch(/seed|zeit|datum|time|date/i);
+  });
+});
+
+// ---------- Ticket 39: Muschelsuche (Block «muschel» additiv in Version 3, Merker für alle Otter-Spiele) ----------
+
+/** Probe P3: echter v3-Stand, auf main 3e65f3e mit save() erzeugt (nicht mit dem neuen Code), ohne «muschel», Merker offen. */
+const P3 = '{"adaptive":false,"fish":42,"stats":{"solved":{"M":31,"R":17,"H":5,"K":4,"U":3,"Z":2},"errors":{"zehner":6,"knapp":2,"dreher":1,"andere":3},"hints":9},"baseUrl":"https://goerks.github.io/zahlenotter/","M":{"station":"1b","geschafft":["1a"],"results":[{"day":20430,"stars":3,"errs":{},"revealed":false,"station":"1b"},{"day":20431,"stars":2,"errs":{"zehner":1},"revealed":false,"station":"1b"}]},"R":{"station":"1b","geschafft":["1a"],"results":[{"day":20430,"stars":3,"errs":{},"revealed":false,"station":"1b"},{"day":20431,"stars":2,"errs":{"zehner":1},"revealed":false,"station":"1b"}]},"H":{"station":"1b","geschafft":["1a"],"results":[{"day":20430,"stars":3,"errs":{},"revealed":false,"station":"1b"},{"day":20431,"stars":2,"errs":{"zehner":1},"revealed":false,"station":"1b"}]},"K":{"station":"1b","geschafft":["1a"],"results":[{"day":20430,"stars":3,"errs":{},"revealed":false,"station":"1b"},{"day":20431,"stars":2,"errs":{"zehner":1},"revealed":false,"station":"1b"}]},"U":{"station":"1b","geschafft":["1a"],"results":[{"day":20430,"stars":3,"errs":{},"revealed":false,"station":"1b"},{"day":20431,"stars":2,"errs":{"zehner":1},"revealed":false,"station":"1b"}]},"Z":{"station":"2b","geschafft":["2a"],"results":[{"day":20430,"stars":3,"errs":{},"revealed":false,"station":"2b"},{"day":20431,"stars":2,"errs":{"zehner":1},"revealed":false,"station":"2b"}]},"version":3,"futter":7,"fluss":{"fahrten":3,"frueh":1,"gegessen":12,"entdeckt":30,"gezaehlt":2,"gezaehltRichtig":1,"offen":"M","tempo":"flott"},"hinweise":{"korb":true,"ersteFahrt":true,"spiele":5}}';
+
+describe("AK-39.8 Merker «Otter-Spiel offen»", () => {
+  it("AK-39.8: spielOeffnen setzt den Merker, dreimal bleibt es einer; fahrtOeffnen ist ein Alias (T-39.8.1)", () => {
+    expect(Store.spielOeffnen(Store.emptyFluss(), "M").offen).toBe("M");
+    let f = Store.emptyFluss();
+    for (const t of ["M", "R", "Z"] as const) f = Store.spielOeffnen(f, t);
+    expect(f.offen).toBe("Z");
+    expect(Store.fahrtOeffnen).toBe(Store.spielOeffnen);
+  });
+  it("AK-39.8: sucheBeginnt schliesst den Merker und zählt die Suche, sonst nichts (T-39.8.2)", () => {
+    const st = validateV3(JSON.parse(P3))!;
+    const r = Store.sucheBeginnt(st);
+    expect(r.fluss.offen).toBe("");
+    expect(r.muschel).toEqual({ spiele: 1, frueh: 0, gegessen: 0 });
+    expect({ ...r, fluss: st.fluss, muschel: st.muschel }).toEqual(st);
+    expect(r.fluss.fahrten).toBe(3);
+    expect(st.fluss.offen).toBe("M");
+  });
+  it("AK-39.8: fahrtBeginnt wie bisher: schliesst den Merker, zählt die Fahrt, nicht die Suche (T-39.8.3)", () => {
+    const st = validateV3(JSON.parse(P3))!;
+    const f = Store.fahrtBeginnt(st.fluss);
+    expect(f.offen).toBe("");
+    expect(f.fahrten).toBe(4);
+    expect(st.muschel.spiele).toBe(0);
+  });
+});
+
+describe("AK-39.9 Speicher Version 3, additiv", () => {
+  it("AK-39.9: Probe P3 lädt ohne Verlust, Merker bleibt offen, «muschel» leer (T-39.9.1)", () => {
+    const roh = JSON.parse(P3);
+    const s = load(mem({ [KEY_V3]: P3 }));
+    for (const k of Object.keys(roh)) expect(s[k as keyof State], k).toEqual(roh[k]);
+    expect(s.fluss.offen).toBe("M");
+    expect(s.muschel).toEqual({ spiele: 0, frueh: 0, gegessen: 0 });
+  });
+  it("AK-39.9: aus P3 Muschelsuche oder Flussfahrt mit «Los»; Korb 0 lässt den Merker unverändert (T-39.9.2, T-39.9.3)", () => {
+    const s = load(mem({ [KEY_V3]: P3 }));
+    const a = Store.sucheBeginnt(s);
+    expect([a.fluss.offen, a.muschel.spiele, a.fluss.fahrten]).toEqual(["", 1, 3]);
+    const b = { ...s, fluss: Store.fahrtBeginnt(s.fluss) };
+    expect([b.fluss.offen, b.muschel.spiele, b.fluss.fahrten]).toEqual(["", 0, 4]);
+    const leer = load(mem({ [KEY_V3]: JSON.stringify({ ...JSON.parse(P3), futter: 0 }) }));
+    expect(leer.fluss.offen).toBe("M");
+    expect(leer.futter).toBe(0);
+  });
+  it("AK-39.9: v2, v1 und leerer Speicher: «muschel» leer, kein Merker (T-39.9.4)", () => {
+    for (const m of [mem({ [KEY_V2]: v2() }), mem({ [KEY_V1]: v1() }), mem()]) {
+      const s = load(m);
+      expect(s.muschel).toEqual(Store.emptyMuschel());
+      expect(s.fluss.offen).toBe("");
+    }
+  });
+  it("AK-39.9: kaputtes «muschel» wird bereinigt, der Rest bleibt (T-39.9.5)", () => {
+    const soll = validateV3(JSON.parse(P3))!;
+    for (const muschel of [undefined, null, "Text", 5, [], { spiele: -1, frueh: 9, gegessen: "3" }, { spiele: 2.5, frueh: 3, gegessen: -4 }, { spiele: 4, frueh: 9, gegessen: 2 }]) {
+      const s = validateV3({ ...JSON.parse(P3), muschel })!;
+      for (const v of Object.values(s.muschel)) expect(Number.isInteger(v) && v >= 0).toBe(true);
+      expect(s.muschel.frueh).toBeLessThanOrEqual(s.muschel.spiele);
+      expect({ ...s, muschel: soll.muschel }).toEqual(soll);
+    }
+    expect(Store.cleanMuschel({ spiele: 2.5, frueh: 3, gegessen: -4 })).toEqual({ spiele: 0, frueh: 0, gegessen: 0 });
+    expect(Store.cleanMuschel({ spiele: 4, frueh: 9, gegessen: 2 })).toEqual({ spiele: 4, frueh: 4, gegessen: 2 });
+  });
+  it("AK-39.9: Rundlauf: speichern, laden, speichern ergibt dieselbe Zeichenkette; zustandAus mit genau spiele, frueh, gegessen (T-39.9.6)", () => {
+    const m = mem({ [KEY_V3]: P3 });
+    let st = load(m); st = Store.sucheBeginnt(st); st = Store.rundeGegessen(st).stand; st = { ...st, muschel: Store.sucheEnde(st.muschel, true) };
+    save(st, m); const a = m.data[KEY_V3];
+    save(load(m), m);
+    expect(m.data[KEY_V3]).toBe(a);
+    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z }, fluss: st.fluss, muschel: st.muschel, hinweise: st.hinweise };
+    expect(Object.keys(Store.zustandAus(S).muschel).sort()).toEqual(["frueh", "gegessen", "spiele"]);
+    expect(load(m).muschel).toEqual({ spiele: 1, frueh: 1, gegessen: 1 });
+  });
+  it("AK-39.9: vom Brett wird nichts gespeichert: kein Seed, keine Tiernamen, keine Karten (T-39.9.7)", async () => {
+    const M = await import("../src/muschel");
+    const m = mem();
+    let st = Store.fischeVerdienen(emptyState(), 9); st = { ...st, fluss: Store.spielOeffnen(st.fluss, "M") };
+    st = Store.sucheBeginnt(st);
+    const s = M.neueSuche("K7P2Q", st.futter)!;
+    for (let i = 0; i < s.karten.length; i++) if (!s.karten[i].gefunden) { M.aufdecken(s, i); for (const e of M.aufdecken(s, s.karten.findIndex((k, j) => j !== i && k.tier === s.karten[i].tier))) if (e.art === "runde") st = Store.rundeGegessen(st).stand; }
+    save(st, m);
+    const raw = m.data[KEY_V3];
+    expect(raw).not.toMatch(/K7P2Q|seed|karten|brett|lage|ente|biber|libelle|schwan|schnecke|maus|kaefer|fledermaus|regenwurm/i);
+    expect(raw.match(/"offen"/g)).toHaveLength(1);
+    expect(Object.values(JSON.parse(raw).muschel).every((v) => typeof v === "number")).toBe(true);
+  });
+  it("AK-39.9: alte Schlüssel bleiben Byte für Byte gleich, kein neuer Schlüssel (T-39.9.8)", () => {
+    const m = mem({ [KEY_V2]: v2(), [KEY_V1]: v1() });
+    const vorher = { ...m.data };
+    let st = load(m); st = Store.sucheBeginnt(st); st = Store.rundeGegessen(st).stand; save(st, m);
+    expect(m.data[KEY_V2]).toBe(vorher[KEY_V2]);
+    expect(m.data[KEY_V1]).toBe(vorher[KEY_V1]);
+    expect(Object.keys(m.data).sort()).toEqual([KEY_V1, KEY_V2, KEY_V3].sort());
+  });
+  it("AK-39.9: Speicher fehlt oder wirft: keine Ausnahme, «muschel» leer, eine Suche läuft im Arbeitsspeicher bis zum Ende (T-39.9.9)", async () => {
+    const M = await import("../src/muschel");
+    const bose: StorageLike = { getItem: () => { throw new Error("gesperrt"); }, setItem: () => { throw new Error("voll"); } };
+    for (const sp of [bose, null]) {
+      let st = Store.fischeVerdienen(load(sp), 5);
+      expect(st.muschel).toEqual(Store.emptyMuschel());
+      st = Store.sucheBeginnt(st);
+      const s = M.neueSuche("ABCDE", st.futter)!;
+      let ende = false;
+      for (let r = 0; r < 2; r++) {
+        for (let i = 0; i < s.karten.length; i++) if (!s.karten[i].gefunden) { M.aufdecken(s, i); for (const e of M.aufdecken(s, s.karten.findIndex((k, j) => j !== i && k.tier === s.karten[i].tier))) { if (e.art === "runde") st = Store.rundeGegessen(st).stand; if (e.art === "ende") ende = true; } }
+        M.weiter(s);
+      }
+      expect(ende).toBe(true);
+      expect(st.futter).toBe(3);
+      expect(save(st, sp)).toBe(false);
+    }
+  });
+  it("AK-39.9: Zurücksetzen leert «muschel» (T-39.9.10)", () => {
+    const st = validateV3({ ...JSON.parse(P3), muschel: { spiele: 4, frueh: 1, gegessen: 6 } })!;
+    expect(Store.zuruecksetzen(st).muschel).toEqual({ spiele: 0, frueh: 0, gegessen: 0 });
+    expect(Store.zuruecksetzen(st).fluss.tempo).toBe("flott");
+  });
+  it("AK-39.9: Rückschritt (bekannte Grenze): ein Stand mit «muschel» bleibt für eine ältere Fassung gültig; nur «muschel» fiele weg (T-39.9.11)", () => {
+    // Die Bereinigung von main 3e65f3e ist hier nicht ladbar; geprüft wird, was sie liest: Version 3, alle alten Felder in alter Form.
+    // Im Prüflauf der Sitzung wurde der Stand zusätzlich mit storage.ts von main geladen (Korb, Fische und Fortschritt gleich).
+    const m = mem({ [KEY_V3]: P3 });
+    let st = load(m); st = Store.sucheBeginnt(st); save(st, m);
+    const raw = JSON.parse(m.data[KEY_V3]);
+    const { muschel: _m, ...alt } = raw;
+    expect(alt).toEqual({ ...JSON.parse(P3), fluss: { ...JSON.parse(P3).fluss, offen: "" } });
+    expect(validateV3(alt)!.futter).toBe(7);
   });
 });

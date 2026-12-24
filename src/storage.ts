@@ -7,7 +7,11 @@
    bei H: Eine ältere Fassung der App liest den Stand weiter, verwirft aber beim Speichern K.
    Ticket 19: die Otter-Uhr (U) kommt ebenso additiv dazu (Version 3, keine Migration); gleiche bekannte Grenze.
    Ticket 31: das Zauberquadrat (Z) kommt ebenso additiv dazu (Version 3, keine Migration); fehlt Z oder ist es kaputt, beginnt
-   es bei 2a (erste Station, Klasse 1 ist leer). Gleiche bekannte Grenze. Vom Quadrat selbst wird nichts gespeichert. */
+   es bei 2a (erste Station, Klasse 1 ist leer). Gleiche bekannte Grenze. Vom Quadrat selbst wird nichts gespeichert.
+   Ticket 39: die Zähler der Muschelsuche (`muschel`) kommen ebenso additiv dazu (Version 3, kein neuer Schlüssel, keine
+   Migration); fehlt der Block oder ist er kaputt, ist er leer. Der Merker `fluss.offen` bleibt im Format gleich und bedeutet
+   seither «ein Otter-Spiel ist offen» (Flussfahrt oder Muschelsuche). Gleiche bekannte Grenze: Eine ältere App verwirft
+   beim Speichern `muschel` (nur Zähler der Elternseite). Vom Brett der Muschelsuche wird nichts gespeichert. */
 import type { ErrorKind, Level, TaskType } from "./logic";
 import { STATIONS, TYPEN, standardStation, stationIndex } from "./logic";
 import { NEUESTER_STAND } from "./spiele";
@@ -52,7 +56,7 @@ export interface StateV2 {
 /** Tempo der Flussfahrt (Elternseite). Leer = von den Eltern noch nicht gewählt. */
 export type Tempo = "gemuetlich" | "normal" | "flott";
 export const TEMPI: Tempo[] = ["gemuetlich", "normal", "flott"];
-/** Spiel der Einheit, die eine Fahrt geöffnet hat; leer = keine Fahrt offen. */
+/** Spiel der Einheit, die ein Otter-Spiel geöffnet hat; leer = keines offen (Name aus Ticket 13, seit Ticket 39 für alle Otter-Spiele). */
 export type OffeneFahrt = "" | TaskType;
 export interface Fluss {
   /** begonnene Fahrten (mit «Los») */
@@ -66,10 +70,19 @@ export interface Fluss {
   /** Zählfragen am Ende, und wie viele davon richtig */
   gezaehlt: number;
   gezaehltRichtig: number;
-  /** höchstens eine offene Fahrt, sammelt sich nicht an */
+  /** höchstens ein offenes Otter-Spiel (Flussfahrt oder Muschelsuche, Ticket 39), sammelt sich nicht an */
   offen: OffeneFahrt;
   /** Einstellung der Eltern; bleibt beim Zurücksetzen */
   tempo: Tempo | "";
+}
+/** Muschelsuche (Ticket 39): nur Zähler für die Elternseite. */
+export interface Muschel {
+  /** begonnene Suchen (mit «Los») */
+  spiele: number;
+  /** davon mit «Fertig für heute» früher beendet (höchstens `spiele`) */
+  frueh: number;
+  /** Fische, die Plitsch in der Muschelsuche aus dem Korb gegessen hat */
+  gegessen: number;
 }
 /** Merker für Sätze, die Plitsch nur einmal sagt. `spiele`: bis zu welchem Stand (Feld `seit` im Register) das Kind
     die neuen Spiele schon kennt; fehlt es oder ist es ungültig, gilt 1 (Mustermauer und Reihenpfad). */
@@ -80,6 +93,8 @@ export interface State extends Omit<StateV2, "version"> {
   /** Futterkorb: Zahl ≥ 0, sinkt beim Fahren. `fish` (gesammelt) sinkt nie. */
   futter: number;
   fluss: Fluss;
+  /** Muschelsuche (Ticket 39); in älteren Ständen fehlt sie und wird leer ergänzt */
+  muschel: Muschel;
   hinweise: Hinweise;
 }
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void }
@@ -92,6 +107,7 @@ const proTyp = <T>(f: (t: TaskType) => T): Record<TaskType, T> => Object.fromEnt
 export const emptyStats = (): Stats => ({ solved: proTyp(() => 0), errors: { zehner: 0, knapp: 0, dreher: 0, andere: 0 }, hints: 0 });
 export const emptyGame = (type: TaskType): GameProgress => ({ station: STATIONS[type][0].id, geschafft: [], results: [] });
 export const emptyFluss = (tempo: Tempo | "" = ""): Fluss => ({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo });
+export const emptyMuschel = (): Muschel => ({ spiele: 0, frueh: 0, gegessen: 0 });
 export const emptyHinweise = (): Hinweise => ({ korb: false, ersteFahrt: false, spiele: 1 });
 const emptyStateV2 = (): StateV2 => ({ version: 2, adaptive: true, fish: 0, stats: emptyStats(), baseUrl: "", ...proTyp(emptyGame) });
 /** Leerer Stand (neues Kind, Zurücksetzen): kennt schon alle Spiele, sieht also keinen Satz «Neu: …». */
@@ -172,7 +188,7 @@ const storageOrNull = (): StorageLike | null => {
     gesammelten Fischen (Entscheid von Michael, 27. November 2026), keine Fahrt ist offen. */
 export function migrateV2(v2: StateV2): State {
   const { version: _v, ...rest } = v2;
-  return { ...rest, version: 3, futter: v2.fish, fluss: emptyFluss(), hinweise: emptyHinweise() };
+  return { ...rest, version: 3, futter: v2.fish, fluss: emptyFluss(), muschel: emptyMuschel(), hinweise: emptyHinweise() };
 }
 
 function cleanFluss(raw: unknown): Fluss {
@@ -184,6 +200,15 @@ function cleanFluss(raw: unknown): Fluss {
   f.offen = TYPEN.includes(raw.offen as TaskType) ? (raw.offen as TaskType) : "";
   f.tempo = TEMPI.includes(raw.tempo as Tempo) ? (raw.tempo as Tempo) : "";
   return f;
+}
+/** Ganze Zahl ≥ 0, sonst 0 (negativ, Bruch, Text, fehlend). */
+const zaehler = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0);
+/** Ticket 39: Zähler der Muschelsuche; kaputt oder fehlend ergibt den leeren Block. */
+export function cleanMuschel(raw: unknown): Muschel {
+  const m = emptyMuschel();
+  if (!isObj(raw)) return m;
+  m.spiele = zaehler(raw.spiele); m.frueh = Math.min(zaehler(raw.frueh), m.spiele); m.gegessen = zaehler(raw.gegessen);
+  return m;
 }
 function cleanHinweise(raw: unknown): Hinweise {
   const h = emptyHinweise();
@@ -201,6 +226,7 @@ export function validateV3(raw: unknown): State | null {
   const st = migrateV2(base);
   st.futter = num(raw.futter);
   st.fluss = cleanFluss(raw.fluss);
+  st.muschel = cleanMuschel(raw.muschel);
   st.hinweise = cleanHinweise(raw.hinweise);
   return st;
 }
@@ -251,10 +277,13 @@ export function fischeVerdienen<T extends { fish: number; futter: number }>(stan
   return { ...stand, fish: stand.fish + k, futter: stand.futter + k };
 }
 
-/** Eine fertige Einheit öffnet eine Fahrt (höchstens eine; die jüngste Einheit bestimmt das Spiel). */
-export function fahrtOeffnen(fluss: Fluss, spiel: TaskType): Fluss {
+/** Eine fertige Einheit öffnet ein Otter-Spiel (höchstens eines; die jüngste Einheit bestimmt das Spiel der Aufgaben danach).
+    Ticket 39: der Merker gilt für Flussfahrt und Muschelsuche. */
+export function spielOeffnen(fluss: Fluss, spiel: TaskType): Fluss {
   return { ...fluss, offen: spiel };
 }
+/** Früherer Name (Ticket 13), bleibt als Alias. */
+export const fahrtOeffnen = spielOeffnen;
 
 /** «Los»: die Fahrt beginnt, die offene Fahrt ist damit gefahren. */
 export function fahrtBeginnt(fluss: Fluss): Fluss {
@@ -265,6 +294,24 @@ export function fahrtBeginnt(fluss: Fluss): Fluss {
 export function abschnittGegessen<T extends { futter: number; fluss: Fluss }>(stand: T): T {
   if (stand.futter <= 0) return { ...stand, futter: 0 };
   return { ...stand, futter: stand.futter - 1, fluss: { ...stand.fluss, gegessen: stand.fluss.gegessen + 1 } };
+}
+
+/** «Los» in der Muschelsuche (Ticket 39): das offene Otter-Spiel ist damit gespielt, die Suche zählt. */
+export function sucheBeginnt<T extends { fluss: Fluss; muschel: Muschel }>(stand: T): T {
+  return { ...stand, fluss: { ...stand.fluss, offen: "" }, muschel: { ...stand.muschel, spiele: stand.muschel.spiele + 1 } };
+}
+
+/** Eine Runde der Muschelsuche ist beendet (Ticket 39): Plitsch isst 1 Fisch aus dem Korb. Der Korb wird nie negativ.
+    Gibt den neuen Stand, den Korb und die wirklich gegessene Zahl zurück (0 bei leerem Korb, z. B. in einem zweiten Tab geleert). */
+export function rundeGegessen<T extends { futter: number; muschel: Muschel }>(stand: T): { stand: T; korb: number; gegessen: number } {
+  if (stand.futter <= 0) return { stand: { ...stand, futter: 0 }, korb: 0, gegessen: 0 };
+  const neu = { ...stand, futter: stand.futter - 1, muschel: { ...stand.muschel, gegessen: stand.muschel.gegessen + 1 } };
+  return { stand: neu, korb: neu.futter, gegessen: 1 };
+}
+
+/** Ende einer Muschelsuche: «Fertig für heute» merken (Ticket 39). */
+export function sucheEnde(muschel: Muschel, frueh: boolean): Muschel {
+  return { ...muschel, frueh: Math.min(muschel.spiele, muschel.frueh + (frueh ? 1 : 0)) };
 }
 
 /** Ende einer Fahrt: entdeckte Fische zählen (nur Statistik), «Fertig für heute» merken. */
@@ -285,17 +332,17 @@ export function tempoWirksam(tempo: Tempo | "", wenigerBewegung: boolean): Tempo
 /** Der Zustand der Oberfläche, aus dem der Speicherstand gebaut wird. */
 export interface UiZustand {
   adaptive: boolean; fish: number; futter: number; stats: Stats; baseUrl: string;
-  game: Record<TaskType, GameProgress>; fluss: Fluss; hinweise: Hinweise;
+  game: Record<TaskType, GameProgress>; fluss: Fluss; muschel: Muschel; hinweise: Hinweise;
 }
 /** Baut den Speicherstand (Version 3) aus dem Zustand der Oberfläche. Einziger Weg zum Speichern. */
 export function zustandAus(S: UiZustand): State {
   return {
     version: 3, adaptive: S.adaptive, fish: S.fish, futter: S.futter, stats: S.stats, baseUrl: S.baseUrl,
-    ...proTyp((t) => S.game[t]), fluss: { ...S.fluss }, hinweise: { ...S.hinweise },
+    ...proTyp((t) => S.game[t]), fluss: { ...S.fluss }, muschel: { ...S.muschel }, hinweise: { ...S.hinweise },
   };
 }
 
-/** Elternseite «Fortschritt zurücksetzen»: Fortschritt, Korb, Fahrten und Merker auf Anfang.
+/** Elternseite «Fortschritt zurücksetzen»: Fortschritt, Korb, Fahrten, Suchen (Ticket 39) und Merker auf Anfang.
     Das Tempo ist eine Einstellung der Eltern und bleibt, ebenso «Automatisch weiterkommen» und die Adresse. */
 export function zuruecksetzen(st: State): State {
   const e = emptyState();

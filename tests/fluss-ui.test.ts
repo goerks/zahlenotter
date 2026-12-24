@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import * as U from "../src/fluss-ui";
 import * as F from "../src/fluss";
 import * as Start from "../src/start";
+import * as Otter from "../src/otterspiele";
 
 const ui = readFileSync(new URL("../src/ui.ts", import.meta.url), "utf8");
 const fui = readFileSync(new URL("../src/fluss-ui.ts", import.meta.url), "utf8");
@@ -12,11 +13,23 @@ const fui = readFileSync(new URL("../src/fluss-ui.ts", import.meta.url), "utf8")
 const start = readFileSync(new URL("../src/start.ts", import.meta.url), "utf8");
 
 describe("AK-13.5 Kasten in der Abschlussübersicht", () => {
-  it("AK-13.5: Einladung, Knöpfe «Ja, fahren» und «Später», Satz nach «Später» (Texte exakt)", () => {
-    expect(ui).toContain("Ich habe Lust auf eine Flussfahrt. Ich esse dabei 5 Fische aus deinem Korb. Fahren wir?");
-    expect(ui).toContain('data-act="flussJa">Ja, fahren</button>');
-    expect(ui).toContain('data-act="flussSpaeter">Später</button>');
-    expect(ui).toContain("Die Flussfahrt wartet auf der Startseite.");
+  // Ticket 39: abgelöst durch AK-39.10 (T-39.10.3, T-39.10.4, T-39.10.5): Einladung zu einem Otter-Spiel statt zur Fahrt
+  it("AK-13.5: Einladung, Knöpfe «Ja, fahren» und «Später», Satz nach «Später» (Texte exakt), abgelöst durch AK-39.10 (Ticket #39)", () => {
+    const k = (futter: number, zustand: Otter.KastenZustand) => Otter.wahlKastenHtml({ futter, zustand, plitsch: "", korbBild: "" });
+    // «Otter-Spiel» steht in einem Span ohne Umbruch (UX-Review K5); der Satz selbst ist gleich
+    expect(Otter.kastenSatz(12, "fragt")).toBe("Ich habe Lust auf ein Otter-Spiel. Was spielen wir?");
+    expect(k(12, "fragt")).toContain('Ich habe Lust auf ein <span class="ganz">Otter-Spiel</span>. Was spielen wir?');
+    expect(k(12, "fragt")).toContain('data-act="otterSpiel" data-v="fluss"');
+    expect(k(12, "fragt")).toContain('data-act="flussSpaeter">Später</button>');
+    expect(Otter.kastenSatz(12, "spaeter")).toBe("Das Otter-Spiel wartet auf der Startseite.");
+    expect(k(12, "spaeter")).toContain('Das <span class="ganz">Otter-Spiel</span> wartet auf der Startseite.');
+    // das alte Verhalten gibt es nicht mehr
+    for (const src of [ui, k(12, "fragt"), k(12, "spaeter")]) {
+      expect(src).not.toContain("Ich habe Lust auf eine Flussfahrt.");
+      expect(src).not.toContain("Ja, fahren");
+      expect(src).not.toContain('data-act="flussJa"');
+      expect(src).not.toContain("Die Flussfahrt wartet auf der Startseite.");
+    }
   });
   it("AK-13.5: Texte für wenig und kein Futter", () => {
     expect(U.wenigFutterSatz(3)).toBe("Ich habe nur 3 Fische im Korb. Das reicht für 3 Abschnitte. Fahren wir?");
@@ -27,10 +40,15 @@ describe("AK-13.5 Kasten in der Abschlussübersicht", () => {
     expect(U.wenigFutterSatz(3, false)).toBe("Ich habe nur 3 Fische im Korb. Das reicht für 3 Abschnitte.");
     expect(U.startSaetze(3, false)[0]).toBe("Ich habe nur 3 Fische im Korb. Das reicht für 3 Abschnitte.");
     expect(U.startSaetze(3, false).join(" ")).not.toContain("Fahren wir?");
-    expect(ui).toContain("Mein Korb ist leer. Nach den nächsten Aufgaben habe ich wieder Futter.");
+    // Ticket 39: der Satz bei leerem Korb kommt aus otterspiele.ts (Text gleich, T-39.10.3)
+    expect(Otter.kastenSatz(0, "leer")).toBe("Mein Korb ist leer. Nach den nächsten Aufgaben habe ich wieder Futter.");
   });
-  it("AK-13.5: der Fokus springt nicht auf «Ja, fahren»; andere Knöpfe sind ausgeblendet, solange Plitsch fragt", () => {
-    const kasten = ui.slice(ui.indexOf("function flussKastenHtml"), ui.indexOf("function summaryHtml"));
+  // Ticket 39: abgelöst durch AK-39.10 (T-39.10.6): flussKastenHtml entfällt, der Kasten kommt aus wahlKastenHtml
+  it("AK-13.5: der Fokus springt nicht auf «Ja, fahren»; andere Knöpfe sind ausgeblendet, solange Plitsch fragt, abgelöst durch AK-39.10 (Ticket #39)", () => {
+    expect(ui).not.toContain("function flussKastenHtml");
+    const otterSrc = readFileSync(new URL("../src/otterspiele.ts", import.meta.url), "utf8");
+    const kasten = otterSrc.slice(otterSrc.indexOf("export function wahlKastenHtml"), otterSrc.indexOf("// ---------- Elternseite"));
+    expect(kasten.length).toBeGreaterThan(100);
     expect(kasten).not.toMatch(/autofocus|\.focus\(/);
     const summary = ui.slice(ui.indexOf("function summaryHtml"), ui.indexOf("function baseUrl"));
     expect(summary).toContain('${fragt ? "" :');
@@ -38,22 +56,26 @@ describe("AK-13.5 Kasten in der Abschlussübersicht", () => {
 });
 
 describe("AK-13.6 Startseite", () => {
-  it("AK-13.6: «N Fische gesammelt», Korb-Chip «Im Futterkorb: N», Knopf «Flussfahrt» nur mit offener Fahrt und Futter", () => {
-    // Ticket 20: Knopf «Flussfahrt» neu orange mit Korb-Bild, Regel unverändert (offene Fahrt und Futter im Korb)
+  // Ticket 39: der Teil Knopf «Flussfahrt» ist abgelöst durch AK-39.11 (T-39.11.1, T-39.11.2); Fische und Korb-Chip bleiben
+  it("AK-13.6: «N Fische gesammelt», Korb-Chip «Im Futterkorb: N», Knopf «Flussfahrt» nur mit offener Fahrt und Futter, Knopf abgelöst durch AK-39.11 (Ticket #39)", () => {
+    // Ticket 20: Knopf neu orange mit Korb-Bild, Regel unverändert (offenes Otter-Spiel und Futter im Korb); Ticket 39: «Otter-Spiel»
     expect(start).toContain("${fische(d.fish)} gesammelt");
     expect(start).toContain("Im Futterkorb: ${d.futter}");
-    expect(start).toContain('d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="fluss">${d.korbBild}<span>Flussfahrt</span></button>`');
+    expect(start).toContain('d.fahrtOffen && d.futter > 0 ? `<button class="btn orange small fahrt noprint" data-act="otterWahl">${d.korbBild}<span class="ganz">Otter-Spiel</span></button>`');
     expect(ui).toContain("futter: S.futter, fahrtOffen: !!S.fluss.offen");
     const d = (fish: number, futter: number, fahrtOffen: boolean) => Start.startHtml({ fish, futter, fahrtOffen, gruss: "Hallo", station: () => null, plitsch: "", fischBild: "", korbBild: "<svg></svg>" });
     expect(d(1, 3, true)).toContain("1 Fisch gesammelt");
     expect(d(23, 12, false)).toContain("23 Fische gesammelt");
     expect(d(23, 12, false)).toContain("Im Futterkorb: 12");
-    expect(d(23, 12, true)).toContain('data-act="fluss"');
-    expect(d(23, 0, true)).not.toContain('data-act="fluss"');
-    expect(d(23, 12, false)).not.toContain('data-act="fluss"');
+    expect(d(23, 12, true)).toContain('data-act="otterWahl"');
+    expect(d(23, 0, true)).not.toContain('data-act="otterWahl"');
+    expect(d(23, 12, false)).not.toContain('data-act="otterWahl"');
+    for (const h of [d(23, 12, true), d(23, 0, true), d(23, 12, false)]) expect(h).not.toContain('data-act="fluss"');
   });
-  it("AK-13.6: der Satz zum neuen Korb erscheint einmal und wird erst gemerkt, wenn er auf der Startseite steht", () => {
-    expect(ui).toContain("Neu: mein Futterkorb! Die Fische darin esse ich auf der Flussfahrt. Deine gesammelten Fische bleiben immer.");
+  it("AK-13.6: der Satz zum neuen Korb erscheint einmal und wird erst gemerkt, wenn er auf der Startseite steht, Wortlaut abgelöst durch Ticket 39 (UX-Nachtrag 2.)", () => {
+    // Ticket 39: Wortlaut nach dem UX-Nachtrag 7820559661, Punkt 2 («bei den Otter-Spielen» statt «auf der Flussfahrt»); Regel gleich
+    expect(ui).toContain("Neu: mein Futterkorb! Die Fische darin esse ich bei den Otter-Spielen. Deine gesammelten Fische bleiben immer.");
+    expect(ui).not.toContain("Die Fische darin esse ich auf der Flussfahrt.");
     expect(ui).toContain("else if (!S.hinweise.korb && S.futter > 0) S.korbSatz = true;");
     const r = ui.slice(ui.indexOf("  function render() {"), ui.indexOf("// ---------- Aktionen"));
     // gemerkt nach dem Zeichnen der Startseite, nicht vorher
