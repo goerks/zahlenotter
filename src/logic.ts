@@ -1,17 +1,20 @@
 /* Zahlenotter – Spiel-Logik (ohne Oberflaeche).
  Eine Aufgabe ist vollstaendig durch  Typ + Stufe + Seed  beschrieben.
- Typ: M = Zahlenmauer, R = Zahlenreihe, H = Hunderter-Puzzle, K = Otter-Kiosk, U = Otter-Uhr, Z = Zauberquadrat.  Stufen 1-3 (Klasse 1-3). */
+ Typ: M = Zahlenmauer, R = Zahlenreihe, H = Hunderter-Puzzle, K = Otter-Kiosk, U = Otter-Uhr, Z = Zauberquadrat, S = Otter-Sudoku.
+ Stufen 1-3 (Klasse 1-3). */
 import { KIOSK_LOGIK, type KioskAufgabe } from "./kiosk";
 import { UHR_LOGIK, type UhrAufgabe } from "./uhr";
 import { ZAUBER_LOGIK, type ZauberAufgabe } from "./zauber";
+import { SUDOKU_LOGIK, type SudokuAufgabe } from "./sudoku";
 import { genPuzzle, tagsOfPuzzle, PUZZLE_DIMS, puzzleHinweis, hinweisText, type Zelle } from "./puzzle";
 export { PUZZLE_DIMS, pfeileCost, togglePfeile, kanten, nachbarSenkrecht, nachbarPuzzle, zellLabel, tafelFelder, tafelLabel, tafelName, loesePuzzle, startKaestchen } from "./puzzle";
-export type TaskType = "M" | "R" | "H" | "K" | "U" | "Z";
+export type TaskType = "M" | "R" | "H" | "K" | "U" | "Z" | "S";
 /** Alle Aufgabentypen; ersetzt jede feste Liste der Spiele (Speicher, Statistik, Oberfläche). */
-export const TYPEN: readonly TaskType[] = ["M", "R", "H", "K", "U", "Z"];
+export const TYPEN: readonly TaskType[] = ["M", "R", "H", "K", "U", "Z", "S"];
 export type Level = 1 | 2 | 3;
 export type Rng = () => number;
-export type ErrorKind = "zehner" | "knapp" | "dreher" | "andere";
+/** «doppelt» (Ticket 36): im Otter-Sudoku steht ein Zeichen in einer Zeile, Spalte oder einem Kästchen zweimal */
+export type ErrorKind = "zehner" | "knapp" | "dreher" | "andere" | "doppelt";
 export type CellState = "" | "given" | "ok" | "bad";
 export type ReiheKind = "const" | "alt" | "grow";
 
@@ -64,6 +67,11 @@ export interface Task {
   uhr?: UhrAufgabe;
   /** Zauberquadrat (Ticket 31): Summe gegeben oder nicht und der Zustand der Hilfen (nichts davon wird gespeichert) */
   zauber?: ZauberAufgabe;
+  /** Otter-Sudoku (Ticket 36): Grösse, Zeichenart und der Zustand von Hilfen und Doppel (nichts davon wird gespeichert) */
+  sudoku?: SudokuAufgabe;
+  /** Darstellung, die das Kind gewählt hat (Ticket 36, zum Beispiel «otter»); nur Anzeige, nie im Code, Seed oder Schlüssel,
+      nie gespeichert. Setzt ui.ts beim Zeichnen des Spiels für Spiele mit `anzeigen` im Register; im Prüfmodus fehlt es. */
+  anzeige?: string;
   text?: string;
   rule?: string;
 }
@@ -119,6 +127,10 @@ export interface SpielLogik {
   folgefehler?(t: Task): readonly number[];
   /** Feld, das nach «falsch» aktiv wird (Ticket 31: die erste Ursache); null oder fehlt = erstes oranges Feld wie bisher */
   fokusNachFehler?(t: Task): number | null;
+  /** Darf die Ziffer d ins Feld i (Ticket 36)? Fehlt = jede Ziffer erlaubt (alle bisherigen Spiele). Otter-Sudoku: nur 1 bis n. */
+  erlaubt?(t: Task, i: number, d: number): boolean;
+  /** Feld, das «Aufdecken» zeigt (Ticket 36: dasselbe wie Hilfe 1 und 2); fehlt oder null = erstes nicht grünes Feld wie bisher */
+  aufdeckFeld?(t: Task, aktiv?: number | null): number | null;
 }
 
 // ---------- Zufall (deterministisch aus Text-Seed) ----------
@@ -243,9 +255,23 @@ export const STATIONS: Record<TaskType, StationInfo[]> = {
     ["3b", "Zahlen bis 99"],
     ["3c", "Summe finden", true],
   ]),
+  // Otter-Sudoku (Ticket 36, Namen der Pädagogin vom 24. Dezember 2026): Standard-Stationen 1c, 2c, 3c bleiben für immer fest,
+  // sonst werden S-Codes ungültig.
+  S: mk([
+    ["1a", "Drei Zeichen"],
+    ["1b", "Vier Zeichen"],
+    ["1c", "Zeile und Spalte", true],
+    ["2a", "Zahlen 1 bis 4"],
+    ["2b", "Mehr Lücken"],
+    ["2c", "Kästchen dazu", true],
+    ["2d", "Viele Lücken"],
+    ["3a", "Zahlen 1 bis 6"],
+    ["3b", "Wo kann es hin?"],
+    ["3c", "Grosses Rätsel", true],
+  ]),
 };
 /** Logik der Spiele, die über die Schnittstelle laufen (Ticket 18) */
-export const LOGIK: Partial<Record<TaskType, SpielLogik>> = { K: KIOSK_LOGIK, U: UHR_LOGIK, Z: ZAUBER_LOGIK };
+export const LOGIK: Partial<Record<TaskType, SpielLogik>> = { K: KIOSK_LOGIK, U: UHR_LOGIK, Z: ZAUBER_LOGIK, S: SUDOKU_LOGIK };
 export const stationInfo = (type: TaskType, id: string): StationInfo | undefined => STATIONS[type].find((s) => s.id === id);
 /** Standard-Station einer Stufe; undefined, wenn die Klasse leer ist (Zauberquadrat Klasse 1, Ticket 31) */
 export const standardStation = (type: TaskType, level: Level): StationInfo | undefined => STATIONS[type].find((s) => s.standard && s.level === level);
@@ -261,7 +287,7 @@ export function makeCode(type: TaskType, level: Level, station?: string): string
   return type + info.level + (info.standard ? "" : info.id[1].toUpperCase()) + "-" + newSeed(5);
 }
 export function parseCode(raw: unknown): ParsedCode | null {
-  const m = /^([MRHKUZ])([1-3])([A-D]?)-([A-HJ-NP-Z2-9]{5})$/.exec(String(raw || "").toUpperCase().replace(/\s+/g, ""));
+  const m = /^([MRHKUZS])([1-3])([A-D]?)-([A-HJ-NP-Z2-9]{5})$/.exec(String(raw || "").toUpperCase().replace(/\s+/g, ""));
   if (!m) return null;
   const type = m[1] as TaskType, level = +m[2] as Level;
   const info = m[3] ? stationInfo(type, m[2] + m[3].toLowerCase()) : standardStation(type, level);
@@ -539,7 +565,7 @@ export function makeTask(type: TaskType, level: Level, seed: string, station?: s
   }) as Task;
 }
 /** Aufgaben je Papierblatt */
-export const BLATT_ANZAHL: Record<TaskType, number> = { M: 4, R: 6, H: 8, K: KIOSK_LOGIK.blattAnzahl, U: UHR_LOGIK.blattAnzahl, Z: ZAUBER_LOGIK.blattAnzahl };
+export const BLATT_ANZAHL: Record<TaskType, number> = { M: 4, R: 6, H: 8, K: KIOSK_LOGIK.blattAnzahl, U: UHR_LOGIK.blattAnzahl, Z: ZAUBER_LOGIK.blattAnzahl, S: SUDOKU_LOGIK.blattAnzahl };
 /** Schlüssel der sichtbaren Aufgabe (Ticket 18, AK-18.19): zwei Aufgaben mit gleichem Schlüssel sind für das Kind dieselbe.
     Gleiche Zahlen gelten als gleiche Aufgabe, auch wenn andere Felder gegeben sind (Entscheid von Michael, Ticket 28):
     Mauer und Reihe: die Zahlen mit ihrer Lage; Puzzle: Tafel und die Zahlen der Kästchen ohne Reihenfolge (welche gegeben ist, zählt nicht);
@@ -586,10 +612,16 @@ export const makeSheet = (code: string): Sheet | null => {
 };
 /** Eingabe und Prüfen über die Spiel-Logik, mit Standard für Mauer, Reihe und Puzzle */
 export const maxStellen = (t: Task, i: number): number => LOGIK[t.type]?.maxStellen?.(t, i) ?? 3;
+/** Darf die Ziffer d ins Feld i? (Ticket 36; ohne Haken jede Ziffer wie bisher) */
+export const erlaubt = (t: Task, i: number, d: string | number): boolean => LOGIK[t.type]?.erlaubt?.(t, i, Number(d)) ?? true;
 /** Neuer Text im Feld i, wenn das Kind die Ziffer d tippt: Mauer, Reihe, Puzzle und Kiosk ersetzen eine «0» (wie bisher),
-    die Otter-Uhr behält sie («00», «03», Wunsch von Michael, 7. Dezember 2026); mehr als maxStellen Ziffern gehen nie. */
+    die Otter-Uhr behält sie («00», «03», Wunsch von Michael, 7. Dezember 2026); mehr als maxStellen Ziffern gehen nie.
+    Ticket 36: eine nicht erlaubte Ziffer ändert nichts; bei maxStellen 1 ersetzt die neue Ziffer den alten Wert (ein Zeichen je
+    Feld). Kein bisheriges Spiel hat maxStellen 1 oder den Haken erlaubt. */
 export function tippeZiffer(t: Task, i: number, d: string): string {
   const v = t.val[i];
+  if (!erlaubt(t, i, d)) return v;
+  if (maxStellen(t, i) === 1) return d;
   if (v === "0" && !LOGIK[t.type]?.fuehrendeNull?.(t, i)) return d;
   return v.length < maxStellen(t, i) ? v + d : v;
 }
@@ -701,13 +733,16 @@ export function applyHint(t: Task, aktiv?: number | null): HintResult {
     return { cell: h.cell, text: (t.type === "M" ? "Hier kannst du anfangen. Die orange Umrandung zeigt das Feld." : "Als Nächstes fehlt diese Zahl.") + " Drückst du nochmals «Hilfe», verrate ich die Zahl." };
   }
   t.hintsUsed += 1;
-  t.val[h.cell] = String(t.sol[h.cell]);
-  t.st[h.cell] = "ok";
-  t.revealed.push(h.cell);
+  // Ticket 36: das Spiel darf das Feld wählen (Otter-Sudoku: dasselbe wie Hilfe 1 und 2); sonst das erste nicht grüne wie bisher
+  const eigen = logik?.aufdeckFeld?.(t, aktiv);
+  const cell = eigen != null && !isKnown(t, eigen) ? eigen : h.cell;
+  t.val[cell] = String(t.sol[cell]);
+  t.st[cell] = "ok";
+  t.revealed.push(cell);
   t.hintStage = 0;
   clearEq(t);
   logik?.aufgedeckt?.(t);
-  return { cell: h.cell, text: t.type === "H" ? "Ich habe dir ein Kästchen verraten. Jetzt du!" : "Ich habe dir ein Feld verraten. Jetzt du!" };
+  return { cell, text: t.type === "H" ? "Ich habe dir ein Kästchen verraten. Jetzt du!" : "Ich habe dir ein Feld verraten. Jetzt du!" };
 }
 
 // Reihe: Bögen auf Anfrage

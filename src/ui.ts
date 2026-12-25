@@ -27,6 +27,8 @@ import "./style.css";
     knapp: ["Knapp daneben", "Das Ergebnis ist um genau 1 falsch. Meist ein Zählfehler."],
     dreher: ["Zahlendreher", "Ziffern vertauscht (z. B. 61 statt 16)."],
     andere: ["Andere Fehler", "Kein erkennbares Muster, zum Beispiel falsche Rechenart."],
+    // Ticket 36 (Text der Pädagogin, 24.12.2026)
+    doppelt: ["Doppelt", "Im Otter-Sudoku steht ein Zeichen in einer Zeile, Spalte oder einem Kästchen zweimal. Gezählt werden nur echte Doppel, keine Folgefehler."],
   };
 
   // Ein Wert je Aufgabentyp (Mauer, Reihe, Puzzle): die Liste der Typen steht nur in logic.ts (ZO.TYPEN).
@@ -50,13 +52,15 @@ import "./style.css";
     // Muschelsuche (Ticket 39): Zähler der Elternseite; Fenster «Otter-Spiel» auf der Startseite; Testmodus nur über …/#muscheln;
     // fester Seed nur für Tests (Option, nie aus der Adresse)
     muschel: Store.emptyMuschel(), otterFenster: false, muschelTest: false, muschelSeed: null,
+    // Zeichenwahl des Kindes je Spiel (Ticket 36, Otter-Sudoku: Formen oder Otter-Bilder); leer = erster Wert im Register
+    anzeige: {},
   };
 
   function load() {
     const st = Store.load();
     S.adaptive = st.adaptive; S.fish = st.fish; S.stats = st.stats; S.baseUrl = st.baseUrl;
     S.game = proTyp((t) => st[t]);
-    S.futter = st.futter; S.fluss = st.fluss; S.muschel = st.muschel; S.hinweise = st.hinweise;
+    S.futter = st.futter; S.fluss = st.fluss; S.muschel = st.muschel; S.hinweise = st.hinweise; S.anzeige = st.anzeige;
   }
   // Gespeichert wird nur über zustandAus (Speicher Version 3, mit Futterkorb und Flussfahrt).
   function save() {
@@ -242,6 +246,10 @@ import "./style.css";
   const QUER_ZWEISPALTIG = ["M", "H"];
   // Ziffernleiste (Ticket 33): gesperrt, solange ein Fenster offen ist; blasser, solange die Linien leuchten (antippbar)
   const leistenZustand = () => ({ gesperrt: !!(S.overlay || S.angebot || S.copyFail), ruhig: !!S.leuchten });
+  // Ticket 36: eigene Tasten der Leiste (Otter-Sudoku: nur die Zeichen des Rätsels); null = Ziffern 1 … 9, 0 wie bisher
+  const tastenFuer = (t) => (t && ansicht(t.type) && ansicht(t.type).tasten ? ansicht(t.type).tasten(t) : null);
+  // Ticket 36: Darstellung, die das Kind gewählt hat (eine Quelle: S.anzeige). Nur im Spiel gesetzt, im Prüfmodus nie (dort Formen).
+  const spielAnzeige = (t) => { t.anzeige = Store.anzeigeVon(S, t.type) || undefined; };
 
   // ---------- Bildschirme ----------
   // Startseite (Ticket 20): dünne Hülle um start.ts; hier wird nur der Satz gewählt und der Zustand übergeben.
@@ -262,6 +270,9 @@ import "./style.css";
 
   function playHtml() {
     const t = S.tasks[0], se = S.session;
+    spielAnzeige(t);
+    // Ticket 36: HTML rechts im Auftrag (Zeichenwahl im Otter-Sudoku), gesperrt wie die Leiste, solange ein Fenster offen ist
+    const zusatz = ansicht(t.type) && ansicht(t.type).bannerZusatz ? ansicht(t.type).bannerZusatz(t) : "";
     const dots = Array.from({ length: se.total }, (_, i) => `<span class="dot${i < se.stars.length ? " done" : i === se.stars.length ? " now" : ""}"></span>`).join("");
     let ov = "";
     if (S.overlay) {
@@ -286,11 +297,11 @@ import "./style.css";
     // Ticket 33 (Befund von Michael 16.12.2026, iPad quer ohne Scrollen): auch Mauer und Puzzle stehen quer zweispaltig.
     return `<div class="noprint${ansicht(t.type) ? " spiel-" + t.type.toLowerCase() : ""}${QUER_ZWEISPALTIG.includes(t.type) ? " spiel-" + t.type.toLowerCase() : ""}">
       <div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><div class="dots" aria-label="Fortschritt">${dots}</div><span class="chip">${fishIcon()} ${S.fish}</span></div>
-      <div class="banner">${esc(instruction(t))}</div>
+      <div class="banner${zusatz ? " mit-zusatz" : ""}">${zusatz ? `<span>${esc(instruction(t))}</span><div class="banner-zusatz"${leistenZustand().gesperrt ? " inert" : ""}>${zusatz}</div>` : esc(instruction(t))}</div>
       <div class="stage${S.leuchten ? " leuchtet" : ""}">${platzHtml(t)}${boardHtml(t, 0)}${S.leuchten ? '<button class="leuchten-weiter" data-act="leuchtenWeiter" aria-label="Weiter"></button>' : ""}</div>
       <div class="coach">${otter(S.mood, stageOf(S.fish), 84)}<div class="bubble msg" role="status">${esc(S.msg)}</div></div>
       <div class="code-tag"><span>Aufgabe ${t.code} · ${esc(ZO.stationInfo(t.type, t.station).name)}</span>${copyBtn("task", t.code, "Code kopieren")}</div>
-      ${leisteHtml(`${helpBtnHtml(t)}<button class="btn alt" data-act="hint">${bulb} Hilfe${ZO.hilfeKosten(t) != null ? costBadge(ZO.hilfeKosten(t)) : ""}</button><button class="btn orange" data-act="check">Prüfen</button>`, leistenZustand())}${ov}</div>`;
+      ${leisteHtml(`${helpBtnHtml(t)}<button class="btn alt" data-act="hint">${bulb} Hilfe${ZO.hilfeKosten(t) != null ? costBadge(ZO.hilfeKosten(t)) : ""}</button><button class="btn orange" data-act="check">Prüfen</button>`, leistenZustand(), tastenFuer(t))}${ov}</div>`;
   }
 
   function flagIcon() {
@@ -384,7 +395,7 @@ import "./style.css";
     return `<section class="sheet"><header><div><h2>Zahlenotter · ${name}</h2><div class="small">Stufe ${sheet.level} · Name: ______________________</div></div><div class="code">${sheet.code}</div></header>
       ${blattAnleitung(sheet)}
       <div class="tasks ${sheet.type.toLowerCase()}">${tasks}</div>
-      <footer>${qr}<div><b>${ansicht(sheet.type) ? ansicht(sheet.type).blattFuss : "Fertig? Prüfe deine Zahlen!"}</b><br>Scanne den QR-Code oder gib den Code <b>${sheet.code}</b> in Zahlenotter ein.</div></footer></section>`;
+      <footer>${qr}<div><b>${ansicht(sheet.type) && ansicht(sheet.type).blattFussFuer ? ansicht(sheet.type).blattFussFuer(sheet) : ansicht(sheet.type) ? ansicht(sheet.type).blattFuss : "Fertig? Prüfe deine Zahlen!"}</b><br>Scanne den QR-Code oder gib den Code <b>${sheet.code}</b> in Zahlenotter ein.</div></footer></section>`;
   }
 
   function sheetsHtml() {
@@ -407,6 +418,8 @@ import "./style.css";
       <div style="margin-top:12px"><button class="btn orange" data-act="loadCode">Prüfen</button></div></div></div>`;
   }
 
+  // Ticket 36: Tasten der aktiven Aufgabe im Prüfmodus (Otter-Sudoku: Zeichen der Station, immer Formen, weil t.anzeige fehlt)
+  const pruefTasten = () => tastenFuer(S.sheet.tasks[S.active ? S.active.t : 0]);
   function checkHtml() {
     const sh = S.sheet, r = S.checkResult;
     const chips = r ? `<div class="resultchips">${r.map((x, i) => `<span class="rchip ${x}">Aufgabe ${i + 1}: ${x === "ok" ? "richtig" : x === "bad" ? "noch nicht ganz" : "offen"}</span>`).join("")}</div>` : "";
@@ -414,7 +427,7 @@ import "./style.css";
       <div class="banner">${saetze(sh.type).tippen}</div>
       ${sh.tasks.map((t, i) => `<div class="panel"><div class="tasknum">Aufgabe ${i + 1}</div>${sh.type === "R" ? `<div class="small muted" style="margin-bottom:6px">${esc(t.text)}</div>` : ""}<div class="stage" style="box-shadow:none;padding:6px 0">${boardHtml(t, i)}</div></div>`).join("")}
       ${chips}<div class="coach">${otter(S.mood, stageOf(S.fish), 84)}<div class="bubble msg" role="status">${esc(S.msg)}</div></div>
-      ${leisteHtml('<button class="btn orange" data-act="checkAll">Alles prüfen</button>', leistenZustand())}</div>`;
+      ${leisteHtml('<button class="btn orange" data-act="checkAll">Alles prüfen</button>', leistenZustand(), pruefTasten())}</div>`;
   }
 
   function pfadZeile(type) {
@@ -428,11 +441,11 @@ import "./style.css";
     const rows = [];
     for (const type of PFAD_SPIELE) {
       const by = {};
-      S.game[type].results.forEach((x) => { const b = (by[x.station] = by[x.station] || { n: 0, zehner: 0, knapp: 0, dreher: 0, andere: 0 }); b.n++; for (const k of ["zehner", "knapp", "dreher", "andere"]) b[k] += (x.errs && x.errs[k]) || 0; });
-      ZO.STATIONS[type].forEach((st, k) => { const b = by[st.id]; if (b) rows.push(`<tr><td>${spielName(type)} ${k + 1}</td><td>${b.n}</td><td>${b.zehner}</td><td>${b.knapp}</td><td>${b.dreher}</td><td>${b.andere}</td></tr>`); });
+      S.game[type].results.forEach((x) => { const b = (by[x.station] = by[x.station] || { n: 0, zehner: 0, knapp: 0, dreher: 0, andere: 0, doppelt: 0 }); b.n++; for (const k of ["zehner", "knapp", "dreher", "andere", "doppelt"]) b[k] += (x.errs && x.errs[k]) || 0; });
+      ZO.STATIONS[type].forEach((st, k) => { const b = by[st.id]; if (b) rows.push(`<tr><td>${spielName(type)} ${k + 1}</td><td>${b.n}</td><td>${b.zehner}</td><td>${b.knapp}</td><td>${b.dreher}</td><td>${b.andere}</td><td>${b.doppelt}</td></tr>`); });
     }
     if (!rows.length) return '<p class="small muted">Noch keine Aufgaben im neuen Pfad gelöst.</p>';
-    return `<div style="overflow-x:auto"><table class="fe"><tr><th>Station</th><th>Aufgaben</th><th>Zehnerfehler</th><th>Knapp daneben</th><th>Zahlendreher</th><th>Andere</th></tr>${rows.join("")}</table></div>`;
+    return `<div style="overflow-x:auto"><table class="fe"><tr><th>Station</th><th>Aufgaben</th><th>Zehnerfehler</th><th>Knapp daneben</th><th>Zahlendreher</th><th>Andere</th><th>Doppelt</th></tr>${rows.join("")}</table></div>`;
   }
   // Kasten «Otter-Spiele» der Elternseite (Ticket 39): Kopf und Muschelsuche aus otterspiele.ts, dazwischen der Teil Flussfahrt
   // (seit Ticket 38 ebenfalls aus otterspiele.ts: Kennzahlen und «Höchstes Tempo»)
@@ -448,7 +461,7 @@ import "./style.css";
   function parentsHtml() {
     const e = S.stats.errors, totE = Object.values(e).reduce((a, b) => a + b, 0);
     const top = Object.entries(e).sort((a, b) => b[1] - a[1])[0];
-    const tip = totE && top[1] ? (top[0] === "zehner" ? "Zehnerfehler häufen sich: Aufgaben mit Zehnerübergang in Ruhe üben, zum Beispiel in der Mustermauer die Stationen «Einmal über den Zehner rechnen» und «Über den Zehner rechnen». Hilfreich: erst die Zehner, dann die Einer rechnen." : top[0] === "dreher" ? "Zahlendreher: Zahlen beim Schreiben laut mitsprechen lassen." : top[0] === "knapp" ? "Knappe Fehler: Reihen mit dem Finger auf dem Zahlenstrahl abzählen." : "Gemischte Fehler: Aufgaben langsamer und mit Hilfe 2 (Rechenweg) bearbeiten.") : "Noch keine Fehler erfasst.";
+    const tip = totE && top[1] ? (top[0] === "zehner" ? "Zehnerfehler häufen sich: Aufgaben mit Zehnerübergang in Ruhe üben, zum Beispiel in der Mustermauer die Stationen «Einmal über den Zehner rechnen» und «Über den Zehner rechnen». Hilfreich: erst die Zehner, dann die Einer rechnen." : top[0] === "dreher" ? "Zahlendreher: Zahlen beim Schreiben laut mitsprechen lassen." : top[0] === "knapp" ? "Knappe Fehler: Reihen mit dem Finger auf dem Zahlenstrahl abzählen." : top[0] === "doppelt" ? "Doppelte Zeichen im Otter-Sudoku: Vor dem Prüfen jede Zeile und Spalte mit dem Finger abfahren lassen und fragen: Steht ein Zeichen zweimal? Hilfe 2 zeigt, welche Zeichen dort schon stehen." : "Gemischte Fehler: Aufgaben langsamer und mit Hilfe 2 (Rechenweg) bearbeiten.") : "Noch keine Fehler erfasst.";
     return `<div class="noprint"><div class="topbar"><button class="btn alt small" data-act="go" data-to="home">${backIcon} Zurück</button><h2>Eltern</h2><span></span></div>
       <div class="panel"><div class="grid2">${PFAD_SPIELE.map((id) => `<div class="stat"><b>${S.stats.solved[id]}</b>${GELOEST[id]}</div>`).join("")}<div class="stat"><b>${S.fish}</b>Fische gesammelt</div><div class="stat"><b>${S.stats.hints}</b>Hilfen genutzt</div></div></div>
       <div class="panel"><h3>Fehlerarten</h3><p class="muted small">Die App merkt sich, was schiefgeht, nicht nur ob. Daraus ergibt sich, was als Nächstes geübt werden sollte.</p>
@@ -644,7 +657,7 @@ import "./style.css";
     // Puzzle (Ticket 17, Nachbesserung): am Start ist das Kästchen aktiv, das die Hilfe 1 wählen würde (neben der gegebenen Zahl)
     if (type === "H") { const k = ZO.startKaestchen(t); if (k != null) S.active = { t: 0, i: k }; }
     S.mood = "happy";
-    if (ansicht(type)) { S.msg = ansicht(type).startSatz(t, S.session.stars.length); return; }
+    if (ansicht(type)) { spielAnzeige(t); S.msg = ansicht(type).startSatz(t, S.session.stars.length); return; }
     const startSaetze = type === "H"
       ? [`Du schaffst das! Fang bei einem Kästchen neben der ${t.sol[t.given.indexOf(true)]} an.`, "Los geht’s! Tipp ein leeres Kästchen an und gib die Zahl ein.", "Schau zuerst auf die Zahl, die schon dasteht."]
       : ["Du schaffst das! Fang bei einem Feld an, das du kennst.", "Los geht’s! Tipp ein Feld an und gib die Zahl ein.", "Schau erst, wo du schon etwas ausrechnen kannst."];
@@ -659,12 +672,35 @@ import "./style.css";
   }
   function digit(d) {
     const a = S.active;
-    if (!a) return;
+    if (!a) { eingabeSatz(S.tasks[0], null, false); return; } // Ticket 36: Satz «Tippe zuerst ein leeres Feld an.»
     const t = S.tasks[a.t];
+    if (t.st[a.i] === "ok" || t.given[a.i]) eingabeSatz(t, null, false);
     if (t.st[a.i] === "ok" || t.given[a.i]) return;
+    if (!ZO.erlaubt(t, a.i, d)) return; // Ticket 36: Otter-Sudoku nur 1 bis n; ohne Haken jede Ziffer wie bisher
+    const warLeer = t.val[a.i] === "";
     if (t.st[a.i] === "bad") { t.st[a.i] = ""; t.val[a.i] = ""; } // falsche Zahl wird ersetzt, nicht erweitert
     t.val[a.i] = ZO.tippeZiffer(t, a.i, d); // «0» ersetzen oder anhängen bis maxStellen; Uhr behält «00», «03»
     S.hintCell = null;
+    eingabeSatz(t, a.i, warLeer);
+  }
+  // Satz beim Tippen (Ticket 36, nur im Spiel und nur für Spiele mit dem Haken eingabeSatz); sonst schweigt Plitsch wie bisher
+  function eingabeSatz(t, i, gefuellt) {
+    if (S.screen !== "play" || !t || !ansicht(t.type) || !ansicht(t.type).eingabeSatz) return;
+    const m = ansicht(t.type).eingabeSatz(t, i, gefuellt);
+    if (m) { S.msg = m; S.mood = "think"; }
+  }
+  // Zeichenwahl (Ticket 36): nur die Darstellung wechselt; Eingaben, Farben, aktives Feld, Hilfen und Sterne bleiben
+  function anzeigeWechseln(wert) {
+    const t = S.tasks[0];
+    if (S.screen !== "play" || !t || leistenZustand().gesperrt) return;
+    const vorher = Store.anzeigeVon(S, t.type);
+    S.anzeige = Store.anzeigeWaehlen({ anzeige: S.anzeige }, t.type, wert).anzeige;
+    const jetzt = Store.anzeigeVon(S, t.type);
+    if (jetzt === vorher) return;
+    spielAnzeige(t);
+    const m = ansicht(t.type) && ansicht(t.type).anzeigeSatz ? ansicht(t.type).anzeigeSatz(t, jetzt) : null;
+    if (m) { S.msg = m; S.mood = "happy"; }
+    save();
   }
   function backspace() {
     const a = S.active;
@@ -875,6 +911,7 @@ import "./style.css";
       case "flussSpaeter": S.flussWahl = "spaeter"; break;
       case "tempo": if (Store.TEMPI.includes(d.v)) { S.fluss = { ...S.fluss, tempo: d.v }; save(); } break;
       case "cell": S.active = { t: +d.t, i: +d.i }; wechsel(); break;
+      case "anzeige": anzeigeWechseln(d.v); break;
       case "key": digit(d.d); break;
       case "back": backspace(); break;
       case "next": step(1); wechsel(); break;
@@ -912,9 +949,9 @@ import "./style.css";
       case "reset0": S.confirmReset = false; break;
       case "reset2":
       {
-        // Fortschritt, Korb, Fahrten und Merker zurück; das Tempo der Eltern bleibt, die Wahl des Kindes wird leer (Ticket 38).
+        // Fortschritt, Korb, Fahrten und Merker zurück; das Tempo der Eltern bleibt, die Wahl des Kindes wird leer (Ticket 38, Ticket 36).
         const st = Store.zuruecksetzen(Store.zustandAus(S));
-        S.fish = st.fish; S.futter = st.futter; S.fluss = st.fluss; S.muschel = st.muschel; S.hinweise = st.hinweise;
+        S.fish = st.fish; S.futter = st.futter; S.fluss = st.fluss; S.muschel = st.muschel; S.hinweise = st.hinweise; S.anzeige = st.anzeige; // Ticket 36: Zeichenwahl sofort zurück auf Formen
         S.game = proTyp((t) => st[t]); S.stats = st.stats; S.eltSel = proTyp(() => "");
         S.confirmReset = false; save(); break;
       }
@@ -976,7 +1013,7 @@ import "./style.css";
     if (S.leuchten) { if (e.key === "Enter") { e.preventDefault(); act("leuchtenWeiter", {}); } return; }
     if (/^[0-9]$/.test(e.key)) act("key", { d: e.key });
     else if (trennTaste(e.key)) { e.preventDefault(); trennen(); }
-    else if (e.key === "Backspace") act("back", {});
+    else if (e.key === "Backspace" || e.key === "Delete") act("back", {}); // Ticket 36: Entf löscht in allen Spielen (Entscheid von Michael)
     else if (e.key === "ArrowRight" || e.key === "Tab") { e.preventDefault(); act("next", {}); }
     else if (e.key === "ArrowLeft") act("prev", {});
     else if (e.key === "ArrowUp" || e.key === "ArrowDown") {

@@ -982,7 +982,7 @@ describe("AK-38.14 Speicher und Migration", () => {
   it("AK-38.14: P4 lädt ohne Verlust, «kindTempo» leer, Version 3 (T-38.14.1)", () => {
     const roh = JSON.parse(P4);
     const s = Store.load(mem({ [Store.KEY_V3]: P4 }));
-    for (const k of Object.keys(roh)) if (k !== "fluss") expect(s[k as keyof Store.State], k).toEqual(roh[k]);
+    for (const k of Object.keys(roh)) if (k !== "fluss") expect(s[k as keyof Store.State], k).toEqual(k === "stats" ? { ...roh.stats, solved: { ...roh.stats.solved, S: 0 }, errors: { ...roh.stats.errors, doppelt: 0 } } /* Ticket 36: S und «doppelt» leer ergänzt */ : roh[k]);
     expect(s.fluss).toEqual({ ...roh.fluss, kindTempo: "" });
     expect([s.version, s.futter, s.fluss.offen, s.fluss.tempo]).toEqual([3, 7, "M", "normal"]);
     expect(s.muschel).toEqual({ spiele: 2, frueh: 1, gegessen: 3 });
@@ -1000,7 +1000,7 @@ describe("AK-38.14 Speicher und Migration", () => {
   it("AK-38.14: P3 lädt wie in T-39.9.1, dazu «kindTempo» leer (T-38.14.3)", () => {
     const roh = JSON.parse(P3);
     const s = Store.load(mem({ [Store.KEY_V3]: P3 }));
-    for (const k of Object.keys(roh)) expect(s[k as keyof Store.State], k).toEqual(k === "fluss" ? { ...roh.fluss, kindTempo: "" } : roh[k]);
+    for (const k of Object.keys(roh)) expect(s[k as keyof Store.State], k).toEqual(k === "fluss" ? { ...roh.fluss, kindTempo: "" } : k === "stats" ? { ...roh.stats, solved: { ...roh.stats.solved, S: 0 }, errors: { ...roh.stats.errors, doppelt: 0 } } /* Ticket 36: S und «doppelt» leer ergänzt */ : roh[k]);
     expect(s.muschel).toEqual(Store.emptyMuschel());
   });
   it("AK-38.14: v2, v1 und leerer Speicher: Tempo und Wahl leer, «muschel» leer (T-38.14.4)", () => {
@@ -1038,7 +1038,7 @@ describe("AK-38.14 Speicher und Migration", () => {
     Store.save(st, m); const a = m.data[Store.KEY_V3];
     Store.save(Store.load(m), m);
     expect(m.data[Store.KEY_V3]).toBe(a);
-    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z }, fluss: st.fluss, muschel: st.muschel, hinweise: st.hinweise };
+    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z, S: st.S /* Ticket 36 */ }, fluss: st.fluss, muschel: st.muschel, hinweise: st.hinweise };
     expect(Object.keys(Store.zustandAus(S).fluss).sort()).toEqual(["entdeckt", "fahrten", "frueh", "gegessen", "gezaehlt", "gezaehltRichtig", "kindTempo", "offen", "tempo"]);
   });
   it("AK-38.14: alte Schlüssel bleiben Byte für Byte gleich, kein neuer Schlüssel (T-38.14.9)", () => {

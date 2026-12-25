@@ -20,7 +20,7 @@ const GRUSS = "Hallo! Ich bin Plitsch. Was wollen wir heute knobeln?";
 
 // Zustand wie in ui.ts: Station über Pfad.nummer, STATIONS und stationInfo
 const daten = (o: Partial<StartDaten> & { stationen?: Record<string, string> } = {}): StartDaten => {
-  const stationen: Record<string, string> = { M: ZO.STATIONS.M[2].id, R: ZO.STATIONS.R[0].id, H: ZO.STATIONS.H[0].id, K: ZO.STATIONS.K[0].id, U: ZO.STATIONS.U[0].id, Z: ZO.STATIONS.Z[0].id, ...(o.stationen || {}) };
+  const stationen: Record<string, string> = { M: ZO.STATIONS.M[2].id, R: ZO.STATIONS.R[0].id, H: ZO.STATIONS.H[0].id, K: ZO.STATIONS.K[0].id, U: ZO.STATIONS.U[0].id, Z: ZO.STATIONS.Z[0].id, S: ZO.STATIONS.S[0].id /* Ticket 36: Helfer kennt das neue Spiel */, ...(o.stationen || {}) };
   return {
     fish: 23, futter: 12, fahrtOffen: false, gruss: GRUSS, plitsch: '<svg class="otter"></svg>', fischBild: "<svg></svg>", korbBild: '<svg class="korb-ico"></svg>',
     station: (id) => {
@@ -65,8 +65,8 @@ const natel = block("@media (max-width:600px){");
 
 describe("AK-20.1 Register der Spiele", () => {
   it("AK-20.1: feste Reihenfolge Mustermauer, Reihenpfad, Hunderter-Puzzle; nur gebaute Spiele (T-20.1a, T-20.1b, AK-17.15)", () => {
-    expect(SPIELE.map((s) => s.id)).toEqual(["M", "R", "H", "K", "U", "Z"]); // Zauberquadrat ab Ticket 31
-    expect(SPIELE.map((s) => s.name)).toEqual(["Mustermauer", "Reihenpfad", "Hunderter-Puzzle", "Otter-Kiosk", "Otter-Uhr", "Zauberquadrat"]);
+    expect(SPIELE.map((s) => s.id)).toEqual(["M", "R", "H", "K", "U", "Z", "S"]); // Zauberquadrat ab Ticket 31, Otter-Sudoku ab Ticket 36
+    expect(SPIELE.map((s) => s.name)).toEqual(["Mustermauer", "Reihenpfad", "Hunderter-Puzzle", "Otter-Kiosk", "Otter-Uhr", "Zauberquadrat", "Otter-Sudoku"]); // Ticket 36
     for (const s of SPIELE) {
       expect(s.name.trim().length).toBeGreaterThan(0);
       expect(s.satz.trim().length).toBeGreaterThan(0);
@@ -77,7 +77,7 @@ describe("AK-20.1 Register der Spiele", () => {
   });
   it("AK-20.1: auf der Startseite stehen keine ungebauten Spiele und kein «Kommt bald» (T-20.1b)", () => {
     const h = startHtml(daten());
-    expect(karten(h).length).toBe(6); // Otter-Kiosk ab Ticket 18, Otter-Uhr ab Ticket 19, Zauberquadrat ab Ticket 31 (alle sechs gebaut)
+    expect(karten(h).length).toBe(7); // Otter-Kiosk ab Ticket 18, Otter-Uhr ab Ticket 19, Zauberquadrat ab Ticket 31, Otter-Sudoku ab Ticket 36 (alle sieben gebaut)
     expect(h).not.toMatch(/Kommt bald/);
     expect(spieleSrc).not.toMatch(/gebaut\s*:/);
   });
@@ -320,7 +320,7 @@ describe("AK-20.8 Schalter auf der Elternseite", () => {
     const mem: Store.StorageLike = { getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = v; } };
     for (const wert of [false, true]) {
       const st = Store.emptyState();
-      Store.save(Store.zustandAus({ ...st, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z }, adaptive: wert }), mem);
+      Store.save(Store.zustandAus({ ...st, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z, S: st.S /* Ticket 36 */ }, adaptive: wert }), mem);
       const roh = JSON.parse(data[Store.KEY_V3]);
       expect(roh.version).toBe(3);
       expect(roh.adaptive).toBe(wert);
@@ -417,7 +417,7 @@ describe("AK-20.11 Bedienhilfen", () => {
     const h = startHtml(daten({ fahrtOffen: true }));
     const acts = [...h.matchAll(/<button[^>]*data-act="([^"]+)"(?: data-(?:type|to)="([^"]+)")?/g)].map((m) => m[1] + (m[2] ? ":" + m[2] : ""));
     // Ticket 39: an erster Stelle steht der Knopf «Otter-Spiel» (AK-39.11, gleiche Lage wie früher «Flussfahrt»)
-    expect(acts).toEqual(["otterWahl", "pfad:M", "start:M", "pfad:R", "start:R", "pfad:H", "start:H", "pfad:K", "start:K", "pfad:U", "start:U", "pfad:Z", "start:Z", "go:sheets", "go:code", "go:parents"]);
+    expect(acts).toEqual(["otterWahl", "pfad:M", "start:M", "pfad:R", "start:R", "pfad:H", "start:H", "pfad:K", "start:K", "pfad:U", "start:U", "pfad:Z", "start:Z", "pfad:S", "start:S" /* Ticket 36 */, "go:sheets", "go:code", "go:parents"]);
     expect(h).not.toContain("tabindex");
     expect(startCss).not.toMatch(/[{;]order:/);
   });
@@ -431,7 +431,7 @@ describe("AK-20.12 Unverändert", () => {
   });
   it("AK-20.12: Speicher bleibt Version 3, einziges neues Spielfeld H (Ticket 17); ohne Speicher und mit defektem Speicher ein leerer Stand (T-20.12b), Schlüssel «muschel» nach AK-39.9 (abgelöst durch Ticket 39)", () => {
     // Ticket 39: dazu der Block «muschel» (Zähler der Muschelsuche, additiv in Version 3, AK-39.9)
-    expect(Object.keys(Store.emptyState()).sort()).toEqual(["H", "K", "M", "R", "U", "Z", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "muschel", "stats", "version"]);
+    expect(Object.keys(Store.emptyState()).sort()).toEqual(["H", "K", "M", "R", "S", "U", "Z", "adaptive", "anzeige", "baseUrl", "fish", "fluss", "futter", "hinweise", "muschel", "stats", "version"]); // Ticket 36: S und «anzeige» (AK-36.25)
     expect(Store.emptyState().version).toBe(3);
     expect(Store.load(null).fish).toBe(0);
     const wirft: Store.StorageLike = { getItem: () => { throw new Error("gesperrt"); }, setItem: () => { throw new Error("gesperrt"); } };

@@ -371,7 +371,7 @@ describe("AK-18.7 Fehlerarten und Sätze", () => {
     tippen(t, "13", "80");
     const r = ZO.checkTask(t);
     expect(r.errs).toEqual(["zehner", "zehner"]);
-    expect(Object.keys(Store.emptyStats().errors)).toEqual(["zehner", "knapp", "dreher", "andere"]);
+    expect(Object.keys(Store.emptyStats().errors)).toEqual(["zehner", "knapp", "dreher", "andere", "doppelt"]); // Ticket 36: Fehlerart «doppelt» dazu
     expect(kioskSrc).not.toMatch(/ErrorKind\s*=|"nurFr"\s*:/);
   });
 });
@@ -686,7 +686,7 @@ describe("AK-18.13 Speicher", () => {
     const roh = JSON.parse(V3_H);
     // Ticket 38: im Block «fluss» wird «kindTempo» (Wahl des Kindes) leer ergänzt, sonst gleich (AK-38.14, T-38.14.8)
     for (const k of ["M", "R", "H", "fluss", "fish", "futter", "adaptive", "hinweise"]) expect(st[k as keyof Store.State], k).toEqual(k === "fluss" ? { ...roh.fluss, kindTempo: "" } : roh[k]);
-    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, K: 0, U: 0, Z: 0 } });
+    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, K: 0, U: 0, Z: 0, S: 0 }, errors: { ...roh.stats.errors, doppelt: 0 } }); // Ticket 36: S und «doppelt» leer ergänzt
     expect(st.K).toEqual(Store.emptyGame("K"));
   });
   it("AK-18.13: v3 ohne H und K, v2 und v1 laden wie bisher, dazu H und K leer; alte Schlüssel unverändert (T-18.13.3)", () => {
@@ -757,8 +757,8 @@ describe("AK-18.13 Speicher", () => {
 describe("AK-18.14 Startseite und Satz «Neu»", () => {
   it("AK-18.14: Otter-Kiosk an vierter Stelle, Artikel «der», seit 3, mit Pfad; neuester Stand 3 (T-18.14.1)", () => {
     expect(SPIELE[3]).toMatchObject({ id: "K", name: "Otter-Kiosk", satz: "Zähle Franken und Rappen.", pfad: true, seit: 3, artikel: "der" });
-    expect(NEUESTER_STAND).toBe(5); // Ticket 19: Otter-Uhr mit Stand 4, Ticket 31: Zauberquadrat mit Stand 5
-    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U", "Z"]);
+    expect(NEUESTER_STAND).toBe(6); // Ticket 19: Otter-Uhr mit Stand 4, Ticket 31: Zauberquadrat mit Stand 5, Ticket 36: Otter-Sudoku mit Stand 6
+    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U", "Z", "S"]); // Ticket 36
     expect(spielName("K")).toBe("Otter-Kiosk");
   });
   it("AK-18.14: Satz «Neu» je nach bekanntem Stand (T-18.14.2, T-18.14.4)", () => {
@@ -832,7 +832,8 @@ describe("AK-18.16 Papierblatt und QR", () => {
     expect(css).toContain(".sheet .ware{filter:grayscale(1);");
     expect(ANSICHT.K!.blattWahl).toBe("Otter-Kiosk (6 Aufgaben)");
     expect(ANSICHT.K!.blattFuss).toBe("Fertig? Prüfe deine Beträge!");
-    expect(ui).toContain("${ansicht(sheet.type) ? ansicht(sheet.type).blattFuss : \"Fertig? Prüfe deine Zahlen!\"}");
+    // Ticket 36: zuerst der freiwillige Haken blattFussFuer (Otter-Sudoku: Satz je nach Kästchen), sonst wie bisher blattFuss
+    expect(ui).toContain("${ansicht(sheet.type) && ansicht(sheet.type).blattFussFuer ? ansicht(sheet.type).blattFussFuer(sheet) : ansicht(sheet.type) ? ansicht(sheet.type).blattFuss : \"Fertig? Prüfe deine Zahlen!\"}");
   });
   it("AK-18.16: im Druck ragt nichts über den Rand: Kauf auf dem Blatt in zwei Zeilen, ohne Pfeil, kein nowrap; eine A4-Seite (Nachbesserung UX H1)", () => {
     // gemessen im Browser in der Sitzung: Druckbreite 703 px, alle drei Stufen, kein Teil eines Kastens über dem Rand,
@@ -898,10 +899,10 @@ describe("AK-18.17 Darstellung auf Geräten (Stilregeln; gemessen im Browser in 
     expect(querStart).toBeGreaterThan(-1);
     expect(css).not.toContain("and (max-height:880px)");
     // Ticket 33: Spalten 1,1 zu 1, Plitsch rechts oben, Knöpfe und Ziffern in der Leiste (nicht mehr im Raster)
-    expect(quer).toContain(".spiel-k{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);");
-    expect(quer).toContain(".spiel-k>.coach{grid-column:2;grid-row:3}");
+    expect(quer).toContain(".spiel-k,.spiel-s{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);"); // Ticket 36: .spiel-s am Ende der Liste
+    expect(quer).toContain(".spiel-k>.coach,.spiel-s>.coach{grid-column:2;grid-row:3}"); // Ticket 36: .spiel-s am Ende der Liste
     // Plitsch hat feste Mindesthöhe, damit Knöpfe und Ziffernblock nicht rutschen
-    expect(quer).toContain(".spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);");
+    expect(quer).toContain(".spiel-k>.coach,.spiel-s>.coach{margin-top:0;min-height:var(--coach-quer-min);"); // Ticket 36: .spiel-s am Ende der Liste
     expect(querStart).toBeLessThan(natelStart);
   });
   it("AK-18.17: Knopfzeile im Querformat fest: Werkzeug und «Hilfe» je halb breit, darunter «Prüfen» voll breit (Nachbesserung UX M2)", () => {

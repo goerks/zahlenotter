@@ -108,7 +108,8 @@ describe("AK-33.2 Knopfreihe je Spiel", () => {
     expect(play).toContain('<button class="btn alt" data-act="hint">${bulb} Hilfe${ZO.hilfeKosten(t) != null ? costBadge(ZO.hilfeKosten(t)) : ""}</button>');
   });
   it("AK-33.2: T-33.2.3 Prüfmodus: nur «Alles prüfen», keine Hilfe und kein Werkzeug", () => {
-    expect(chk).toContain(`leisteHtml('<button class="btn orange" data-act="checkAll">Alles prüfen</button>', leistenZustand())`);
+    // Ticket 36: drittes Argument mit den Tasten der aktiven Aufgabe (Otter-Sudoku: Zeichen; sonst null, Leiste bytegleich)
+    expect(chk).toContain(`leisteHtml('<button class="btn orange" data-act="checkAll">Alles prüfen</button>', leistenZustand(), pruefTasten())`);
     expect(chk).not.toContain('data-act="hint"');
     expect(chk).not.toContain("helpBtnHtml");
   });
@@ -220,8 +221,9 @@ describe("AK-33.7 Platz für den Inhalt", () => {
     expect(css).toContain("html.mit-leiste #app{padding-bottom:calc(var(--leiste-h) + var(--abstand-l))}");
     // Ticket 33, Befund B1: Otter-Uhr im eigenen Block ab 620 px
     const s = block(SEITLICH), u = block(SEITLICH_UHR);
-    expect(s).toContain("html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
-    expect(s).toContain("html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
+    // Ticket 36: Otter-Sudoku (.spiel-s) am Ende der Liste angehängt (Vorgabe Architekt, T-36.29.1)
+    expect(s).toContain("html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h,#app>.spiel-s) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
+    expect(s).toContain("html.mit-leiste:has(#app>.spiel-k,#app>.spiel-z,#app>.spiel-m,#app>.spiel-h,#app>.spiel-s){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
     expect(u).toContain("html.mit-leiste:has(#app>.spiel-u) #app{padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
     expect(u).toContain("html.mit-leiste:has(#app>.spiel-u){scroll-padding-bottom:calc(env(safe-area-inset-bottom) + var(--abstand-l))}");
     expect(css).toContain("html.mit-leiste .toast{bottom:calc(var(--leiste-h) + var(--abstand-m))}");
@@ -402,23 +404,26 @@ describe("AK-33.11 Querraster und Leiste im Querformat", () => {
     expect(css).toContain("@supports (height:100svh){:root{--sicht-h:100svh}}");
   });
   it("AK-33.11: T-33.11.3 und T-33.11.4 Raster: Bühne links über die volle Höhe, Plitsch rechts oben, keine .tools und .pad", () => {
-    expect(q).toContain(".spiel-k{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;");
-    expect(q).toContain(".spiel-z,.spiel-m,.spiel-h,.spiel-k{");
-    expect(q).toContain(".spiel-z>.stage,.spiel-m>.stage,.spiel-h>.stage,.spiel-k>.stage{grid-column:1;grid-row:3 / span 2}");
-    expect(q).toContain(".spiel-z>.coach,.spiel-m>.coach,.spiel-h>.coach,.spiel-k>.coach{grid-column:2;grid-row:3}");
+    expect(q).toContain(".spiel-k,.spiel-s{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto 1fr auto;"); // Ticket 36: .spiel-s am Ende der Liste
+    // Ticket 36: Otter-Sudoku (.spiel-s) am Ende der Liste angehängt (Vorgabe Architekt, T-36.29.1)
+    expect(q).toContain(".spiel-z,.spiel-m,.spiel-h,.spiel-k,.spiel-s{");
+    expect(q).toContain(".spiel-z>.stage,.spiel-m>.stage,.spiel-h>.stage,.spiel-k>.stage,.spiel-s>.stage{grid-column:1;grid-row:3 / span 2}");
+    expect(q).toContain(".spiel-z>.coach,.spiel-m>.coach,.spiel-h>.coach,.spiel-k>.coach,.spiel-s>.coach{grid-column:2;grid-row:3}");
     expect(q).toContain(".spiel-u .uhr-buehne{grid-column:1;grid-row:3 / span 3;");
     expect(q).toContain("grid-template-rows:auto auto auto auto 1fr auto;");
     expect(q).toContain(".spiel-u:has(.uhr-paar){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);");
     expect(q + s).not.toMatch(/>\.tools|>\.pad/);
   });
   it("AK-33.11: T-33.11.5 Code-Zeile: links bei der Leiste über die ganze Breite, rechts unter Plitsch bei «Leiste seitlich» (Uhr: links unter der Uhr)", () => {
-    expect(q).toContain(".spiel-z>.code-tag,.spiel-m>.code-tag,.spiel-h>.code-tag,.spiel-k>.code-tag,.spiel-u>.code-tag{grid-column:1}");
-    expect(s).toContain(".spiel-k>.code-tag,.spiel-z>.code-tag,.spiel-m>.code-tag,.spiel-h>.code-tag{grid-column:2;grid-row:4;align-self:start}");
+    // Ticket 36: Otter-Sudoku (.spiel-s) am Ende der Liste angehängt (Vorgabe Architekt, T-36.29.1)
+    expect(q).toContain(".spiel-z>.code-tag,.spiel-m>.code-tag,.spiel-h>.code-tag,.spiel-k>.code-tag,.spiel-u>.code-tag,.spiel-s>.code-tag{grid-column:1}");
+    expect(s).toContain(".spiel-k>.code-tag,.spiel-z>.code-tag,.spiel-m>.code-tag,.spiel-h>.code-tag,.spiel-s>.code-tag{grid-column:2;grid-row:4;align-self:start}");
     expect(s).toContain(".spiel-u>.code-tag{grid-column:1;grid-row:6;align-self:start}");
   });
   it("AK-33.11: T-33.11.6 Lage der Leiste über der rechten Spalte, aus denselben Tokens wie das Raster", () => {
     // Ticket 33, Befund B1: Uhr im eigenen Block, gleiche Regel
-    for (const sel of [".spiel-k>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste{", ".spiel-u>.leiste{"]) expect(s).toContain(sel + "--app-innen:calc(min(100%,var(--leiste-max)) - 2 * var(--app-rand-x));left:calc(50% + var(--app-innen) / 2 - var(--leiste-rechts) - var(--leiste-polster-x));right:calc(50% - var(--app-innen) / 2 - var(--leiste-polster-x))}");
+    // Ticket 36: Otter-Sudoku (.spiel-s) am Ende der Liste angehängt (Vorgabe Architekt, T-36.29.1)
+    for (const sel of [".spiel-k>.leiste,.spiel-z>.leiste,.spiel-m>.leiste,.spiel-h>.leiste,.spiel-s>.leiste{", ".spiel-u>.leiste{"]) expect(s).toContain(sel + "--app-innen:calc(min(100%,var(--leiste-max)) - 2 * var(--app-rand-x));left:calc(50% + var(--app-innen) / 2 - var(--leiste-rechts) - var(--leiste-polster-x));right:calc(50% - var(--app-innen) / 2 - var(--leiste-polster-x))}");
     expect(s).toContain("--leiste-rechts:calc((var(--app-innen) - var(--abstand-l)) / (1 + var(--spalten-quer)))");
     expect(s).toContain(".spiel-u>.leiste{--leiste-rechts:calc(var(--app-innen) - var(--abstand-l) - var(--uhr) - 2 * var(--uhr-polster))}");
     expect(s).toContain(".spiel-u:has(.uhr-paar)>.leiste{--leiste-rechts:calc((var(--app-innen) - var(--abstand-l)) / (1 + var(--spalten-paar)))}");
@@ -429,7 +434,7 @@ describe("AK-33.11 Querraster und Leiste im Querformat", () => {
   });
   it("AK-33.11: T-33.11.7 gleiche Zahlen in Token und Raster", () => {
     const zahl = (n: string) => new RegExp(`--${n}:([0-9.]+)`).exec(root)![1];
-    expect(q).toContain(`.spiel-k{display:grid;grid-template-columns:minmax(0,${zahl("spalten-quer")}fr) minmax(0,1fr)`);
+    expect(q).toContain(`.spiel-k,.spiel-s{display:grid;grid-template-columns:minmax(0,${zahl("spalten-quer")}fr) minmax(0,1fr)`); // Ticket 36: .spiel-s am Ende der Liste
     expect(q).toContain(`.spiel-u:has(.uhr-paar){grid-template-columns:minmax(0,${zahl("spalten-paar")}fr) minmax(0,1fr)`);
     const app = css.slice(css.indexOf("#app{"), css.indexOf("}", css.indexOf("#app{")));
     expect(app).toContain(`max-width:${/--leiste-max:(\d+px)/.exec(root)![1]}`);
@@ -456,7 +461,7 @@ describe("AK-33.12 Tastatur unverändert", () => {
       'if (S.copyFail) { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); act("copyClose", {}); } return; }',
       'if (/^[0-9]$/.test(e.key)) act("key", { d: e.key });',
       'else if (trennTaste(e.key)) { e.preventDefault(); trennen(); }',
-      'else if (e.key === "Backspace") act("back", {});',
+      'else if (e.key === "Backspace" || e.key === "Delete") act("back", {});', // Ticket 36: Entf wie die Rücktaste (AK-36.10)
       'else if (e.key === "ArrowRight" || e.key === "Tab") { e.preventDefault(); act("next", {}); }',
       'else if (e.key === "ArrowLeft") act("prev", {});',
       'if (!S.angebot) pfeilSenkrecht(e.key === "ArrowUp" ? "auf" : "ab");',
@@ -504,9 +509,9 @@ describe("AK-33.6 Nichts verdeckt: Otter-Uhr in niedrigen Querfenstern (Befund B
       '.spiel-u>.leiste .knoepfe>[data-act="check"]{min-width:0;', ".spiel-u>.code-tag{", "html.mit-leiste:has(#app>.spiel-u) #app{", "html.mit-leiste:has(#app>.spiel-u){"]) expect(u).toContain(teil);
     // gleiche Regeln wie im allgemeinen Block (kopiert, weil die Grenze der Höhe anders ist): Rumpf jeder geteilten Regel identisch
     const rumpf = (text: string, sel: string) => { const i = text.indexOf(sel); expect(i).toBeGreaterThan(-1); const a = text.indexOf("{", i); return text.slice(a, text.indexOf("}", a) + 1); };
-    for (const [sel, allg] of [[".spiel-u>.leiste{--app-innen", ".spiel-h>.leiste{--app-innen"], [".spiel-u>.leiste .leiste-in{", ".spiel-h>.leiste .leiste-in{"],
-      [".spiel-u>.leiste .knoepfe>.btn{", ".spiel-h>.leiste .knoepfe>.btn{"], ['.spiel-u>.leiste .knoepfe>[data-act="check"]{', '.spiel-h>.leiste .knoepfe>[data-act="check"]{'],
-      ["html.mit-leiste:has(#app>.spiel-u) #app{", "#app>.spiel-h) #app{"], ["html.mit-leiste:has(#app>.spiel-u){", "#app>.spiel-h){"]]) expect(rumpf(u, sel)).toBe(rumpf(s, allg));
+    for (const [sel, allg] of [[".spiel-u>.leiste{--app-innen", ".spiel-s>.leiste{--app-innen"], [".spiel-u>.leiste .leiste-in{", ".spiel-h>.leiste .leiste-in{"],
+      [".spiel-u>.leiste .knoepfe>.btn{", ".spiel-s>.leiste .knoepfe>.btn{"], ['.spiel-u>.leiste .knoepfe>[data-act="check"]{', '.spiel-s>.leiste .knoepfe>[data-act="check"]{'],
+      ["html.mit-leiste:has(#app>.spiel-u) #app{", "#app>.spiel-s) #app{"], ["html.mit-leiste:has(#app>.spiel-u){", "#app>.spiel-s){"]] /* Ticket 36: .spiel-s am Ende der Liste */) expect(rumpf(u, sel)).toBe(rumpf(s, allg));
     // nur die Uhr im Uhr-Block
     expect(u.replace(/spiel-u/g, "")).not.toMatch(/spiel-[kzmh]/);
     // die Grenze bleibt unter dem kleinsten iPad quer (1180 × 680), damit dort die Leiste rechts bleibt

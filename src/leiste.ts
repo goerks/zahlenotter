@@ -20,14 +20,25 @@ export const SYMBOLE = {
 /** Ziffernfolge wie bisher: 1 … 9, 0 (Entscheid von Michael, 9.12.2026). */
 export const ZIFFERN = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0] as const;
 
+/** Eigene Taste statt einer Ziffer (Ticket 36, Otter-Sudoku): Wert (wie die Ziffer, gleiche Aktion), Inhalt als HTML (zum Beispiel
+    SVG), Name zum Vorlesen; durch = durchgestrichen (Hilfe 2: das Zeichen gibt es hier schon), bleibt antippbar. */
+export interface Taste { wert: number; inhalt: string; name: string; durch?: boolean }
+
 /**
  * Die Leiste als HTML-Text. knoepfe ist der fertige HTML-Text der Knopfreihe (Werkzeug, Hilfe, Prüfen bzw. «Alles prüfen»)
  * und steht unverändert als letztes Kind in .knoepfe. Die Taste «Voriges Feld» ist immer im HTML; am iPhone hoch blendet
- * sie das CSS aus.
+ * sie das CSS aus. Ticket 36: tasten (freiwillig) ersetzt die Ziffern 1 … 9, 0 durch eigene Tasten; die Leiste bekommt dann die
+ * Klasse zeichen-N (N = Zahl der Tasten), das CSS setzt die Reihen. Ohne tasten entsteht genau das HTML wie vorher.
  */
-export function leisteHtml(knoepfe: string, z: LeistenZustand): string {
-  let h = `<div class="leiste${z.ruhig ? " ruhig" : ""}" role="group" aria-label="Tasten zum Antworten"${z.gesperrt ? " inert" : ""}><div class="leiste-in">`;
-  for (const d of ZIFFERN) h += `<button class="taste" data-act="key" data-d="${d}">${d}</button>`;
+export function leisteHtml(knoepfe: string, z: LeistenZustand, tasten?: readonly Taste[] | null): string {
+  const art = tasten && tasten.length ? ` zeichen-${tasten.length}` : "";
+  let h = `<div class="leiste${art}${z.ruhig ? " ruhig" : ""}" role="group" aria-label="Tasten zum Antworten"${z.gesperrt ? " inert" : ""}><div class="leiste-in">`;
+  if (tasten && tasten.length) {
+    for (const k of tasten) {
+      h += `<button class="taste zeichen${k.durch ? " durch" : ""}" data-act="key" data-d="${k.wert}" aria-label="${k.name}${k.durch ? ", gibt es hier schon" : ""}">`;
+      h += `<span class="taste-ziffer" aria-hidden="true">${k.wert}</span>${k.inhalt}</button>`;
+    }
+  } else for (const d of ZIFFERN) h += `<button class="taste" data-act="key" data-d="${d}">${d}</button>`;
   h += `<button class="taste aktion loeschen" data-act="back" aria-label="Löschen">${SYMBOLE.loeschen}</button>`;
   h += `<button class="taste aktion zurueck" data-act="prev" aria-label="Voriges Feld">${SYMBOLE.zurueck}</button>`;
   h += `<button class="taste aktion vor" data-act="next" aria-label="Nächstes Feld">${SYMBOLE.vor}</button>`;
