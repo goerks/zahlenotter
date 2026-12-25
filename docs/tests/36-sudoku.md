@@ -353,3 +353,7 @@ Keine offene. Frage 1 (Hilfe 2) ist entschieden: einmal je Aufgabe (24.12.).
 ## Nach dem Bau (24. Dezember 2026, Stand 18be804)
 
 Ergebnisse im Ticketkommentar «Tester: Prüfbericht». Feste Codes der Browserprüfung: `S1A-K7P2Q`, `S1B-K7P2Q`, `S1-K7P2Q`, `S2A-K7P2Q`, `S2B-K7P2Q`, `S2-K7P2Q`, `S2D-K7P2Q`, `S3A-K7P2Q`, `S3B-K7P2Q`, `S3-K7P2Q`. Zwei Lücken in den Testfällen, die beim Prüfen auffielen: T-36.20.4 prüft nur die CSS-Texte, nicht ob die Ziffer am Desktop wirklich sichtbar ist (Reihenfolge der Regeln); B-36.16 muss das 3×3-Blatt (1a) ausdrücklich drucken, weil «Papierblatt» nur die Standard-Stationen 1c, 2c, 3c anbietet.
+
+## Nachprüfung (25. Dezember 2026, Stand 25e0a8b)
+
+Ergebnisse im Ticketkommentar «Tester: Nachprüfung». Die zwei Lücken oben sind geschlossen: T-36.20.4 rechnet die Kaskade für `.taste-ziffer` nach (mit und ohne Maus), T-36.27.7 prüft die engeren Druckabstände nur für das 3×3-Blatt. Browserprüfung B-36.16 druckt alle 10 Stationen per Code (`S1A` bis `S3`, Seeds `K7P2Q` und `ZZZZZ`), mit und ohne Lösung, je 1 Seite A4.
