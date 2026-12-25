@@ -241,6 +241,9 @@ img,svg{-webkit-user-drag:none}
 button.cell{min-height:48px}
 .pill:active{transform:translateY(2px)}
 button.cell.blank:active{background:var(--orange-l)}
+/* Otter-Sudoku (Ticket 36): die kleine Ziffer auf den Zeichentasten ist sonst ausgeblendet. Diese Regel steht bewusst vor dem
+   Block für die Maus unten, der sie am Desktop einblendet; bei gleicher Spezifität gewinnt die spätere (AK-36.20) */
+.taste-ziffer{display:none}
 @media (hover:hover){
   /* Otter-Sudoku (Ticket 36): am Desktop (Maus) steht klein die Ziffer der Taste oben links */
   .taste-ziffer{display:block;position:absolute;top:var(--abstand-xs);left:var(--abstand-s);font-size:var(--leiste-schild-schrift);font-weight:800;color:var(--muted);line-height:1}
@@ -685,7 +688,6 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
 .taste.zeichen .sd-z{width:calc(var(--taste-symbol) * 1.3);height:calc(var(--taste-symbol) * 1.3)}
 .taste.zeichen.durch>*{opacity:var(--sd-durch-deckkraft)}
 .taste.zeichen.durch:after{content:"";position:absolute;left:18%;right:18%;top:50%;border-top:var(--sd-durch-strich) solid var(--ink);transform:rotate(-35deg);border-radius:var(--sd-durch-strich)}
-.taste-ziffer{display:none}
 /* Papierblatt: immer Formen, schwarz umrandet und hell gefüllt; feine Linien, dicke Kästchengrenzen und Rand; Lösung blau */
 .sheet .tasks.s{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--blatt-luecke) var(--abstand-l)}
 .sheet .tasks.s>div{display:flex;gap:var(--abstand-s);align-items:flex-start}
@@ -998,6 +1000,11 @@ table.fe th,table.fe td{padding:6px 8px;border-bottom:1px solid var(--line);text
   /* Otter-Sudoku (Ticket 36): zwei 6×6-Gitter zu 15 mm stehen untereinander; damit das Blatt auf einer Seite bleibt, weniger Abstand */
   .sheet .sd-zeichenzeile{margin-bottom:0}
   .sheet .tasks.s{row-gap:var(--abstand-xs)}
+  /* 3×3 (Station 1a, 6 Gitter zu 20 mm in drei Reihen): weniger Abstand über der Anleitung und über dem Fuss, damit das Blatt
+     auf einer A4-Seite bleibt (Nachbesserung AK-36.27); die anderen Blätter bleiben gleich */
+  .sheet:has(.sd-blatt.sd-n3) header{margin-bottom:var(--abstand-xs)}
+  .sheet:has(.sd-blatt.sd-n3) .instr{margin-top:var(--abstand-xs)}
+  .sheet:has(.sd-blatt.sd-n3) footer{margin-top:var(--abstand-s)}
   .sheet .puzzle{--pz:13mm;--pz-gap:1.2mm}
   .sheet .tasks.h{gap:3mm 6mm}
   .sheet footer svg{width:30mm;height:30mm}

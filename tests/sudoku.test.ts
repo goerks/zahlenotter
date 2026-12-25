@@ -1154,11 +1154,34 @@ describe("AK-36.20 Leiste mit 3, 4 oder 6 Zeichen", () => {
     const sh = ZO.makeSheet("S1-K7P2Q")!;
     expect(SV.tasten(sh.tasks[0]).map((x) => x.name)).toEqual(["Kreis", "Dreieck", "Quadrat", "Kreuz"]);
   });
-  it("AK-36.20: T-36.20.4 kleine Ziffer nur bei hover:hover", () => {
+  it("AK-36.20: T-36.20.4 kleine Ziffer nur bei hover:hover (Kaskade nachgerechnet, Reihenfolge zählt)", () => {
     expect(leisteHtml("", { gesperrt: false, ruhig: false }, SV.tasten(task("1a", "K7P2Q")))).toContain('<span class="taste-ziffer" aria-hidden="true">1</span>');
-    expect(sdBlock).toContain(".taste-ziffer{display:none}");
-    const hover = css.slice(css.indexOf("@media (hover:hover){"), css.indexOf("}", css.indexOf(".taste-ziffer{display:block")) + 1);
-    expect(hover).toContain(".taste-ziffer{display:block;");
+    // Alle Regeln für .taste-ziffer in Dateireihenfolge mit ihrer Media-Query sammeln; bei gleicher Spezifität gewinnt die letzte, die zutrifft
+    const ohneKommentar = css.replace(/\/\*.*?\*\//g, "");
+    const regeln: { media: string; display: string }[] = [];
+    const stapel: string[] = [];
+    let kopf = "";
+    for (const ch of ohneKommentar) {
+      if (ch === "{") { stapel.push(kopf.trim()); kopf = ""; }
+      else if (ch === "}") {
+        const sel = stapel.pop() ?? "";
+        const d = /(?:^|;)\s*display:\s*([a-z-]+)/.exec(kopf);
+        if (d && sel.split(",").some((x) => x.trim() === ".taste-ziffer")) regeln.push({ media: stapel.filter((m) => m.startsWith("@media")).join(" "), display: d[1] });
+        kopf = "";
+      } else kopf += ch;
+    }
+    expect(regeln.length).toBeGreaterThanOrEqual(2);
+    const wirksam = (hover: boolean) => {
+      let display = "inline";
+      for (const r of regeln) {
+        const passt = r.media === "" || (r.media === "@media (hover:hover)" ? hover : r.media === "@media (hover:none)" ? !hover : (() => { throw new Error("unerwartete Media-Query: " + r.media); })());
+        if (passt) display = r.display;
+      }
+      return display;
+    };
+    expect(wirksam(true)).toBe("block"); // Desktop mit Maus: Ziffer sichtbar
+    expect(wirksam(false)).toBe("none"); // iPad und iPhone ohne Maus: keine Ziffer
+    expect(css.indexOf(".taste-ziffer{display:none}")).toBeLessThan(css.lastIndexOf(".taste-ziffer{display:block;"));
   });
   it("AK-36.20: T-36.20.5 andere Spiele bytegleich (siehe T-36.8.4); ohne Tasten keine Klasse zeichen", () => {
     expect(leisteHtml("", { gesperrt: false, ruhig: false })).not.toContain("zeichen");
@@ -1200,7 +1223,7 @@ describe("AK-36.21 Gelöst, Einheit, Aufstieg, Flussfahrt", () => {
   it("AK-36.21: T-36.21.5 Startsätze wörtlich (Variante A)", () => {
     const START: Record<string, string> = {
       "1a": "In jeder Zeile fehlt ein Zeichen. Welches?", "1b": "Jetzt sind es 4 Zeichen. Schau in jede Zeile und jede Spalte.", "1c": "Schau Zeile und Spalte zusammen an. Dann weisst du es.",
-      "2a": "Jetzt mit Zahlen. Die Regel bleibt gleich.", "2b": "Mehr Lücken! Fang dort an, wo schon viele Zahlen stehen.", "2c": "Neu: die dicken Linien. Auch im Kästchen steht jede Zahl einmal.",
+      "2a": "Jetzt mit Zahlen. Die Regel bleibt gleich.", "2b": "Mehr Lücken! Die Regel bleibt gleich.", "2c": "Neu: die dicken Linien. Auch im Kästchen steht jede Zahl einmal.",
       "2d": "Nur wenige Zahlen sind da. Du schaffst das!", "3a": "Jetzt bis 6. Fang dort an, wo fast alles voll ist.", "3b": "Neu: Wo kann eine Zahl noch hin? Manchmal passt sie nur an einen Platz.", "3c": "Ein grosses Rätsel. Nimm dir Zeit.",
     };
     for (const s of ST) {
@@ -1413,8 +1436,18 @@ describe("AK-36.27 Papierblatt", () => {
     expect(css).toContain(".sheet .sd-blatt .cell.kr{border-right-width:var(--blatt-sd-dick)}");
     expect(css).toContain(".sd-blatt .sol{color:var(--blatt-loesung);display:contents}");
   });
+  it("AK-36.27: T-36.27.7 Blatt 1a (3×3, 6 Gitter) eine A4-Seite: engere Abstände nur im Druck und nur beim 3×3-Blatt (Nachbesserung)", () => {
+    const druck = css.slice(css.indexOf("@media print{"));
+    for (const r of [".sheet:has(.sd-blatt.sd-n3) header{margin-bottom:var(--abstand-xs)}", ".sheet:has(.sd-blatt.sd-n3) .instr{margin-top:var(--abstand-xs)}", ".sheet:has(.sd-blatt.sd-n3) footer{margin-top:var(--abstand-s)}"]) {
+      expect(druck).toContain(r);
+      expect(css.indexOf(r)).toBe(css.lastIndexOf(r)); // nur einmal, nur im Druck
+    }
+    // das Feld bleibt 20 mm, es wird nichts verkleinert
+    expect(root).toContain("--blatt-sd-3:20mm;");
+    expect(ZO.makeSheet("S1A-K7P2Q")!.tasks.length).toBe(6);
+  });
   it("AK-36.27: T-36.27.6 Bildschirm Papierblatt: Wahl über ANSICHT, genSheet unverändert", () => {
-    expect(ANSICHT.S!.blattWahl).toBe("Otter-Sudoku (2 bis 6 Gitter)");
+    expect(ANSICHT.S!.blattWahl).toBe("Otter-Sudoku (2 oder 4 Gitter)");
     expect(ui).toContain('case "genSheet": S.sheet = ZO.makeSheet(ZO.makeCode(S.sheetType, S.sheetLevel)); S.showSol = false; S.printNote = ""; break;');
   });
 });
