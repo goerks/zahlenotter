@@ -686,7 +686,7 @@ describe("AK-31.11 Sätze nach «falsch»", () => {
     expect(ZU.satz(t, "summe")).toContain("bis 30.");
   });
   it("AK-31.11: Fehlerarten im Speicher bleiben die vier bekannten (T-31.11.8)", () => {
-    expect(Object.keys(Store.emptyStats().errors)).toEqual(["zehner", "knapp", "dreher", "andere"]);
+    expect(Object.keys(Store.emptyStats().errors)).toEqual(["zehner", "knapp", "dreher", "andere", "doppelt"]); // Ticket 36: Fehlerart «doppelt» dazu
     const t = q0({ 2: 14 });
     expect(t.errLog).toEqual([ZO.classifyError(14, 1)]);
     for (let a = 1; a < 120; a++) for (let s = 1; s < 120; s++) expect(ZM.fehlerEinteilung(a, s)).toBe(ZO.classifyError(a, s));
@@ -1040,17 +1040,19 @@ describe("AK-31.18 Einheit, Aufstieg, Angebot", () => {
 describe("AK-31.19 Startseite", () => {
   it("AK-31.19: sechste Karte Zauberquadrat, seit 5, Artikel «das»; neuester Stand 5 (T-31.19.1)", () => {
     expect(SPIELE[5]).toMatchObject({ id: "Z", name: "Zauberquadrat", satz: "Jede Linie gibt gleich viel.", pfad: true, seit: 5, artikel: "das" });
-    expect(NEUESTER_STAND).toBe(5);
+    expect(NEUESTER_STAND).toBe(6); // Ticket 36: Otter-Sudoku mit Stand 6
     expect(PFAD_SPIELE).toContain("Z");
     expect(spielName("Z")).toBe("Zauberquadrat");
   });
   it("AK-31.19: Satz «Neu» (T-31.19.2)", () => {
-    expect(neuSatz(4)).toBe("Neu: das Zauberquadrat!");
-    expect(neuSatz(3)).toBe("Neu: die Otter-Uhr und das Zauberquadrat!");
-    expect(neuSatz(5)).toBe("");
+    // Ticket 36: Register bis zum Zauberquadrat (danach kam das Otter-Sudoku mit Stand 6)
+    const bisZ = SPIELE.slice(0, 6);
+    expect(neuSatz(4, bisZ)).toBe("Neu: das Zauberquadrat!");
+    expect(neuSatz(3, bisZ)).toBe("Neu: die Otter-Uhr und das Zauberquadrat!");
+    expect(neuSatz(5, bisZ)).toBe("");
   });
   it("AK-31.19: neues Kind ohne Satz (T-31.19.3)", () => {
-    expect(Store.emptyState().hinweise.spiele).toBe(5);
+    expect(Store.emptyState().hinweise.spiele).toBe(6); // Ticket 36
     expect(ui).toContain("S.hinweise.spiele = NEUESTER_STAND; save();");
   });
   it("AK-31.19: Kartenbild nur mit den erlaubten Klassen, Schmuck (T-31.19.4)", () => {
@@ -1099,7 +1101,7 @@ describe("AK-31.21 Speicher", () => {
     const roh = JSON.parse(V3_U);
     // Ticket 38: im Block «fluss» wird «kindTempo» (Wahl des Kindes) leer ergänzt, sonst gleich (AK-38.14, T-38.14.8)
     for (const k of ["M", "R", "H", "K", "U", "fluss", "fish", "futter", "adaptive", "hinweise", "baseUrl"]) expect(st[k as keyof Store.State], k).toEqual(k === "fluss" ? { ...roh.fluss, kindTempo: "" } : roh[k]);
-    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, Z: 0 } });
+    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, Z: 0, S: 0 }, errors: { ...roh.stats.errors, doppelt: 0 } }); // Ticket 36: S und «doppelt» leer ergänzt
     expect(st.Z).toEqual(Store.emptyGame("Z"));
   });
   it("AK-31.21: v3 ohne H/K/U/Z, v2 und v1 laden wie bisher plus Z; migrateV1 setzt nur M und R (T-31.21.3)", () => {
@@ -1220,7 +1222,7 @@ describe("AK-31.23 bis AK-31.25 Darstellung, Kind-Sicht, Bestehendes", () => {
     expect(block).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
     expect(block).not.toContain("--orange");
     const quer = css.slice(css.indexOf("@media (orientation:landscape) and (min-width:900px) and (max-height:1000px){"), css.indexOf("@media (max-width:600px){"));
-    expect(quer).toContain(".spiel-z>.coach,.spiel-u>.coach,.spiel-k>.coach{");
+    expect(quer).toContain(".spiel-z>.coach,.spiel-u>.coach,.spiel-k>.coach,.spiel-s>.coach{"); // Ticket 36: .spiel-s am Ende der Liste
     expect(css.slice(css.indexOf("@media (max-width:600px){"))).toContain("--zq-feld:72px");
   });
   it("AK-31.23: Prüfmodus: Quadrat als eigene Ebene, klebender Ziffernblock mit Ebene als Token über den Brettern (Nachbesserung)", () => {

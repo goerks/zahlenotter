@@ -846,7 +846,7 @@ describe("AK-19.15 Speicher", () => {
     const e = Store.emptyState();
     expect(e.U).toEqual({ station: "1a", geschafft: [], results: [] });
     expect(e.stats.solved.U).toBe(0);
-    expect(e.hinweise.spiele).toBe(5); // Ticket 31: Zauberquadrat mit Stand 5
+    expect(e.hinweise.spiele).toBe(6); // Ticket 31: Zauberquadrat mit Stand 5, Ticket 36: Otter-Sudoku mit Stand 6
     expect(e.version).toBe(3);
   });
   it("AK-19.15: v3-Stand mit K ohne U lädt ohne Verlust, U wird leer ergänzt (T-19.15.2)", () => {
@@ -854,7 +854,7 @@ describe("AK-19.15 Speicher", () => {
     const roh = JSON.parse(V3_K);
     // Ticket 38: im Block «fluss» wird «kindTempo» (Wahl des Kindes) leer ergänzt, sonst gleich (AK-38.14, T-38.14.8)
     for (const k of ["M", "R", "H", "K", "fluss", "fish", "futter", "adaptive", "hinweise"]) expect(st[k as keyof Store.State], k).toEqual(k === "fluss" ? { ...roh.fluss, kindTempo: "" } : roh[k]);
-    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, U: 0, Z: 0 } });
+    expect(st.stats).toEqual({ ...roh.stats, solved: { ...roh.stats.solved, U: 0, Z: 0, S: 0 }, errors: { ...roh.stats.errors, doppelt: 0 } }); // Ticket 36: S und «doppelt» leer ergänzt
     expect(st.U).toEqual(Store.emptyGame("U"));
   });
   it("AK-19.15: v3 ohne H, K und U, v2 und v1 laden wie bisher, dazu U leer; alte Schlüssel unverändert (T-19.15.3)", () => {
@@ -909,11 +909,11 @@ describe("AK-19.15 Speicher", () => {
 
 describe("AK-19.16 Startseite und Satz «Neu»", () => {
   it("AK-19.16: Otter-Uhr an fünfter Stelle, Artikel «die», seit 4, mit Pfad; neuester Stand 4 (T-19.16.1)", () => {
-    expect(SPIELE.map((s) => s.name)).toEqual(["Mustermauer", "Reihenpfad", "Hunderter-Puzzle", "Otter-Kiosk", "Otter-Uhr", "Zauberquadrat"]); // Ticket 31
+    expect(SPIELE.map((s) => s.name)).toEqual(["Mustermauer", "Reihenpfad", "Hunderter-Puzzle", "Otter-Kiosk", "Otter-Uhr", "Zauberquadrat", "Otter-Sudoku"]); // Ticket 31, Ticket 36
     expect(SPIELE[4]).toMatchObject({ id: "U", name: "Otter-Uhr", pfad: true, seit: 4, artikel: "die" });
-    expect(NEUESTER_STAND).toBe(5);
-    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U", "Z"]);
-    expect(ZO.TYPEN).toEqual(["M", "R", "H", "K", "U", "Z"]);
+    expect(NEUESTER_STAND).toBe(6); // Ticket 36
+    expect(PFAD_SPIELE).toEqual(["M", "R", "H", "K", "U", "Z", "S"]); // Ticket 36
+    expect(ZO.TYPEN).toEqual(["M", "R", "H", "K", "U", "Z", "S"]); // Ticket 36
     expect(spielName("U")).toBe("Otter-Uhr");
   });
   it("AK-19.16: Satz «Neu» je nach bekanntem Stand (T-19.16.2)", () => {
@@ -1092,7 +1092,7 @@ describe("AK-19.20 Darstellung (Stilregeln; gemessen im Browser in der Sitzung)"
     expect(css.slice(0, natelStart)).not.toContain("46vw");
   });
   it("AK-19.20: Querformat: Regeln für Plitsch und Ziffernblock vom Kiosk mitbenutzt (Selektor ergänzt, nicht kopiert)", () => {
-    expect(css).toContain(".spiel-u>.coach,.spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);");
+    expect(css).toContain(".spiel-u>.coach,.spiel-k>.coach,.spiel-s>.coach{margin-top:0;min-height:var(--coach-quer-min);"); // Ticket 36: .spiel-s am Ende der Liste
     // Ticket 33: Knöpfe und Ziffern stehen in der Leiste; ihre Lage über der rechten Spalte teilen Uhr und Kiosk
     expect(css).not.toContain(".spiel-u>.pad");
     // Ticket 33, Befund B1: die Uhr hat die Leiste erst ab 620 px Höhe rechts (eigener Block, gleiche Regeln; AK-33.6 prüft die Gleichheit)
@@ -1104,7 +1104,7 @@ describe("AK-19.20 Darstellung (Stilregeln; gemessen im Browser in der Sitzung)"
     const querStart = css.indexOf("@media (orientation:landscape) and (min-width:900px) and (max-height:1000px){");
     const quer = css.slice(querStart, natelStart);
     expect(css).toContain("--coach-quer-min:152px;");
-    expect(quer).toContain(".spiel-u>.coach,.spiel-k>.coach{margin-top:0;min-height:var(--coach-quer-min);");
+    expect(quer).toContain(".spiel-u>.coach,.spiel-k>.coach,.spiel-s>.coach{margin-top:0;min-height:var(--coach-quer-min);"); // Ticket 36: .spiel-s am Ende der Liste
     expect(css).not.toContain("--uhr-coach-min");
     expect(quer).toContain(".spiel-u{display:grid;");
   });

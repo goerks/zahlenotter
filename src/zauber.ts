@@ -281,7 +281,8 @@ export function zauberBefund(t: Task, standard: (ans: number, sol: number) => Er
   });
   if (v === S || summeZweier) return { key: "summe", feld: u };
   const art = standard(v, t.sol[u]);
-  return { key: art === "andere" ? "sonst" : art, feld: u };
+  // «doppelt» (Ticket 36) liefert classifyError nie; die Abfrage ist nur für den Typ da, das Verhalten bleibt gleich
+  return { key: art === "andere" || art === "doppelt" ? "sonst" : art, feld: u };
 }
 
 /** Gleiche Einteilung wie classifyError in logic.ts (hier ohne Import, damit zauber.ts aus logic.ts nur Typen holt;

@@ -15,10 +15,15 @@
    Ticket 38: `fluss.kindTempo` (die letzte Wahl des Kindes vor «Los») kommt ebenso additiv dazu (Version 3, kein neuer Schlüssel);
    fehlt es oder ist es ungültig, ist es leer («noch nie gewählt»). `fluss.tempo` behält seine Werte und bedeutet seither «höchstes
    Tier, das die Eltern erlauben»; es wird nicht umgeschrieben, nur neu gelesen (`hoechstTier`). Gleiche bekannte Grenze: Eine ältere
-   App verwirft beim Speichern `kindTempo` (nur die Vorwahl). Zusammenstösse, Stufen, Zeiten und Seeds werden nie gespeichert. */
+   App verwirft beim Speichern `kindTempo` (nur die Vorwahl). Zusammenstösse, Stufen, Zeiten und Seeds werden nie gespeichert.
+   Ticket 36: das Otter-Sudoku (S), die Fehlerart `doppelt` (in `stats.errors` und `results[].errs`) und die Zeichenwahl des Kindes
+   (`anzeige`, zum Beispiel { "S": "otter" }) kommen ebenso additiv dazu (Version 3, kein neuer Schlüssel, keine Migration). Fehlt
+   S, beginnt es bei 1a; fehlt `doppelt`, gilt 0; fehlt `anzeige` oder ist ein Wert unbekannt, gilt der erste Wert aus `anzeigen` im
+   Register (Formen). Gleiche bekannte Grenze: Eine ältere App verwirft beim Speichern S, `anzeige` und die Zahlen `doppelt`.
+   Vom Gitter (Lösung, Eingaben, Hilfen) wird nichts gespeichert. */
 import type { ErrorKind, Level, TaskType } from "./logic";
 import { STATIONS, TYPEN, standardStation, stationIndex } from "./logic";
-import { NEUESTER_STAND } from "./spiele";
+import { NEUESTER_STAND, SPIELE } from "./spiele";
 import type { Result } from "./progress";
 
 export const KEY_V3 = "zahlenotter.v3";
@@ -56,6 +61,8 @@ export interface StateV2 {
   U: GameProgress;
   /** Zauberquadrat (Ticket 31); in älteren Ständen fehlt es und wird leer ergänzt (Station 2a) */
   Z: GameProgress;
+  /** Otter-Sudoku (Ticket 36); in älteren Ständen fehlt es und wird leer ergänzt (Station 1a) */
+  S: GameProgress;
 }
 /** Tier der Flussfahrt (Ticket 38; früher «Tempo»): Schildkröte = `gemuetlich`, Otter = `normal`, Fisch = `flott`, langsam nach schnell. */
 export type Tempo = "gemuetlich" | "normal" | "flott";
@@ -102,15 +109,20 @@ export interface State extends Omit<StateV2, "version"> {
   /** Muschelsuche (Ticket 39); in älteren Ständen fehlt sie und wird leer ergänzt */
   muschel: Muschel;
   hinweise: Hinweise;
+  /** Darstellung, die das Kind je Spiel gewählt hat (Ticket 36, Otter-Sudoku: "formen" oder "otter"); fehlt = erster Wert aus
+      `anzeigen` im Register. Wird beim Zurücksetzen leer. */
+  anzeige: Anzeige;
 }
+/** Zeichenwahl je Spiel (Ticket 36): nur Spiele mit `anzeigen` im Register, nur deren Werte */
+export type Anzeige = Record<string, string>;
 export interface StorageLike { getItem(key: string): string | null; setItem(key: string, value: string): void }
 
-const KINDS: ErrorKind[] = ["zehner", "knapp", "dreher", "andere"];
+const KINDS: ErrorKind[] = ["zehner", "knapp", "dreher", "andere", "doppelt"];
 const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.floor(v) : d);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 const proTyp = <T>(f: (t: TaskType) => T): Record<TaskType, T> => Object.fromEntries(TYPEN.map((t) => [t, f(t)])) as Record<TaskType, T>;
-export const emptyStats = (): Stats => ({ solved: proTyp(() => 0), errors: { zehner: 0, knapp: 0, dreher: 0, andere: 0 }, hints: 0 });
+export const emptyStats = (): Stats => ({ solved: proTyp(() => 0), errors: { zehner: 0, knapp: 0, dreher: 0, andere: 0, doppelt: 0 }, hints: 0 });
 export const emptyGame = (type: TaskType): GameProgress => ({ station: STATIONS[type][0].id, geschafft: [], results: [] });
 export const emptyFluss = (tempo: Tempo | "" = ""): Fluss => ({ fahrten: 0, frueh: 0, gegessen: 0, entdeckt: 0, gezaehlt: 0, gezaehltRichtig: 0, offen: "", tempo, kindTempo: "" });
 export const emptyMuschel = (): Muschel => ({ spiele: 0, frueh: 0, gegessen: 0 });
@@ -194,7 +206,7 @@ const storageOrNull = (): StorageLike | null => {
     gesammelten Fischen (Entscheid von Michael, 27. November 2026), keine Fahrt ist offen. */
 export function migrateV2(v2: StateV2): State {
   const { version: _v, ...rest } = v2;
-  return { ...rest, version: 3, futter: v2.fish, fluss: emptyFluss(), muschel: emptyMuschel(), hinweise: emptyHinweise() };
+  return { ...rest, version: 3, futter: v2.fish, fluss: emptyFluss(), muschel: emptyMuschel(), hinweise: emptyHinweise(), anzeige: {} };
 }
 
 function cleanFluss(raw: unknown): Fluss {
@@ -218,6 +230,27 @@ export function cleanMuschel(raw: unknown): Muschel {
   m.spiele = zaehler(raw.spiele); m.frueh = Math.min(zaehler(raw.frueh), m.spiele); m.gegessen = zaehler(raw.gegessen);
   return m;
 }
+/** Erlaubte Werte der Zeichenwahl je Spiel aus dem Register (Feld `anzeigen`) */
+const anzeigenVon = (typ: string): readonly string[] => SPIELE.find((s) => s.id === typ)?.anzeigen ?? [];
+/** Ticket 36: Zeichenwahl bereinigen; unbekannte Spiele und Werte fallen weg, kaputt ergibt leer */
+export function cleanAnzeige(raw: unknown): Anzeige {
+  const a: Anzeige = {};
+  if (!isObj(raw)) return a;
+  for (const [typ, wert] of Object.entries(raw)) if (typeof wert === "string" && anzeigenVon(typ).includes(wert)) a[typ] = wert;
+  return a;
+}
+/** Ticket 36: die Darstellung eines Spiels: die Wahl des Kindes, sonst der erste Wert aus `anzeigen` (Formen); ohne Wahl im
+    Register leer. Wirft nie. */
+export function anzeigeVon(stand: { anzeige?: unknown }, typ: string): string {
+  const erlaubt = anzeigenVon(typ);
+  const w = isObj(stand.anzeige) ? stand.anzeige[typ] : undefined;
+  return typeof w === "string" && erlaubt.includes(w) ? w : erlaubt[0] ?? "";
+}
+/** Ticket 36: einziger Weg, die Zeichenwahl zu schreiben; ein unbekannter Wert ändert nichts */
+export function anzeigeWaehlen<T extends { anzeige: Anzeige }>(stand: T, typ: string, wert: unknown): T {
+  if (typeof wert !== "string" || !anzeigenVon(typ).includes(wert)) return { ...stand, anzeige: { ...stand.anzeige } };
+  return { ...stand, anzeige: { ...stand.anzeige, [typ]: wert } };
+}
 function cleanHinweise(raw: unknown): Hinweise {
   const h = emptyHinweise();
   if (!isObj(raw)) return h;
@@ -236,6 +269,7 @@ export function validateV3(raw: unknown): State | null {
   st.fluss = cleanFluss(raw.fluss);
   st.muschel = cleanMuschel(raw.muschel);
   st.hinweise = cleanHinweise(raw.hinweise);
+  st.anzeige = cleanAnzeige(raw.anzeige);
   return st;
 }
 
@@ -350,18 +384,21 @@ export function tierVorwahl(kindTempo: unknown, hoechst: unknown, wenigerBewegun
 export interface UiZustand {
   adaptive: boolean; fish: number; futter: number; stats: Stats; baseUrl: string;
   game: Record<TaskType, GameProgress>; fluss: Fluss; muschel: Muschel; hinweise: Hinweise;
+  /** Ticket 36: Zeichenwahl des Kindes; fehlt = leer (Formen) */
+  anzeige?: Anzeige;
 }
 /** Baut den Speicherstand (Version 3) aus dem Zustand der Oberfläche. Einziger Weg zum Speichern. */
 export function zustandAus(S: UiZustand): State {
   return {
     version: 3, adaptive: S.adaptive, fish: S.fish, futter: S.futter, stats: S.stats, baseUrl: S.baseUrl,
-    ...proTyp((t) => S.game[t]), fluss: { ...S.fluss }, muschel: { ...S.muschel }, hinweise: { ...S.hinweise },
+    ...proTyp((t) => S.game[t]), fluss: { ...S.fluss }, muschel: { ...S.muschel }, hinweise: { ...S.hinweise }, anzeige: cleanAnzeige(S.anzeige),
   };
 }
 
 /** Elternseite «Fortschritt zurücksetzen»: Fortschritt, Korb, Fahrten, Suchen (Ticket 39) und Merker auf Anfang.
     Das Tempo ist eine Einstellung der Eltern und bleibt, ebenso «Automatisch weiterkommen» und die Adresse. Die Wahl des Kindes
-    (`kindTempo`) wird leer (Ticket 38, Entscheid von Michael 20.12.2026). */
+    (`kindTempo`) wird leer (Ticket 38, Entscheid von Michael 20.12.2026), ebenso die Zeichenwahl `anzeige` (zurück auf Formen;
+    Ticket 36, Entscheid von Michael 24.12.2026; emptyState hat sie leer). */
 export function zuruecksetzen(st: State): State {
   const e = emptyState();
   return { ...e, adaptive: st.adaptive, baseUrl: st.baseUrl, fluss: emptyFluss(st.fluss.tempo) };

@@ -17,7 +17,7 @@ describe("AK-1.1 Speicherformat Version 2 und Migration", () => {
     expect(s.M.station).toBe("2c");
     expect(s.R.station).toBe("1c");
     expect(s.fish).toBe(12);
-    expect(s.stats).toEqual({ solved: { M: 14, R: 9, H: 0, K: 0, U: 0, Z: 0 }, errors: { zehner: 5, knapp: 1, dreher: 0, andere: 2 }, hints: 6 });
+    expect(s.stats).toEqual({ solved: { M: 14, R: 9, H: 0, K: 0, U: 0, Z: 0, S: 0 }, errors: { zehner: 5, knapp: 1, dreher: 0, andere: 2, doppelt: 0 }, hints: 6 }); // Ticket 36: S und «doppelt» leer ergänzt
     expect(s.baseUrl).toBe("https://goerks.github.io/zahlenotter/");
     expect(s.adaptive).toBe(true);
     expect(s.M.geschafft).toEqual([]);
@@ -142,7 +142,8 @@ describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
     const s = load(mem({ [KEY_V2]: v2() }));
     expect(s.version).toBe(3);
     // Ticket 39: der Block «muschel» gehört wie Korb und Fahrt nur zu Version 3 (additiv, AK-39.9)
-    const { version: _a, futter: _f, fluss: _l, muschel: _m, hinweise: _h, ...rest } = s;
+    // Ticket 36: ebenso die Zeichenwahl «anzeige» (nur Version 3, additiv, AK-36.25)
+    const { version: _a, futter: _f, fluss: _l, muschel: _m, hinweise: _h, anzeige: _z, ...rest } = s;
     const { version: _b, ...restAlt } = alt;
     expect(rest).toEqual(restAlt);
     expect(s.M.geschafft).toEqual(["1a", "1b", "2a"]);
@@ -220,10 +221,10 @@ describe("AK-13.1 Speicher Version 3 unter zahlenotter.v3", () => {
   // Ticket 39: die Liste der Schlüssel bekommt «muschel» (additiv, T-39.9.6); Ticket 38: der Block «fluss» bekommt «kindTempo» (T-38.14.8)
   it("AK-13.1: zustandAus(S) enthält version 3, Fische, Korb, alle Felder der Flussfahrt und das Tempo (T-13.1.8), mit «muschel» nach AK-39.9 (Ticket #39) und «kindTempo» nach AK-38.14 (Ticket #38)", () => {
     const st = validateV3(JSON.parse(v3()))!;
-    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z }, fluss: st.fluss, muschel: st.muschel, hinweise: st.hinweise, screen: "home", tasks: [] };
+    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z, S: st.S /* Ticket 36 */ }, fluss: st.fluss, muschel: st.muschel, hinweise: st.hinweise, screen: "home", tasks: [] };
     const z = Store.zustandAus(S);
     expect(z).toEqual(st);
-    expect(Object.keys(z).sort()).toEqual(["H", "K", "M", "R", "U", "Z", "adaptive", "baseUrl", "fish", "fluss", "futter", "hinweise", "muschel", "stats", "version"]);
+    expect(Object.keys(z).sort()).toEqual(["H", "K", "M", "R", "S", "U", "Z", "adaptive", "anzeige", "baseUrl", "fish", "fluss", "futter", "hinweise", "muschel", "stats", "version"]); // Ticket 36: S und «anzeige» (AK-36.25)
     expect(Object.keys(z.fluss).sort()).toEqual(["entdeckt", "fahrten", "frueh", "gegessen", "gezaehlt", "gezaehltRichtig", "kindTempo", "offen", "tempo"]);
     expect(JSON.stringify(z)).not.toContain("screen");
   });
@@ -425,7 +426,7 @@ describe("AK-39.9 Speicher Version 3, additiv", () => {
   it("AK-39.9: Probe P3 lädt ohne Verlust, Merker bleibt offen, «muschel» leer (T-39.9.1), «kindTempo» leer nach AK-38.14 (Ticket #38)", () => {
     const roh = JSON.parse(P3);
     const s = load(mem({ [KEY_V3]: P3 }));
-    for (const k of Object.keys(roh)) expect(s[k as keyof State], k).toEqual(k === "fluss" ? { ...roh.fluss, kindTempo: "" } : roh[k]);
+    for (const k of Object.keys(roh)) expect(s[k as keyof State], k).toEqual(k === "fluss" ? { ...roh.fluss, kindTempo: "" } : k === "stats" ? { ...roh.stats, solved: { ...roh.stats.solved, S: 0 }, errors: { ...roh.stats.errors, doppelt: 0 } } /* Ticket 36: S und «doppelt» leer ergänzt */ : roh[k]);
     expect(s.fluss.offen).toBe("M");
     expect(s.muschel).toEqual({ spiele: 0, frueh: 0, gegessen: 0 });
   });
@@ -463,7 +464,7 @@ describe("AK-39.9 Speicher Version 3, additiv", () => {
     save(st, m); const a = m.data[KEY_V3];
     save(load(m), m);
     expect(m.data[KEY_V3]).toBe(a);
-    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z }, fluss: st.fluss, muschel: st.muschel, hinweise: st.hinweise };
+    const S = { adaptive: st.adaptive, fish: st.fish, futter: st.futter, stats: st.stats, baseUrl: st.baseUrl, game: { M: st.M, R: st.R, H: st.H, K: st.K, U: st.U, Z: st.Z, S: st.S /* Ticket 36 */ }, fluss: st.fluss, muschel: st.muschel, hinweise: st.hinweise };
     expect(Object.keys(Store.zustandAus(S).muschel).sort()).toEqual(["frueh", "gegessen", "spiele"]);
     expect(load(m).muschel).toEqual({ spiele: 1, frueh: 1, gegessen: 1 });
   });
@@ -518,8 +519,10 @@ describe("AK-39.9 Speicher Version 3, additiv", () => {
     const m = mem({ [KEY_V3]: P3 });
     let st = load(m); st = Store.sucheBeginnt(st); save(st, m);
     const raw = JSON.parse(m.data[KEY_V3]);
-    const { muschel: _m, ...alt } = raw;
-    expect(alt).toEqual({ ...JSON.parse(P3), fluss: { ...JSON.parse(P3).fluss, offen: "", kindTempo: "" } });
+    // Ticket 36: S, «anzeige» und «doppelt» kommen additiv dazu; eine ältere Fassung verwirft sie (bekannte Grenze, AK-36.25)
+    const { muschel: _m, S: _s, anzeige: _z, ...alt } = raw;
+    const p3 = JSON.parse(P3);
+    expect(alt).toEqual({ ...p3, stats: { ...p3.stats, solved: { ...p3.stats.solved, S: 0 }, errors: { ...p3.stats.errors, doppelt: 0 } }, fluss: { ...p3.fluss, offen: "", kindTempo: "" } });
     expect(validateV3(alt)!.futter).toBe(7);
   });
 });
